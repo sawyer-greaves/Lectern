@@ -301,3 +301,14 @@ or equivalent way to select/recover off-slide objects, and slide-only clipping
 for thumbnails/exports. Decide finite coordinate/size limits and compatibility
 before relaxing the saved-model validation. This is not Milestone 4 math scope
 and does not reopen Milestone 3 acceptance.
+
+
+### Constrained resizing — 2026-11-21
+
+The user requested optional aspect-ratio preservation. Implement Shift while
+canvas-resizing to preserve the ratio from gesture start, anchored at top left.
+Constrain both dimensions together at slide bounds and the minimum object size;
+release Shift for free resizing. Explain the shortcut on the resize handle.
+This applies to all object types, changes geometry only (not text font size),
+and retains one undo step/cancellation. Inspector Width/Height remain independent;
+a persistent lock affecting numeric edits may follow later. No schema change.

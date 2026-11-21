@@ -411,6 +411,41 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
                 return true;
             "#).await?;
             if controller.deck_snapshot() != resized { return Err("Click jitter or cancelled drag mutated the deck".into()); }
+            for (dx,dy) in [(60.0,0.0),(0.0,60.0),(5000.0,5000.0),(-5000.0,-5000.0)] {
+                script(&controller,&format!(r#"
+                    const element = [...document.querySelectorAll('.element')].at(-1);
+                    const paper = document.querySelector('.slide');
+                    const scale = paper.getBoundingClientRect().width / paper.offsetWidth;
+                    element.querySelector('.resize-handle').dispatchEvent(new PointerEvent('pointerdown',{{bubbles:true,button:0,pointerId:76,clientX:100,clientY:100}}));
+                    paper.dispatchEvent(new PointerEvent('pointermove',{{bubbles:true,pointerId:76,shiftKey:true,clientX:100+{dx}*scale,clientY:100+{dy}*scale}}));
+                    paper.dispatchEvent(new PointerEvent('pointerup',{{bubbles:true,pointerId:76}})); return true;
+                "#)).await?;
+                wait(&controller).await?;
+                let changed = controller.deck_snapshot();
+                let before = resized.slides[0].elements.last().unwrap().rect;
+                let after = changed.slides[0].elements.last().unwrap().rect;
+                if after==before || after.x!=before.x || after.y!=before.y
+                    || (after.width/after.height-before.width/before.height).abs()>0.000001 {
+                    return Err(format!("Shift resize lost proportions or anchor: {after:?}"));
+                }
+                changed.validate()?;
+                controller.window.lookup_action("undo").unwrap().activate(None); wait(&controller).await?;
+                if controller.deck_snapshot()!=resized { return Err("Constrained resize was not one undo step".into()); }
+                controller.window.lookup_action("redo").unwrap().activate(None); wait(&controller).await?;
+                if controller.deck_snapshot()!=changed { return Err("Constrained resize redo changed geometry".into()); }
+                controller.window.lookup_action("undo").unwrap().activate(None); wait(&controller).await?;
+            }
+            script(&controller,r#"
+                const element=[...document.querySelectorAll('.element')].at(-1), paper=document.querySelector('.slide');
+                const before=['width','height'].map(key=>parseFloat(element.style[key]));
+                element.querySelector('.resize-handle').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerId:77,clientX:100,clientY:100}));
+                paper.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerId:77,clientX:140,clientY:100}));
+                paper.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerId:77,shiftKey:true,clientX:140,clientY:100}));
+                if(Math.abs(parseFloat(element.style.width)/parseFloat(element.style.height)-before[0]/before[1])>0.000001) throw new Error('Shift did not restore starting ratio');
+                paper.dispatchEvent(new PointerEvent('pointercancel',{bubbles:true,pointerId:77}));return true;
+            "#).await?;
+            if controller.deck_snapshot()!=resized { return Err("Cancelled constrained resize changed model".into()); }
+            eprintln!("EDITOR CHECK: Shift resize preserved ratio/anchor at both bounds; modifier switching, cancellation and undo/redo passed");
             eprintln!("EDITOR CHECK: inspector, scaled drag and resize reached the Rust model");
             // Begin with focus in a native field, as after a real inspector edit.
             controller.workspace.borrow().inspector.font.grab_focus();

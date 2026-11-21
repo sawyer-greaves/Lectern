@@ -1418,3 +1418,46 @@ unchanged. Restore a valid width and press Enter to clear the error. Off-slide
 positioning remains deferred alongside canvas snapping, outside Milestone 4
 math scope. Milestone 3 remains accepted; the prior handoff prompt is still valid
 and the next chat should read this updated backlog.
+
+## 2026-11-21 — Optional proportional canvas resizing
+
+The user requested aspect-ratio preservation while resizing, either now or
+later. Implemented a small optional canvas interaction: hold Shift while dragging
+the existing lower-right resize handle. The ratio always comes from gesture
+start; the top-left anchor stays fixed. Both dimensions share one bounded scale
+so slide-edge and minimum-size clamping preserve proportions. Releasing Shift
+returns to free resizing. The handle's tooltip/accessibility label explains the
+shortcut. This changes box geometry, not text font size. Inspector Width/Height
+remain independent; no persistent ratio-lock metadata or schema change was added.
+
+Changed `assets/stage/stage.js`, `src/verification.rs`, SPEC.md,
+`docs/VISUAL_EDITOR.md` and this log. Extended the native diagnostic with scaled
+horizontal/vertical constrained resizing, enlargement to slide bounds, shrinkage
+to minimum size, preserved starting anchor/ratio, exact undo/redo, applying Shift
+mid-gesture and cancellation. Existing unconstrained resizing remains covered.
+No dependencies or software were installed; Milestone 4 was not started.
+
+Observed: `node --check assets/stage/stage.js` and `git diff --check` passed.
+`bash dev/cargo.sh build --locked` completed without warnings using the existing
+offline rootless container. Expected success is the rebuilt app plus the native
+check's PASSED report; if validation fails, retain its output/fixture and correct
+the cause before rerunning, without changing host settings or downloading tools.
+
+Separately approved native command:
+
+```bash
+G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 ./target/debug/lectern
+```
+
+Exited zero with `EDITOR CHECK PASSED`, including the new constrained-resize
+checks and existing clipboard, Arrange, inspector, direct-text, history,
+thumbnail and fresh-process save/reopen regressions. No GTK criticals or preview
+warnings were observed. Retained fixture:
+`.cache/milestone3-check-6bcd3e32-7ca7-406b-bde9-f33cf3e15fe9`.
+These are native-control/synthetic-pointer checks; actual Shift/mouse interaction
+still merits a user spot check: hold Shift while dragging a resize handle mostly
+horizontally, then mostly vertically; the same starting proportions should hold.
+Release Shift and drag to resize freely. Undo should restore the exact starting
+size in one step. Text reflows within its box; its font size stays unchanged.
+Milestone 3 remains accepted, and the Milestone 4 handoff remains valid with this
+additional accepted-editor behavior to preserve.

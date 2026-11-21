@@ -29,6 +29,11 @@ a preparation splash. A large deck can take longer while previews refresh.
 Slide drag-and-drop is not implemented; use these buttons.
 
 Click objects to select; drag to move or use the lower-right square to resize.
+**Hold Shift while dragging the resize handle** to preserve its starting aspect
+ratio. Release Shift to resize freely. Both dimensions stop together at slide
+bounds; Escape/cancellation restores the starting rectangle. The handle tooltip
+also explains the shortcut. This constrains the box geometry; it does not scale
+text font size. Inspector Width/Height remain independent.
 Geometry remains inside the paper. Invalid placement shows
 “Cannot place object out of bounds”. Off-slide placement and recovery are
 recorded as future canvas work. Each completed gesture is one undo step;

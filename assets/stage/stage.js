@@ -59,7 +59,8 @@ const addHandles = () => {
 for (const element of document.querySelectorAll('.element')) {
   const handle = document.createElement('span');
   handle.className = 'resize-handle';
-  handle.setAttribute('aria-label', 'Resize object');
+  handle.setAttribute('aria-label', 'Resize object · hold Shift to preserve proportions');
+  handle.title = 'Resize object · hold Shift to preserve proportions';
   element.append(handle);
 }
 };
@@ -101,8 +102,19 @@ slide.addEventListener('pointermove', event => {
   const dx = (event.clientX - x) / scale, dy = (event.clientY - y) / scale;
   const next = [...rect];
   if (resize) {
-    next[2] = Math.max(1, Math.min(slide.offsetWidth - rect[0], rect[2] + dx));
-    next[3] = Math.max(1, Math.min(slide.offsetHeight - rect[1], rect[3] + dy));
+    if (event.shiftKey) {
+      // Use the gesture's starting ratio; constrain a single scale at both edges.
+      const change = Math.abs(dx / rect[2]) >= Math.abs(dy / rect[3]) ? dx / rect[2] : dy / rect[3];
+      const maximum = Math.min((slide.offsetWidth - rect[0]) / rect[2], (slide.offsetHeight - rect[1]) / rect[3]);
+      const minimum = Math.max(1 / rect[2], 1 / rect[3]);
+      const factor = Math.max(minimum, Math.min(maximum, 1 + change));
+      // Clamp rounding at the bounds as well, keeping Rust validation exact.
+      next[2] = Math.max(1, Math.min(slide.offsetWidth - rect[0], rect[2] * factor));
+      next[3] = Math.max(1, Math.min(slide.offsetHeight - rect[1], rect[3] * factor));
+    } else {
+      next[2] = Math.max(1, Math.min(slide.offsetWidth - rect[0], rect[2] + dx));
+      next[3] = Math.max(1, Math.min(slide.offsetHeight - rect[1], rect[3] + dy));
+    }
   } else {
     next[0] = Math.max(0, Math.min(slide.offsetWidth - rect[2], rect[0] + dx));
     next[1] = Math.max(0, Math.min(slide.offsetHeight - rect[3], rect[1] + dy));
