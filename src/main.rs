@@ -9,6 +9,7 @@ mod workspace;
 mod verification;
 mod navigation;
 mod thumbnails;
+mod figure_links;
 
 // Development ID; choose the distribution ID before Flatpak packaging.
 const APP_ID: &str = "org.example.Lectern.Devel";
@@ -58,7 +59,9 @@ fn main() -> adw::glib::ExitCode {
             lectern::project::load(std::path::Path::new(&path)).expect("Load verification project"));
         let controller = project_ui::ProjectWindow::new(app, initial);
         if verify {
-            if std::env::var_os("LECTERN_VERIFY_MANY").is_some() {
+            if std::env::var_os("LECTERN_VERIFY_FIGURES").is_some() || std::env::var_os("LECTERN_VERIFY_FIGURES_REOPEN").is_some() {
+                verification::run_figures(&controller, check_result.clone());
+            } else if std::env::var_os("LECTERN_VERIFY_MANY").is_some() {
                 verification::run_many(&controller, check_result.clone());
             } else if std::env::var_os("LECTERN_VERIFY_EDITOR").is_some() {
                 verification::run_editor(&controller, check_result.clone());

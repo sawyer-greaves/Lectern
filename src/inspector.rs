@@ -28,6 +28,11 @@ pub struct Inspector {
     pub delete: gtk::Button,
     pub add: gtk::Button,
     pub add_equation: gtk::Button,
+    pub add_figure: gtk::Button,
+    pub figure_fields: gtk::Box,
+    pub figure_source: gtk::Label,
+    pub figure_status: gtk::Label,
+    pub relink: gtk::Button,
     pub macros: gtk::Button,
     pub add_slide: gtk::Button,
     pub layers: [gtk::Button; 4],
@@ -50,8 +55,9 @@ impl Inspector {
         let choices = gtk::Box::new(gtk::Orientation::Vertical, 4);
         let add = gtk::Button::with_label("Text");
         let add_equation = gtk::Button::with_label("Equation");
+        let add_figure = gtk::Button::with_label("Figure…");
         let popover = gtk::Popover::new(); popover.set_child(Some(&choices)); chooser.set_popover(Some(&popover));
-        for button in [&add, &add_equation] {
+        for button in [&add, &add_equation, &add_figure] {
             choices.append(button); let menu = popover.downgrade();
             button.connect_clicked(move |_| { if let Some(menu) = menu.upgrade() { menu.popdown(); } });
         }
@@ -92,6 +98,11 @@ impl Inspector {
         let source_scroll = gtk::ScrolledWindow::builder().has_frame(true).min_content_height(110).child(&latex).build(); math_fields.append(&source_scroll);
         let caption = gtk::Entry::builder().placeholder_text("Optional caption").build(); math_fields.append(&caption);
         let panel = gtk::CheckButton::with_label("Background"); math_fields.append(&panel);
+        let figure_fields = gtk::Box::new(gtk::Orientation::Vertical, 8); fields.append(&figure_fields);
+        let figure_source = gtk::Label::new(None); figure_source.set_wrap(true); figure_source.set_xalign(0.0); figure_source.set_selectable(true);
+        figure_source.set_wrap_mode(gtk::pango::WrapMode::WordChar); figure_fields.append(&figure_source);
+        let figure_status = gtk::Label::new(None); figure_status.set_wrap(true); figure_status.set_xalign(0.0); figure_fields.append(&figure_status);
+        let relink = gtk::Button::with_label("Relink…"); figure_fields.append(&relink);
         let appearance = gtk::Box::new(gtk::Orientation::Vertical, 8); fields.append(&appearance);
         let font_label = gtk::Label::new(Some("Font size")); font_label.set_xalign(0.0); appearance.append(&font_label);
         let font = gtk::SpinButton::with_range(4.0, 512.0, 1.0); font.set_digits(1); appearance.append(&font);
@@ -117,7 +128,7 @@ impl Inspector {
             button.connect_clicked(move |_| { if let Some(view) = view.upgrade() { format_buffer(&view.buffer(), marker); view.grab_focus(); } });
         }
         fields.set_visible(false);
-        Self { root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, macros, add_slide, layers }
+        Self { root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, macros, add_slide, layers }
     }
     pub fn connect_commits(&self, commit: impl Fn() + 'static) {
         let commit: Rc<dyn Fn()> = Rc::new(commit);
@@ -225,6 +236,7 @@ impl Inspector {
         for (input, value) in self.rect.iter().zip([r.x, r.y, r.width, r.height]) { input.set_value(value); }
         self.text_fields.set_visible(matches!(element.content, Content::Text { .. }));
         self.math_fields.set_visible(matches!(element.content, Content::Math { .. }));
+        self.figure_fields.set_visible(matches!(element.content, Content::Figure { .. }));
         self.appearance.set_visible(matches!(element.content, Content::Text { .. } | Content::Math { .. }));
         if let Content::Math { latex, caption, style } = &element.content {
             self.latex.buffer().set_text(latex); self.caption.set_text(caption); self.panel.set_active(style.panel);

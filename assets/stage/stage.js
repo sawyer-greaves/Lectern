@@ -28,6 +28,15 @@ const renderSlide = async () => {
     if ([...document.fonts].some(font => font.family.startsWith('KaTeX_') && font.status === 'error')) {
       throw new Error('The bundled mathematics fonts did not load.');
     }
+    await Promise.all([...slide.querySelectorAll('img.linked-figure')].map(async image => {
+      try { await image.decode(); }
+      catch (_) {
+        const placeholder = document.createElement('div'); placeholder.className = 'figure-placeholder';
+        placeholder.dataset.asset = image.dataset.asset;
+        placeholder.textContent = 'Figure preview unavailable. Use Relink in the inspector.';
+        image.replaceWith(placeholder);
+      }
+    }));
     document.documentElement.dataset.renderState = "ready";
     return true;
   } catch (error) {

@@ -1,7 +1,7 @@
 # Lectern development notes
 
 `SPEC.md` is authoritative. Status: **Milestones 0–4 accepted;
-Milestone 5 linked figures authorized, implementation in progress**.
+Milestone 5 linked figures implemented, user acceptance pending**.
 Build-container isolation is verified; the desktop chat retains
 broader read access as recorded in `SPEC.md` section 10.
 Dates use the user's America/Denver timezone.
@@ -1679,3 +1679,167 @@ before entering WebKit. Upstream rationale: librsvg does not execute scripts and
 rejects external file references without a base file:
 https://gnome.pages.gitlab.gnome.org/librsvg/doc/rsvg/
 The linked-figure implementation and its verification will be recorded separately.
+
+
+## 2026-11-21 — Milestone 5 linked figures implementation
+
+Continued under the explicit Milestone 5 authorization recorded above. Explained
+intended code/tests/documentation before editing. Files include new
+src/figures.rs and src/figure_links.rs; model/render/stage/inspector/controller
+and main/lib wiring; editor history rebasing for Save As; native verification
+and assets/stage stage/verify/CSS; tests/figures.rs; SPEC.md, the project-format
+and visual-editor guides, and new docs/LINKED_FIGURES.md. No schema, Cargo,
+vendor-asset, dependency or host software change was needed.
+
+Implemented Add Object → Figure with local PNG/JPEG/SVG filtering, validated
+AddFigure and RelinkFigure operations, and source/status/Relink inspector fields.
+New figures start centered/fitted within 60% of the slide; image changes never
+change saved geometry. Contain fitting preserves the full image inside its box.
+Relink retains selected identity, rectangle and stacking; shared source metadata
+is preserved for other figures. Insertion/relink each take one history step.
+Existing whole-object clipboard carries linked metadata across slides/projects.
+
+Image input is bounded (32 MiB, 64 megapixels, 32768 pixels per axis) and decoded
+on the Gio worker pool using existing GTK-reexported GdkPixbuf libraries. PNG
+and JPEG decode directly; SVG rasterizes without a filename/base URI. Only
+derived PNG previews reach WebKit through validated internal asset-ID/revision
+URLs; the stage never receives raw SVG DOM or arbitrary filesystem routes. The
+existing CSP, native navigation/resource allowlists and WebKit sandbox remain.
+SVG external file references without a base URI are intentionally unavailable;
+self-contained/embedded-image SVGs are the supported input. Previews fit within
+2048 pixels per axis and a 128 MiB session PNG-data cache. Original sources are
+not modified, copied or persisted as rendered data.
+
+Gio parent-directory monitors watch relevant names, including atomic replacement.
+750 ms metadata reconciliation also handles deletion/restoration and absent
+parent directories. Relevant events force rereads; stale async generations are
+discarded. Missing, corrupt or unreadable files replace only the preview with
+a useful placeholder and retain the link/rectangle for recovery. Changes queue
+while text editing/inspector drafts or preview regeneration are active, then
+refresh derived thumbnails across all slides while preserving selection and
+workspace. No deck/history mutation occurs on external file change.
+
+Relative links are used when a chosen source lies below the saved project's
+assets/ directory. Other selections stay absolute. Opening a chosen project
+follows its validated local image links. Save As converts relative live links
+(and undo/redo snapshots) to absolute links to the original files rather than
+retargeting into the new folder. Rename-and-Save retains relative links as
+the project folder moves. Native development access remains ordinary host
+filesystem access, not the future Flatpak/portal sandbox.
+
+Observed validation:
+- Initial compile found an ambiguous String conversion in the source-file error
+  mapper, then a worker-panic payload that required Debug formatting. Corrected
+  both; no dependencies were fetched.
+- All 45 Rust tests passed: the original 40 plus five figure tests for all image
+  formats, bounded PNG-only stage output, blocked external SVG file references,
+  overwrite/atomic replacement/missing/corrupt files, source/symlink/path limits,
+  validated insertion/relink, shared links, clipboard/history, save/reopen and
+  Save As history rebasing without file reads/copies.
+- The first linked build reported unused diagnostic helpers before the native
+  figure check was wired in. Final `bash dev/cargo.sh build --locked` completed
+  without warnings in the existing offline rootless container.
+- `node --test dev/tests/inline-editor.test.cjs dev/tests/math.test.cjs` passed
+  all nine contained tests; JavaScript syntax and `git diff --check` passed.
+
+Separately approved native figure command:
+
+```bash
+G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_FIGURES=1 ./target/debug/lectern
+```
+
+Exited zero with FIGURES CHECK PASSED. It observed eight actual Gio watch events;
+verified overwrite/atomic replacement with changed aspect ratios, exact deck
+equality before/after image changes, updated current and other-slide thumbnails,
+missing/corrupt placeholders and restoration, native object clipboard, insertion
+and relink history/geometry/selection, PNG/JPEG/SVG rendering, rejected invalid
+insertion without mutation, save/reopen and fresh-process data validation. It
+uses only generated files and synthetic DOM/native-control actions; actual
+native file-dialog choices remain a manual check. Fixture:
+`.cache/milestone5-check-38f41978-cc66-4b61-8b1b-40e19b9e0b10/Linked figure project`.
+
+Reviewed app-only `.cache/screenshots/milestone5.png`: rasterized SVG inside the
+retained rectangle, source/status/Relink inspector, selected Figure card, Arrange
+below its properties and updated thumbnails are legible. Full path wraps within
+the inspector; remaining controls scroll normally. No GTK criticals, D-Bus or
+preview warnings appeared.
+
+Final review applied the PNG cache budget to insertion/relink seeding, released
+obsolete metadata cache entries and prefixed image URL path segments so even
+valid dot-only imported IDs cannot be interpreted as parent-path segments. The
+45-test suite, JavaScript checks, final warning-free build and whitespace checks
+passed again. Final native batch results are recorded below. No installations,
+downloads, host settings or integration permissions were changed.
+
+
+### Final figure checks and editor capture retry
+
+The final figure diagnostic after the cache/URL review again exited zero with
+FIGURES CHECK PASSED and eight native watch events. New retained fixture:
+`.cache/milestone5-check-e8416bce-3524-40a8-997c-728074999463/Linked figure project`.
+A separate fresh process opened the earlier saved fixture using:
+
+```bash
+G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_FIGURES_REOPEN=1 LECTERN_VERIFY_PROJECT='.cache/milestone5-check-38f41978-cc66-4b61-8b1b-40e19b9e0b10/Linked figure project' ./target/debug/lectern
+```
+
+It exited zero with FIGURES CHECK PASSED. All linked sources loaded; the final
+SVG figure rendered with its saved rectangle and eight internal-only resource
+requests. Reviewed the app-only milestone5-reopened.png capture: restored SVG,
+matching thumbnail, and normal inspector/workspace are visible. No host network
+disconnection was performed; manual disconnected reopen is still requested.
+
+The following editor run in the same batch stopped before editing because an
+initial thumbnail capture had no rendered content. An independent rerun passed
+clipboard, fonts/selection, Arrange, property commits and scaled/Shift geometry,
+then its app-only live-edit capture likewise had no rendered node. These are
+recorded failures, not passing full editor runs. The same transient capture
+condition was observed during Milestone 4. No assertions or render checks were
+suppressed. Changed only the diagnostic snapshot helper to re-present Lectern
+on its first missing-frame retry, allow a bounded five seconds, and include
+visible/mapped/active state if it still cannot capture actual rendered content.
+The diagnostic-only offline rebuild completed without warnings; rerun results
+follow below. `git diff --check` and all 20 changed/new files' newline, trailing
+whitespace and control-character checks passed.
+
+
+### Final editor regression recovery and Milestone 5 readiness
+
+The visibility report established that the snapshot failure occurred with a
+visible, mapped but inactive window. The longer retry alone progressed through
+all Milestone 3 functional assertions and save/reopen, then still lacked a
+toplevel render node at the review capture. Added a diagnostic-only fallback
+that captures the actual native content subtree (the existing ToolbarView and
+workspace) when the toplevel lacks its cached node. It still requires a real
+render node and writes an actual app-only PNG; it does not skip screenshots,
+model/DOM checks or assertions. No product input/focus settings were changed.
+
+The ensuing separately approved editor command exited zero with EDITOR CHECK
+PASSED and MATH CHECK PASSED. It includes both directional math arrow-entry
+events, active-span Markdown/math, fonts, macro dialog/errors, clipboard,
+inspector commit semantics, exact geometry/Shift bounds, Arrange/slide ordering,
+selection, history, thumbnails and save/fresh-process validation. Reviewed the
+new milestone4.png: a readable dedicated macro equation and inline math/code,
+normal inspector selection and thumbnails are present in the rendered capture.
+Retained final editor fixture:
+`.cache/milestone4-check-00a27c07-ac45-49eb-b648-f8a405419f6e`.
+No GTK criticals, D-Bus or preview warnings appeared in the successful run.
+
+Final state: 45 passing Rust tests, nine passing JavaScript checks, a warning-free
+offline build, passing native figure/real-watch checks, passing fresh-process
+figure rendering with internal-only resources, and passing full editor/math
+regressions. The last source changes after the 45-test suite were confined to
+the diagnostic capture helper and were compiled and exercised by that final
+native run. Documentation records actual limitations and commands.
+
+Ready for user testing, not Milestone 5 acceptance. Follow
+docs/LINKED_FIGURES.md: native file chooser insertion of each format, source
+overwrite/atomic replacement without movement, missing-file restoration/Relink,
+undo/redo/clipboard, Save As relative-link behavior, and disconnected fresh
+reopen. Recheck arrow entry and the Background label. If a test fails, retain
+its source/example and terminal output; diagnose within Milestone 5. Do not
+install software, download dependencies or weaken settings to work around it.
+Stop for user approval before Milestone 6.
+
+Preparing the focused Milestone 5 code/tests/documentation checkpoint for the
+existing authorized normal push to origin/main; no release publishing.

@@ -9,7 +9,8 @@ preserved. Unrelated folders, files and named child symlinks are not overwritten
 The presentation title and new folder name agree. Names support Unicode but
 must fit within 200 UTF-8 bytes and cannot be paths or contain control characters.
 
-`assets/` is optional and reserved for project assets when that feature is used.
+`assets/` is optional. Figure sources placed there can use project-relative live
+links; the app does not import/copy figure files automatically.
 Exports will use a user-chosen destination. Neither empty support folder is
 created on save; existing folders and their contents are retained. `.lectern.lock`
 is a small, persistent hidden advisory lock file, not evidence of a stale
@@ -65,11 +66,16 @@ Milestone 2 has native New, Open Project Folder, Save, Save As, and Rename
 Presentation. A new presentation contains one blank slide. Startup retains the
 three-slide sample for acceptance checks. Milestone 3 adds validated visual
 editing, history, slide ordering and font selection.
-Theme/template editing, linked-figure rendering, and export are later work.
-Asset metadata is validated and preserved, but opening a deck does not grant
-permission to read its external files. Figures currently show a placeholder.
-Save As to another folder is refused for projects with relative asset links,
-until asset copying is implemented; ordinary Save keeps their paths intact.
+Milestone 5 adds linked-figure rendering/monitoring and relinking; theme/template
+editing and export remain later work. Opening a chosen project follows its
+validated local image paths. Bounded native decoders produce session-only PNG
+previews, served through internal ID/revision URLs; raw file paths, SVG DOM and
+rendered HTML are not stored in slides. Missing or invalid sources retain their
+metadata/geometry and show placeholders. Ordinary Save keeps link paths intact.
+Save As converts project-relative links (and history snapshots) into absolute
+links to the original sources, preserving their live meaning without copying
+files. Rename-and-Save moves project-relative sources with the folder. See
+[linked figures](LINKED_FIGURES.md) for limits, behavior and acceptance tests.
 
 ## Save and failure behavior
 
@@ -84,8 +90,8 @@ First Save and Save As create a new named project or, after explicit confirmatio
 replace an existing project's deck.json. The revision shown at confirmation is
 rechecked under the normal save lock: a subsequent external edit blocks overwrite.
 Cancel is read-only. Existing assets, exports and unrelated files remain intact.
-Rename still refuses collisions; it does not merge two folders. Relative project
-assets still block Save As until asset copying is implemented.
+Rename still refuses collisions; it does not merge two folders. Save As keeps relative image links pointing at their original files using
+absolute paths.
 Advisory locking coordinates Lectern writers; it cannot stop an unrelated
 program that ignores the lock from racing the final check. Filesystem/hardware
 behavior still determines power-loss durability.

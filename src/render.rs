@@ -91,6 +91,10 @@ pub fn markdown(source: &str) -> String {
 }
 
 pub fn document(deck: &Deck, index: usize) -> Option<String> {
+    document_with_figures(deck,index,&crate::figures::Views::new())
+}
+
+pub fn document_with_figures(deck: &Deck, index: usize, figures: &crate::figures::Views) -> Option<String> {
     deck.validate().ok()?;
     let slide = deck.slides.get(index)?;
     let macros = escape(&serde_json::to_string(&deck.math_macros).ok()?);
@@ -126,7 +130,15 @@ pub fn document(deck: &Deck, index: usize) -> Option<String> {
                     .replace("curve-title", &format!("curve-title-{}", element.id));
                 write!(body, "<figure class=\"illustration\">{svg}<figcaption>{}</figcaption></figure>", escape(caption)).ok()?;
             }
-            Content::Figure { .. } => body.push_str("<div class=\"figure-placeholder\">Linked figure preview unavailable</div>"),
+            Content::Figure { asset_id } => {
+                if let Some(image) = figures.get(asset_id).and_then(|view| view.image.as_ref()) {
+                    write!(body,"<img class=\"linked-figure\" data-asset=\"{}\" src=\"lectern://app/figures/asset-{}/{}.png\" alt=\"Linked figure\" draggable=\"false\">",
+                        escape(asset_id),escape(asset_id),escape(&image.revision)).ok()?;
+                } else {
+                    let message = figures.get(asset_id).map(|view| view.message.as_str()).filter(|message| !message.is_empty()).unwrap_or("Loading figure…");
+                    write!(body,"<div class=\"figure-placeholder\" data-asset=\"{}\">{}<br>Use Relink in the inspector.</div>",escape(asset_id),escape(message)).ok()?;
+                }
+            }
         }
         body.push_str("</div>");
     }

@@ -16,6 +16,11 @@ for (const [index, element] of elements.entries()) {
   const style = getComputedStyle(element);
   const actual = [style.left, style.top, style.width, style.height].map(parseFloat);
   if (actual.some((value, index) => Math.abs(value - rect[index]) > .02)) throw new Error(`Position mismatch: ${element.dataset.id}`);
+  if (saved.figure) {
+    const image = element.querySelector('img.linked-figure');
+    const placeholder = element.querySelector('.figure-placeholder');
+    if (image ? (image.dataset.asset !== saved.figure || !image.complete || !image.naturalWidth) : (!placeholder || placeholder.dataset.asset !== saved.figure)) throw new Error('Figure preview differs from the deck');
+  }
 }
 const equations = document.querySelectorAll("[data-equation]").length;
 if (document.querySelectorAll(".katex-mathml math").length !== equations) throw new Error("Equation is not typeset");

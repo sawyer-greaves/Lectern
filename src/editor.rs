@@ -33,6 +33,9 @@ impl History {
     pub fn rebase_title(&mut self, title: &str) {
         for deck in self.undo.iter_mut().chain(self.redo.iter_mut()) { deck.title = title.into(); }
     }
+    pub fn externalize_project_links(&mut self, directory: &std::path::Path) {
+        for deck in self.undo.iter_mut().chain(self.redo.iter_mut()) { crate::figures::externalize_project_links(deck,directory); }
+    }
     pub fn can_undo(&self) -> bool { !self.undo.is_empty() }
     pub fn can_redo(&self) -> bool { !self.redo.is_empty() }
     pub fn undo(&mut self, deck: &mut Deck) -> bool {

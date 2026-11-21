@@ -1,6 +1,6 @@
 # Academic Presentation App — AI Agent Handoff
 
-**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–4 accepted; Milestone 5 authorized
+**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–4 accepted; Milestone 5 implemented, user acceptance pending
 
 > **AI agent:** Read this specification before acting. The user is an academic and a first-time app developer. Start with **Milestone 0 only**. Explain changes and request approval before installing software, writing code, or modifying the system. Stop after each milestone for user testing and approval.
 
@@ -368,3 +368,28 @@ placeholder plus Relink. Preserve selection, thumbnails, clipboard, history,
 save/reopen, and existing mathematics/editor behavior. Native code owns bounded
 image loading and monitoring; never execute project SVG markup as stage HTML.
 No external image link or refreshed pixel data determines saved object geometry.
+
+
+### Linked-figure storage and preview behavior
+
+Use existing schema-2 Figure/LinkedAsset fields. New sources below the current
+project assets/ folder may use relative links; other sources stay absolute.
+Opening a chosen project follows those local image links. Save As converts
+relative links to absolute references to their original files, including undo
+and redo snapshots, rather than copying files or silently retargeting links.
+Rename-and-Save retains relative links as the project folder moves.
+
+Native bounded image decoding produces session-only PNG previews (including
+SVG rasterization without a base URI). WebKit receives only internally routed
+preview bytes, with no arbitrary file/network endpoint or SVG script execution.
+Gio directory watches plus metadata reconciliation handle source overwrite,
+atomic replacement, deletion and restoration. Refresh updates all affected
+thumbnails while preserving saved geometry, selected identity and history.
+Relink changes only the selected figure's link and retains its box/stacking.
+
+Files are capped at 32 MiB, 64 megapixels and 32768 pixels per axis; previews
+fit within 2048 pixels per axis and a 128 MiB session PNG cache. Preview fidelity
+and self-contained SVG constraints are documented in docs/LINKED_FIGURES.md;
+vector-quality/frozen export assets remain Milestone 7 work. Test native file
+dialogs, overwrite/remove/relink, history, thumbnails and offline fresh reopen
+before Milestone 5 acceptance. Flatpak/portal access remains Milestone 8.

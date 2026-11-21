@@ -23,6 +23,7 @@ pub struct ProjectWindow {
     busy: Cell<bool>,
     allow_close: Cell<bool>,
     clipboard_busy: Cell<bool>,
+    figure_links: Rc<crate::figure_links::Links>,
     last_paste: RefCell<Vec<u8>>,
     paste_serial: Cell<u32>,
 }
@@ -40,6 +41,7 @@ impl ProjectWindow {
         let saved = RefCell::new(data.clone());
         let deck = Rc::new(RefCell::new(data));
         let workspace = Workspace::new(deck.clone());
+        let figure_links = crate::figure_links::Links::new(workspace.stage.figures.clone());
         let title = adw::WindowTitle::new("", "");
         let header = adw::HeaderBar::builder().title_widget(&title).build();
         header.add_css_class("flat");
@@ -75,7 +77,7 @@ impl ProjectWindow {
         let keys = crate::navigation::install(&window, &workspace.slides, workspace.prepared.clone(), deck.borrow().slides.len());
         let this = Rc::new(Self { window, workspace: RefCell::new(workspace), deck, location: RefCell::new(location),
             title, content, keys: RefCell::new(keys), actions: RefCell::new(Vec::new()),
-            saved, history: RefCell::new(History::default()), text_session: RefCell::new(None), dirty: Cell::new(false), rename_folder: Cell::new(false), busy: Cell::new(false), allow_close: Cell::new(false), clipboard_busy: Cell::new(false), last_paste: RefCell::new(Vec::new()), paste_serial: Cell::new(0) });
+            saved, history: RefCell::new(History::default()), text_session: RefCell::new(None), dirty: Cell::new(false), rename_folder: Cell::new(false), busy: Cell::new(false), allow_close: Cell::new(false), figure_links, clipboard_busy: Cell::new(false), last_paste: RefCell::new(Vec::new()), paste_serial: Cell::new(0) });
         for (name, accelerator) in [("new", "<Control>n"), ("open", "<Control>o"), ("save", "<Control>s"),
             ("save-as", "<Control><Shift>s"), ("rename", "F2")] {
             let action = gio::SimpleAction::new(name, None);
@@ -119,6 +121,17 @@ impl ProjectWindow {
         let weak = Rc::downgrade(&this);
         this.window.clipboard().connect_changed(move |_| { if let Some(this) = weak.upgrade() { this.refresh(); } });
         this.connect_editor();
+        let weak = Rc::downgrade(&this);
+        glib::timeout_add_local(std::time::Duration::from_millis(750),move || {
+            let Some(this) = weak.upgrade() else { return glib::ControlFlow::Break; };
+            if this.can_edit() && !this.workspace.borrow().inspector.pending.get() && !this.figure_links.is_loading() && this.figure_links.take_changed() {
+                let before = this.deck.borrow().clone(); this.sync_edited_slides_inner(&before,None,true);
+            }
+            let directory = this.location.borrow().as_ref().map(|location| location.directory.clone());
+            this.figure_links.poll(&this.deck.borrow(),directory);
+            this.refresh_figure_inspector();
+            glib::ControlFlow::Continue
+        });
         let weak = Rc::downgrade(&this);
         this.window.connect_close_request(move |_| {
             let Some(this) = weak.upgrade() else { return glib::Propagation::Proceed; };
@@ -240,6 +253,10 @@ impl ProjectWindow {
         workspace.inspector.macros.connect_clicked(move |_| {
             if let Some(this) = weak.upgrade() { this.edit_math_macros(); }
         });
+        for (button,relink) in [(workspace.inspector.add_figure.clone(),false),(workspace.inspector.relink.clone(),true)] {
+            let weak = Rc::downgrade(self);
+            button.connect_clicked(move |_| { if let Some(this) = weak.upgrade() { this.choose_figure(relink); } });
+        }
         let weak = Rc::downgrade(self);
         workspace.inspector.add_slide.connect_clicked(move |_| {
             let Some(this) = weak.upgrade() else { return; };
@@ -319,6 +336,82 @@ impl ProjectWindow {
             if workspace.stage.epoch() != epoch { return glib::ControlFlow::Break; }
             let ready = workspace.prepared.get(); drop(workspace);
             if ready { this.refresh(); glib::ControlFlow::Break } else { glib::ControlFlow::Continue }
+        });
+    }
+
+    fn refresh_figure_inspector(&self) {
+        let Some((_,element)) = self.selected() else { return; };
+        let Content::Figure {asset_id} = element.content else { return; };
+        let data = self.deck.borrow();
+        let Some(asset) = data.assets.iter().find(|asset| asset.id == asset_id) else { return; };
+        let source = match &asset.source { AssetSource::External {path} => path.clone(), AssetSource::Project {path} => format!("Project: {path}") };
+        let views = self.figure_links.views.borrow();
+        let view = views.get(&asset_id);
+        let message = view.filter(|view| view.image.is_none()).map(|view| view.message.as_str()).unwrap_or("Linked figure · updates automatically");
+        let inspector = self.workspace.borrow().inspector.clone();
+        inspector.figure_source.set_label(&source); inspector.figure_source.set_tooltip_text(Some(&source));
+        inspector.figure_status.set_label(message);
+    }
+
+    pub fn figures_busy(&self) -> bool { self.figure_links.is_busy() }
+    pub fn figure_event_count(&self) -> u64 { self.figure_links.event_count() }
+
+    pub async fn set_figure_path(self: &Rc<Self>, path: PathBuf, relink: bool) -> Result<(),String> {
+        self.commit_inspector(false);
+        if !self.can_edit() || self.workspace.borrow().inspector.pending.get() { return Err("Finish the current edit before linking a figure.".into()); }
+        let index = self.workspace.borrow().stage.index();
+        let slide_id = self.deck.borrow().slides[index].id.clone();
+        let target = if relink {
+            Some(self.selected().filter(|(_,element)| matches!(element.content,Content::Figure {..})).ok_or("Select a figure to relink.")?.1)
+        } else { None };
+        let directory = self.location.borrow().as_ref().map(|location| location.directory.clone());
+        let asset = lectern::figures::asset_for_path(&path,directory.as_deref())?;
+        let resolved = lectern::figures::resolve(&asset,directory.as_deref())?;
+        self.busy.set(true); self.refresh();
+        let media = asset.media_type;
+        let loaded = io(move || lectern::figures::load(&resolved,media)).await;
+        self.busy.set(false); self.refresh();
+        let image = loaded?;
+        let (operation,id) = if let Some(element) = target {
+            (Operation::RelinkFigure {slide_id,element_id:element.id.clone(),asset:asset.clone()},element.id)
+        } else {
+            let element = Element {id:new_id(),rect:lectern::figures::initial_rect(&image,&self.deck.borrow()),content:Content::Figure {asset_id:asset.id.clone()}};
+            let id = element.id.clone(); (Operation::AddFigure {slide_id,element,asset:asset.clone()},id)
+        };
+        let changed = self.history.borrow_mut().apply(&mut self.deck.borrow_mut(),operation)?;
+        if changed {
+            self.workspace.borrow().stage.selection.replace(Some(id));
+            self.figure_links.poll(&self.deck.borrow(),directory);
+            let mut views = self.figure_links.views.borrow_mut();
+            let used:usize = views.values().filter_map(|view|view.image.as_ref()).map(|image|image.png.len()).sum();
+            let view = if used + image.png.len() <= lectern::figures::MAX_CACHE_BYTES {
+                lectern::figures::View {image:Some(image),message:String::new()}
+            } else { lectern::figures::View {image:None,message:"Figure preview cache is full (128 MiB).".into()} };
+            views.insert(asset.id,view); drop(views);
+            self.after_edit(true);
+        }
+        Ok(())
+    }
+
+    fn choose_figure(self: &Rc<Self>, relink: bool) {
+        self.commit_inspector(false);
+        if !self.can_edit() || self.workspace.borrow().inspector.pending.get() { return; }
+        self.busy.set(true); self.refresh();
+        let this = self.clone();
+        glib::spawn_future_local(async move {
+            let filter = gtk::FileFilter::new(); filter.set_name(Some("Figures · PNG, JPEG, SVG"));
+            for suffix in ["png","jpg","jpeg","svg"] { filter.add_suffix(suffix); }
+            let filters = gio::ListStore::new::<gtk::FileFilter>(); filters.append(&filter);
+            let dialog = gtk::FileDialog::builder().title(if relink {"Relink figure"} else {"Link figure"})
+                .accept_label(if relink {"Relink"} else {"Link Figure"}).modal(true).filters(&filters).build();
+            let result = dialog.open_future(Some(&this.window)).await;
+            this.busy.set(false); this.refresh();
+            let result = match result {
+                Ok(file) => match file.path() { Some(path) => this.set_figure_path(path,relink).await, None => Err("Choose a local figure file.".into()) },
+                Err(error) if error.matches(gtk::DialogError::Dismissed) || error.matches(gtk::DialogError::Cancelled) => return,
+                Err(error) => Err(format!("Could not choose a figure: {error}")),
+            };
+            if let Err(error) = result { this.message("Figure was not linked",&error).await; }
         });
     }
 
@@ -508,9 +601,12 @@ impl ProjectWindow {
     }
 
     fn sync_edited_slides(self: &Rc<Self>, before: &Deck, target: Option<usize>) {
+        self.sync_edited_slides_inner(before,target,false);
+    }
+    fn sync_edited_slides_inner(self: &Rc<Self>, before: &Deck, target: Option<usize>, force_previews: bool) {
         let after = self.deck.borrow().clone();
         let current = self.workspace.borrow().stage.index();
-        let structural = before.math_macros != after.math_macros || before.default_font != after.default_font || before.slides.iter().map(|slide| &slide.id).ne(after.slides.iter().map(|slide| &slide.id));
+        let structural = force_previews || before.math_macros != after.math_macros || before.default_font != after.default_font || before.slides.iter().map(|slide| &slide.id).ne(after.slides.iter().map(|slide| &slide.id));
         let changed = after.slides.iter().enumerate().find(|(_, slide)| before.slides.iter()
             .find(|old| old.id == slide.id).is_none_or(|old| old != *slide)).map(|(index, _)| index);
         let retained = before.slides.get(current).and_then(|slide| after.slides.iter().position(|item| item.id == slide.id));
@@ -562,6 +658,7 @@ impl ProjectWindow {
     pub fn open_path(self: &Rc<Self>, path: PathBuf) { self.start(Command::OpenPath(path)); }
 
     fn refresh(&self) {
+        self.refresh_figure_inspector();
         let workspace = self.workspace.borrow();
         let editing = workspace.stage.editing.get();
         workspace.root.set_sensitive(!self.busy.get());
@@ -606,6 +703,7 @@ impl ProjectWindow {
             overlay.set_child(None::<&gtk::Widget>);
         }
         self.text_session.borrow_mut().take();
+        self.figure_links.invalidate();
         *self.saved.borrow_mut() = deck.clone();
         *self.history.borrow_mut() = History::default();
         *self.deck.borrow_mut() = deck;
@@ -690,7 +788,8 @@ impl ProjectWindow {
             let Some(name) = self.choose_name("Name the project folder", "Lectern will create a folder with this name in the location you choose next.", "Choose Location…").await else { return Ok(false); };
             project::validate_name(&name)?;
             if deck.assets.iter().any(|asset| matches!(asset.source, AssetSource::Project { .. })) {
-                return Err("This project has relative asset links. Save in its current folder to preserve those links.".into());
+                let directory = previous.as_ref().ok_or("Save the source project before creating a linked copy.")?.directory.clone();
+                lectern::figures::externalize_project_links(&mut deck,&directory);
             }
             let Some(parent) = self.choose_folder(true).await? else { return Ok(false); };
             deck.title = name;
@@ -707,7 +806,7 @@ impl ProjectWindow {
                 io(move || project::replace_confirmed(&location, &candidate)).await?
             } else { io(move || project::create_named(&parent, &candidate)).await? }
         } else {
-            let previous = previous.unwrap();
+            let previous = previous.clone().unwrap();
             let renaming = self.rename_folder.get() && previous.directory.file_name().is_none_or(|name| name != deck.title.as_str());
             if renaming {
                 let target = previous.directory.parent().ok_or("Use Save As to create a named project folder.")?.join(&deck.title);
@@ -724,6 +823,7 @@ impl ProjectWindow {
         };
         *self.saved.borrow_mut() = deck.clone();
         self.history.borrow_mut().rebase_title(&deck.title);
+        if save_as { if let Some(previous) = &previous { self.history.borrow_mut().externalize_project_links(&previous.directory); } }
         *self.deck.borrow_mut() = deck;
         *self.location.borrow_mut() = Some(saved.location);
         self.dirty.set(false);

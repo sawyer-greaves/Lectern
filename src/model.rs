@@ -119,6 +119,8 @@ pub enum AssetSource { Project { path: String }, External { path: String } }
 
 #[derive(Clone, Debug)]
 pub enum Operation {
+    AddFigure { slide_id: String, element: Element, asset: LinkedAsset },
+    RelinkFigure { slide_id: String, element_id: String, asset: LinkedAsset },
     SetMathMacros { macros: BTreeMap<String, String> },
     SetDefaultFont { family: String },
     Paste { slide_id: String, element: Element, assets: Vec<LinkedAsset>, macros: BTreeMap<String,String> },
@@ -280,6 +282,24 @@ impl Deck {
     pub fn apply(&mut self, operation: Operation) -> Result<(), String> {
         let mut candidate = self.clone();
         match operation {
+            Operation::AddFigure { slide_id, element, asset } => {
+                if !matches!(&element.content, Content::Figure {asset_id} if *asset_id == asset.id) {
+                    return Err("Figure and image link do not match.".into());
+                }
+                candidate.assets.push(asset);
+                candidate.slides.iter_mut().find(|slide| slide.id == slide_id).ok_or("The slide no longer exists.")?.elements.push(element);
+            }
+            Operation::RelinkFigure { slide_id, element_id, asset } => {
+                let element = candidate.slides.iter_mut().find(|slide| slide.id == slide_id)
+                    .and_then(|slide| slide.elements.iter_mut().find(|element| element.id == element_id)).ok_or("The figure no longer exists.")?;
+                let Content::Figure { asset_id } = &mut element.content else { return Err("Select a figure to relink.".into()); };
+                let old = std::mem::replace(asset_id,asset.id.clone());
+                candidate.assets.push(asset);
+                if candidate.template.logo_asset_id.as_ref() != Some(&old) && !candidate.slides.iter().flat_map(|slide| &slide.elements)
+                    .any(|element| matches!(&element.content, Content::Figure {asset_id} if *asset_id == old)) {
+                    candidate.assets.retain(|asset| asset.id != old);
+                }
+            }
             Operation::SetMathMacros { macros } => candidate.math_macros = macros,
             Operation::SetDefaultFont { family } => candidate.default_font = family,
             Operation::Paste { slide_id, element, assets, macros } => {

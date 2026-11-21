@@ -247,7 +247,8 @@ Pure source/token tests run with `node --test dev/tests/inline-editor.test.cjs`.
    keep that same box selected. Inheriting boxes should change; boxes with a font
    override should retain their chosen family. Undo/redo, then save/reopen.
 
-Add Object now offers Text and Equation. Linked figures arrive in Milestone 5.
+Add Object offers Text, Equation and Figure. See [linked figures](LINKED_FIGURES.md)
+for insertion, automatic refresh, placeholders and relinking.
 Updated code/task styling and optional visual alignment snapping/guides remain
 future work in SPEC.md section 18.
 

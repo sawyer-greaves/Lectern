@@ -8,11 +8,19 @@ const ORIGIN: &str = "lectern://app/";
 #[derive(Debug, PartialEq)]
 enum Route<'a> {
     Slide(usize),
+    Figure(&'a str, &'a str),
     Asset(&'a str, &'static str),
 }
 
 fn route(uri: &str, count: usize) -> Option<Route<'_>> {
     let path = uri.strip_prefix(ORIGIN)?;
+    if let Some(figure) = path.strip_prefix("figures/") {
+        let (id, revision) = figure.split_once('/')?;
+        let id = id.strip_prefix("asset-")?;
+        let revision = revision.strip_suffix(".png")?;
+        return (!id.is_empty() && id.len() <= 128 && id.bytes().all(|ch| ch.is_ascii_alphanumeric() || b"-_.".contains(&ch))
+            && revision.len() == 64 && revision.bytes().all(|ch| ch.is_ascii_hexdigit())).then_some(Route::Figure(id,revision));
+    }
     if let Some(number) = path.strip_prefix("slides/") {
         let index = number.parse::<usize>().ok()?;
         return (index < count && number == index.to_string())
@@ -35,14 +43,16 @@ fn route(uri: &str, count: usize) -> Option<Route<'_>> {
     Some(Route::Asset(path, mime))
 }
 
-fn respond(request: &webkit6::URISchemeRequest, deck: &Deck, session: &str) {
+fn respond(request: &webkit6::URISchemeRequest, deck: &Deck, session: &str, figures: &lectern::figures::Views) {
     let uri = request.uri().unwrap_or_default();
     let result = match route(&uri, deck.slides.len()) {
-        Some(Route::Slide(index)) => render::document(deck, index)
+        Some(Route::Slide(index)) => render::document_with_figures(deck, index, figures)
             .map(|html| (glib::Bytes::from_owned(html.replace("class=\"slide\"", &format!("class=\"slide\" data-session=\"{session}\"")).into_bytes()), "text/html")),
         Some(Route::Asset(path, mime)) => gio::resources_lookup_data(
             &format!("/org/lectern/app/{path}"), gio::ResourceLookupFlags::NONE,
         ).ok().map(|bytes| (bytes, mime)),
+        Some(Route::Figure(id,revision)) => figures.get(id).and_then(|view| view.image.as_ref())
+            .filter(|image| image.revision == revision).map(|image| (glib::Bytes::from_owned(image.png.clone()),"image/png")),
         None => None,
     };
     if let Some((bytes, mime)) = result {
@@ -55,6 +65,7 @@ fn respond(request: &webkit6::URISchemeRequest, deck: &Deck, session: &str) {
 
 #[derive(Clone)]
 pub struct Stage {
+    pub figures: Rc<RefCell<lectern::figures::Views>>,
     pub view: webkit6::WebView,
     pub editing: Rc<Cell<bool>>,
     pub selection: Rc<RefCell<Option<String>>>,
@@ -77,7 +88,9 @@ impl Stage {
         let content = deck.clone();
         let session = Rc::new(RefCell::new(lectern::model::new_id()));
         let resource_session = session.clone();
-        context.register_uri_scheme("lectern", move |request| respond(request, &content.borrow(), &resource_session.borrow()));
+        let figures = Rc::new(RefCell::new(lectern::figures::Views::new()));
+        let resource_figures = figures.clone();
+        context.register_uri_scheme("lectern", move |request| respond(request, &content.borrow(), &resource_session.borrow(), &resource_figures.borrow()));
         if let Some(security) = context.security_manager() {
             security.register_uri_scheme_as_secure("lectern");
             security.register_uri_scheme_as_cors_enabled("lectern");
@@ -132,7 +145,7 @@ impl Stage {
         view.connect_resource_load_started(move |_, _, request| {
             if let Some(uri) = request.uri() { observed.borrow_mut().insert(uri.to_string()); }
         });
-        let stage = Self { view, editing: Rc::new(Cell::new(false)), selection: Rc::new(RefCell::new(None)),
+        let stage = Self { figures, view, editing: Rc::new(Cell::new(false)), selection: Rc::new(RefCell::new(None)),
             enabled: Rc::new(Cell::new(false)), session, handler: Rc::new(RefCell::new(None)), selected, ready, navigating: Rc::new(Cell::new(false)), failed, epoch: Rc::new(Cell::new(0)), requests, status: status.clone(), deck };
         let weak_view = stage.view.downgrade();
         let session = stage.session.clone();
@@ -218,7 +231,7 @@ impl Stage {
     pub fn index(&self) -> usize { self.selected.get() }
     /// Update the current paper without rebuilding widgets or navigating WebKit.
     pub fn update(&self) {
-        let Some(html) = render::document(&self.deck.borrow(), self.index()) else { return; };
+        let Some(html) = render::document_with_figures(&self.deck.borrow(), self.index(), &self.figures.borrow()) else { return; };
         let session = lectern::model::new_id();
         *self.session.borrow_mut() = session.clone();
         self.ready.set(false);
@@ -354,7 +367,8 @@ impl Stage {
         let expected = serde_json::json!({
             "width": data.dimensions.width, "height": data.dimensions.height,
             "elements": data.slides[self.selected.get()].elements.iter()
-                .map(|element| serde_json::json!({"id": element.id, "rect": element.rect})).collect::<Vec<_>>()
+                .map(|element| serde_json::json!({"id": element.id, "rect": element.rect,
+                    "figure": if let lectern::model::Content::Figure {asset_id} = &element.content {Some(asset_id)} else {None}})).collect::<Vec<_>>()
         });
         let arguments = glib::VariantDict::new(None);
         arguments.insert("expectedJson", expected.to_string());
@@ -407,5 +421,10 @@ mod tests {
             Some(Route::Asset("vendor/katex/fonts/KaTeX_Main-Regular.woff2", "font/woff2")));
         assert_eq!(route("lectern://app/stage/stage.js", 3), Some(Route::Asset("stage/stage.js", "application/javascript")));
         assert_eq!(route("lectern://app/stage/verify.js", 3), None);
+        let uri = format!("lectern://app/figures/asset-figure-id/{}.png","a".repeat(64));
+        assert!(matches!(route(&uri,3),Some(Route::Figure("figure-id",_))));
+        for path in ["../secret/a.png","id/file:///etc/passwd","id/bad.png","/bad.png"] {
+            assert_eq!(route(&format!("lectern://app/figures/{path}"),3),None);
+        }
     }
 }

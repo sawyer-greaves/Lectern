@@ -8,7 +8,15 @@ fn snapshot(window: &adw::ApplicationWindow, filename: &str) -> Result<(), Strin
     let paintable = gtk::WidgetPaintable::new(Some(window));
     let image = gtk::Snapshot::new();
     paintable.snapshot(&image, window.width() as f64, window.height() as f64);
-    let node = image.to_node().ok_or("The window has no rendered content")?;
+    // A background toplevel can lack a cached node while its native content
+    // remains rendered. Capture that real app subtree before retrying frames.
+    let node = image.to_node().or_else(|| {
+        let content = window.content()?;
+        let paintable = gtk::WidgetPaintable::new(Some(&content));
+        let snapshot = gtk::Snapshot::new();
+        paintable.snapshot(&snapshot,content.width() as f64,content.height() as f64);
+        snapshot.to_node()
+    }).ok_or("The window has no rendered content")?;
     let renderer = window.renderer().ok_or("The window has no renderer")?;
     renderer.render_texture(&node, None)
         .save_to_png(format!(".cache/screenshots/{filename}.png"))
@@ -18,16 +26,18 @@ fn snapshot(window: &adw::ApplicationWindow, filename: &str) -> Result<(), Strin
 // GTK may invalidate the widget snapshot before the next frame is drawn.
 // Retry only that transient state; keep missing renderers and I/O failures fatal.
 async fn snapshot_after_frame(window: &adw::ApplicationWindow, filename: &str) -> Result<(),String> {
-    for _ in 0..20 {
+    for attempt in 0..50 {
         match snapshot(window,filename) {
             Err(error) if error=="The window has no rendered content" => {
+                if attempt == 0 { window.present(); }
                 window.queue_draw();
                 glib::timeout_future(Duration::from_millis(100)).await;
             }
             result => return result,
         }
     }
-    Err("The window has no rendered content after waiting for frames".into())
+    Err(format!("The window has no rendered content after waiting for frames (visible={}, mapped={}, active={})",
+        window.is_visible(),window.is_mapped(),window.is_active()))
 }
 
 pub fn run(window: &adw::ApplicationWindow, workspace: Workspace, failed: Rc<Cell<bool>>) {
@@ -782,6 +792,125 @@ pub fn run_many(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<Ce
             Ok(())
         }.await;
         match result { Ok(()) => failed.set(false), Err(error) => { let _ = snapshot(&controller.window,"milestone3-many-failure"); eprintln!("MANY SLIDES CHECK FAILED: {error}"); } }
+        controller.finish_diagnostic();
+    });
+}
+
+/// Generated local files only. Exercises real watches, rendering and shared link operations.
+pub fn run_figures(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<Cell<bool>>) {
+    use webkit6::prelude::*;
+    use lectern::model::Content;
+    async fn wait(controller: &crate::project_ui::ProjectWindow) -> Result<(),String> {
+        for _ in 0..400 {
+            glib::timeout_future(Duration::from_millis(100)).await;
+            let workspace=controller.workspace.borrow();
+            if !controller.is_busy() && !controller.figures_busy() && workspace.prepared.get() && workspace.stage.is_ready() && !workspace.inspector.pending.get() { return Ok(()); }
+        }
+        Err("Figure editor did not settle.".into())
+    }
+    async fn script(controller: &crate::project_ui::ProjectWindow, source: &str) -> Result<(),String> {
+        let view=controller.workspace.borrow().stage.view.clone();
+        view.call_async_javascript_function_future(source,None,None,Some("lectern://app/figure-check")).await.map_err(|error|error.to_string())?;
+        glib::timeout_future(Duration::from_millis(150)).await;Ok(())
+    }
+    fn image(color:u32,width:i32,height:i32,kind:&str) -> Result<Vec<u8>,String> {
+        let pixbuf=gtk::gdk_pixbuf::Pixbuf::new(gtk::gdk_pixbuf::Colorspace::Rgb,kind=="png",8,width,height).ok_or("Cannot create test image")?;
+        pixbuf.fill(color);pixbuf.save_to_bufferv(kind,&[]).map_err(|error|error.to_string())
+    }
+    fn texture(controller:&crate::project_ui::ProjectWindow,index:usize) -> Result<Vec<u8>,String> {
+        controller.workspace.borrow().previews[index].paintable().and_then(|paintable|paintable.downcast::<gtk::gdk::Texture>().ok())
+            .map(|texture|texture.save_to_png_bytes().as_ref().to_vec()).ok_or("Figure thumbnail missing".into())
+    }
+    async fn verify(controller:&crate::project_ui::ProjectWindow) -> Result<(),String> {
+        let (sender,receiver)=std::sync::mpsc::channel();
+        controller.workspace.borrow().stage.verify(move |result|{let _=sender.send(result);});
+        for _ in 0..100 {
+            if let Ok(result)=receiver.try_recv() { eprintln!("FIGURES RENDER CHECK: {}",result?);return Ok(()); }
+            glib::timeout_future(Duration::from_millis(100)).await;
+        }
+        Err("Figure geometry/resource verification timed out".into())
+    }
+    let controller=controller.clone();
+    glib::spawn_future_local(async move {
+        let result:Result<(),String>=async {
+            // Give the initial file reconciliation a chance to start on reopen.
+            glib::timeout_future(Duration::from_millis(900)).await;wait(&controller).await?;
+            if std::env::var_os("LECTERN_VERIFY_FIGURES_REOPEN").is_some() {
+                let last=controller.deck_snapshot().slides.len()-1;
+                let list=controller.workspace.borrow().slides.clone();list.select_row(list.row_at_index(last as i32).as_ref());wait(&controller).await?;
+                if controller.workspace.borrow().stage.figures.borrow().values().any(|view|view.image.is_none()) { return Err("Reopened figure link did not load".into()); }
+                script(&controller,"if (!document.querySelector('img.linked-figure') || [...document.querySelectorAll('img.linked-figure')].some(image=>!image.complete || !image.naturalWidth)) throw new Error('Reopened figures not rendered'); return true;").await?;
+                verify(&controller).await?;snapshot_after_frame(&controller.window,"milestone5-reopened").await?;return Ok(());
+            }
+            let parent=std::env::current_dir().map_err(|error|error.to_string())?.join(".cache").join(format!("milestone5-check-{}",lectern::model::new_id()));
+            std::fs::create_dir(&parent).map_err(|error|error.to_string())?;
+            let source=parent.join("source image.png");std::fs::write(&source,image(0x3584e4ff,80,40,"png")?).map_err(|error|error.to_string())?;
+            let jpeg=parent.join("replacement.jpg");std::fs::write(&jpeg,image(0xe5a50aff,40,80,"jpeg")?).map_err(|error|error.to_string())?;
+            let svg=parent.join("vector.svg");std::fs::write(&svg,br##"<svg xmlns="http://www.w3.org/2000/svg" width="300" height="180"><script>alert('untrusted')</script><rect width="300" height="180" fill="#f6f5f4"/><circle cx="150" cy="90" r="70" fill="#9141ac"/></svg>"##).map_err(|error|error.to_string())?;
+            let add_slide=controller.workspace.borrow().inspector.add_slide.clone();add_slide.emit_clicked();wait(&controller).await?;
+            let last=controller.deck_snapshot().slides.len()-1;
+            controller.set_figure_path(source.clone(),false).await?;wait(&controller).await?;
+            if !controller.workspace.borrow().inspector.figure_fields.is_visible() { return Err("Figure inspector is hidden".into()); }
+            let original=controller.deck_snapshot();let original_id=original.slides[last].elements[0].id.clone();let rect=original.slides[last].elements[0].rect;
+            script(&controller,"if (document.querySelector('img.linked-figure')?.naturalWidth !== 80) throw new Error('PNG did not render'); return true;").await?;
+            controller.window.lookup_action("copy-object").unwrap().activate(None);
+            let list=controller.workspace.borrow().slides.clone();list.select_row(list.row_at_index(0).as_ref());wait(&controller).await?;
+            controller.window.lookup_action("paste-object").unwrap().activate(None);wait(&controller).await?;
+            let before=controller.deck_snapshot();let first_thumb=texture(&controller,0)?;let last_thumb=texture(&controller,last)?;
+            let events=controller.figure_event_count();
+            // In-place overwrite, then atomic replacement, both with changed aspect ratio.
+            std::fs::write(&source,image(0x26a269ff,40,80,"png")?).map_err(|error|error.to_string())?;
+            glib::timeout_future(Duration::from_millis(1000)).await;wait(&controller).await?;
+            script(&controller,"if (document.querySelector('img.linked-figure')?.naturalWidth !== 40) throw new Error('In-place overwrite did not refresh'); return true;").await?;
+            let staged=parent.join("atomic.png");std::fs::write(&staged,image(0xc01c28ff,120,40,"png")?).map_err(|error|error.to_string())?;
+            std::fs::rename(&staged,&source).map_err(|error|error.to_string())?;
+            glib::timeout_future(Duration::from_millis(1000)).await;wait(&controller).await?;
+            script(&controller,"if (document.querySelector('img.linked-figure')?.naturalWidth !== 120) throw new Error('Atomic replacement did not refresh'); return true;").await?;
+            if controller.deck_snapshot()!=before || controller.figure_event_count()<=events { return Err("Figure refresh changed deck state or no native watch event arrived".into()); }
+            if texture(&controller,0)?==first_thumb || texture(&controller,last)?==last_thumb { return Err("An off-slide figure thumbnail stayed stale".into()); }
+            let held=parent.join("source-held.png");std::fs::rename(&source,&held).map_err(|error|error.to_string())?;
+            glib::timeout_future(Duration::from_millis(1000)).await;wait(&controller).await?;
+            script(&controller,"if (!document.querySelector('.figure-placeholder')?.textContent.includes('missing')) throw new Error('Missing figure placeholder absent'); return true;").await?;
+            if controller.deck_snapshot()!=before { return Err("Missing file changed saved geometry or links".into()); }
+            std::fs::write(&source,b"incomplete PNG").map_err(|error|error.to_string())?;
+            glib::timeout_future(Duration::from_millis(1000)).await;wait(&controller).await?;
+            script(&controller,"if (!document.querySelector('.figure-placeholder')?.textContent.includes('decode')) throw new Error('Invalid replacement did not remain recoverable'); return true;").await?;
+            std::fs::rename(&held,&source).map_err(|error|error.to_string())?;
+            glib::timeout_future(Duration::from_millis(1000)).await;wait(&controller).await?;
+            controller.set_figure_path(jpeg,false).await?;wait(&controller).await?;
+            let added=controller.deck_snapshot();
+            controller.window.lookup_action("undo").unwrap().activate(None);wait(&controller).await?;
+            if controller.deck_snapshot()!=before { return Err("Figure insertion was not one undo step".into()); }
+            controller.window.lookup_action("redo").unwrap().activate(None);wait(&controller).await?;
+            if controller.deck_snapshot()!=added { return Err("Figure insertion redo differed".into()); }
+            // Relink the original figure to SVG, retaining identity and exact bounds.
+            let list=controller.workspace.borrow().slides.clone();list.select_row(list.row_at_index(last as i32).as_ref());wait(&controller).await?;
+            let select=format!("const element=document.querySelector('[data-id=\\\"{}\\\"]'); element.dispatchEvent(new PointerEvent('pointerdown',{{bubbles:true,button:0,pointerId:91}})); document.querySelector('.slide').dispatchEvent(new PointerEvent('pointerup',{{bubbles:true,pointerId:91}})); return true;",original_id);
+            script(&controller,&select).await?;
+            controller.set_figure_path(svg,true).await?;wait(&controller).await?;
+            let relinked=controller.deck_snapshot();
+            if relinked.slides[last].elements[0].id!=original_id || relinked.slides[last].elements[0].rect!=rect { return Err("Relink changed figure identity or geometry".into()); }
+            script(&controller,"if (document.querySelector('img.linked-figure')?.naturalWidth !== 300 || document.querySelector('img.linked-figure').src.includes('.svg')) throw new Error('SVG was not rasterized/rendered'); return true;").await?;
+            controller.window.lookup_action("undo").unwrap().activate(None);wait(&controller).await?;
+            controller.window.lookup_action("redo").unwrap().activate(None);wait(&controller).await?;
+            if controller.deck_snapshot()!=relinked { return Err("Relink history differed".into()); }
+            let bad=parent.join("bad.png");std::fs::write(&bad,b"not an image").map_err(|error|error.to_string())?;
+            if controller.set_figure_path(bad,false).await.is_ok() || controller.deck_snapshot()!=relinked { return Err("Invalid figure insertion changed the deck".into()); }
+            let mut deck=controller.deck_snapshot();deck.title="Linked figure project".into();
+            let saved=lectern::project::create_named(&parent,&deck)?;
+            if lectern::project::load(&saved.location.directory)?.deck!=deck { return Err("Figure save/reopen differed".into()); }
+            let checked=std::process::Command::new(std::env::current_exe().map_err(|error|error.to_string())?).arg("--check-project").arg(&saved.location.directory).output().map_err(|error|error.to_string())?;
+            if !checked.status.success() { return Err("Fresh-process figure validation failed".into()); }
+            verify(&controller).await?;snapshot_after_frame(&controller.window,"milestone5").await?;
+            eprintln!("FIGURES FIXTURE: {}; native watch events: {}",saved.location.directory.display(),controller.figure_event_count());
+            // Every current figure asset remains linked metadata, never persisted PNG/HTML.
+            if !deck.slides.iter().flat_map(|slide|&slide.elements).any(|element|matches!(element.content,Content::Figure{..})) { return Err("No saved figures".into()); }
+            Ok(())
+        }.await;
+        match result {
+            Ok(())=>{failed.set(false);eprintln!("FIGURES CHECK PASSED");}
+            Err(error)=>{let _=snapshot(&controller.window,"milestone5-failure");eprintln!("FIGURES CHECK FAILED: {error}");}
+        }
         controller.finish_diagnostic();
     });
 }

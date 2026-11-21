@@ -4,3 +4,4 @@ pub mod samples;
 pub mod render;
 pub mod editor;
 pub mod object_clipboard;
+pub mod figures;
