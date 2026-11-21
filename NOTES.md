@@ -1,7 +1,7 @@
 # Lectern development notes
 
-`SPEC.md` is authoritative. Status: **Milestones 0–6 and positioning refinements accepted; thumbnail actions,
-alignment and ruler appearance refinements authorized before Milestone 7**.
+`SPEC.md` is authoritative. Status: **Milestones 0–6 and subsequent refinements
+accepted; video object scope under discussion before Milestone 7**.
 Build-container isolation is verified; the desktop chat retains
 broader read access as recorded in `SPEC.md` section 10.
 Dates use the user's America/Denver timezone.
@@ -2477,3 +2477,23 @@ No software/dependency downloads, host settings, container integrations, cleanup
 removals, export work or Milestone 7 changes. Existing Git authorization covers a
 focused commit and normal push to origin/main. Stop for the user's testing and
 remaining requested feature before moving on.
+
+
+## 2026-11-21 — Refinements accepted; video object discussion
+
+The user reported all five manual tests passed, approved the thumbnail/alignment/
+ruler refinements and said the rulers look better. They requested discussion of
+a final feature before Milestone 7: video objects with MP4 and animated GIF at
+minimum, with additional sensible formats allowed. Updated AGENTS.md and SPEC.md
+section 26 to record acceptance and the discussion boundary. Initial tree clean
+at e9d315a. No media code, dependencies or export work started.
+
+Read current spec/authorization/notes and media settings. Inspection command:
+`rg -n 'enable_media|media|video|gif|PDF export|frozen|Export' src/stage.rs SPEC.md Cargo.toml dev/Containerfile dev/WebKit.Containerfile`.
+Observed stage playback is explicitly disabled (enable_media false), with capture/
+streaming also disabled. Video was earlier future scope; export still requires
+self-contained offline HTML and static PDF using frozen assets. These need an
+explicit agreed video design before implementation. Consulted official GStreamer
+playbin documentation on decoder discovery/playback; decoder/runtime support must
+be verified rather than inferred from a filename. No packages installed, native
+launch performed, files imported or tests rerun for this documentation-only update.

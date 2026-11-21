@@ -1,6 +1,6 @@
 # Academic Presentation App — AI Agent Handoff
 
-**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–6 and positioning accepted; slide management/alignment authorized
+**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–6 and refinements accepted; video objects under discussion
 
 > **AI agent:** Read this specification before acting. The user is an academic and a first-time app developer. Start with **Milestone 0 only**. Explain changes and request approval before installing software, writing code, or modifying the system. Stop after each milestone for user testing and approval.
 
@@ -485,3 +485,16 @@ its existing alignment. Persist source/style only; keep template branding and
 roadmap derived. Existing accepted editing, bounds and isolation behavior stays.
 Milestone 7 remains unauthorized; the user has another feature to request after
 this work. Stop for testing and that next request after these refinements.
+
+
+## 26. Refinement acceptance and video discussion — 2026-11-21
+
+The user reported all five slide organization/alignment manual tests passed,
+approved the refinements and confirmed the borderless rulers look better.
+They want to discuss a final feature before Milestone 7: a video object with
+MP4 and GIF import at minimum, allowing additional sensible formats. This opens
+video scope for discussion despite earlier future-work exclusions; it does not
+yet finalize implementation details or authorize Milestone 7. Decide import/link
+storage, editor playback and settings, animated GIF behavior, poster selection,
+and future HTML/PDF representation before implementing. Preserve offline use,
+authoritative structured Rust state and existing approval/isolation requirements.

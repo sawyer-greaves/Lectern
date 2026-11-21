@@ -4,13 +4,12 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 
 ## Current authorization
 
-- Milestones 0–6 and subsequent refinements are accepted as of 2026-11-21.
-  Rulers/center positioning and projection guides are accepted. Authorized
-  pre-Milestone 7 work: appearance-aware ruler styling, thumbnail drag reordering,
-  thumbnail context-menu duplication/deletion and text/equation alignment.
-  A selectable position anchor is future work.
-  Milestone 7 is not authorized. Software installation, dependency downloads
-  and desktop integration still require manual approval; the existing native
+- Milestones 0–6 and all subsequent refinements are accepted as of 2026-11-21,
+  including borderless rulers, thumbnail drag/menu actions and text/math alignment.
+  Video objects (at least MP4 and animated GIF) are under discussion; implementation
+  scope is not finalized. Milestone 7 is not authorized. A selectable position
+  anchor remains future work. Software installation, dependency downloads and
+  desktop integration still require manual approval; the existing native
   template/editor/figure diagnostics and app-only captures are approved.
 - On 2026-11-20 the user approved the Milestone 0 file plan and rootless Podman
   approach. Software installation and desktop integration still require manual
