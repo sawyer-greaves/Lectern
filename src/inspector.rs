@@ -29,9 +29,15 @@ impl Inspector {
         let root = gtk::Box::new(gtk::Orientation::Vertical, 10);
         root.add_css_class("inspector-content");
         let title = gtk::Label::new(Some("Inspector")); title.add_css_class("heading"); root.append(&title);
-        let font_label = gtk::Label::new(Some("Presentation font")); font_label.set_xalign(0.0); root.append(&font_label);
+        let defaults = gtk::Frame::new(Some("Default font"));
+        let default_body = gtk::Box::new(gtk::Orientation::Vertical, 6);
+        default_body.set_margin_start(10); default_body.set_margin_end(10); default_body.set_margin_top(8); default_body.set_margin_bottom(10);
         let presentation_font = gtk::FontDialogButton::new(Some(gtk::FontDialog::new()));
-        presentation_font.set_level(gtk::FontLevel::Family); root.append(&presentation_font);
+        presentation_font.set_level(gtk::FontLevel::Family); default_body.append(&presentation_font);
+        let hint = gtk::Label::new(Some("Used by text boxes without a font override"));
+        hint.set_wrap(true); hint.set_xalign(0.0); hint.add_css_class("dim-label"); default_body.append(&hint);
+        defaults.set_child(Some(&default_body)); root.append(&defaults);
+        let create_title = gtk::Label::new(Some("Create")); create_title.set_xalign(0.0); create_title.add_css_class("heading"); root.append(&create_title);
         let add_slide = gtk::Button::with_label("Add blank slide"); root.append(&add_slide);
         let add = gtk::Button::with_label("Add text object"); root.append(&add);
         let label = gtk::Label::new(Some("Select an object on the slide")); label.set_wrap(true); root.append(&label);
@@ -55,7 +61,7 @@ impl Inspector {
         let text = gtk::TextView::new(); text.set_wrap_mode(gtk::WrapMode::WordChar);
         text.set_left_margin(8); text.set_right_margin(8); text.set_top_margin(8); text.set_bottom_margin(8);
         let scroll = gtk::ScrolledWindow::builder().has_frame(true).min_content_height(110).child(&text).build(); text_fields.append(&scroll);
-        let inherit_font = gtk::CheckButton::with_label("Use presentation font"); inherit_font.set_active(true); text_fields.append(&inherit_font);
+        let inherit_font = gtk::CheckButton::with_label("Use default font"); inherit_font.set_active(true); text_fields.append(&inherit_font);
         let family = gtk::FontDialogButton::new(Some(gtk::FontDialog::new())); family.set_level(gtk::FontLevel::Family);
         family.set_sensitive(false); text_fields.append(&family);
         let font_label = gtk::Label::new(Some("Font size")); font_label.set_xalign(0.0); text_fields.append(&font_label);
@@ -83,7 +89,11 @@ impl Inspector {
         };
         for spin in self.rect.iter().chain(std::iter::once(&self.font)) {
             let changed = notify.clone(); spin.connect_changed(move |_| changed());
-            let changed = notify.clone(); spin.connect_value_changed(move |_| changed());
+            let changed = notify.clone(); let syncing = self.syncing.clone(); let apply_step = commit.clone();
+            spin.connect_value_changed(move |_| {
+                if syncing.get() { return; }
+                changed(); apply_step();
+            });
         }
         let changed = notify.clone(); self.text.buffer().connect_changed(move |_| changed());
         let changed = notify.clone(); self.color.connect_changed(move |_| changed());

@@ -120,6 +120,7 @@ pub enum AssetSource { Project { path: String }, External { path: String } }
 #[derive(Clone, Debug)]
 pub enum Operation {
     SetDefaultFont { family: String },
+    Paste { slide_id: String, element: Element, assets: Vec<LinkedAsset>, macros: BTreeMap<String,String> },
     Replace { slide_id: String, element: Element },
     Add { slide_id: String, element: Element },
     Remove { slide_id: String, element_id: String },
@@ -258,6 +259,14 @@ impl Deck {
         let mut candidate = self.clone();
         match operation {
             Operation::SetDefaultFont { family } => candidate.default_font = family,
+            Operation::Paste { slide_id, element, assets, macros } => {
+                for (name,value) in macros {
+                    if candidate.math_macros.get(&name).is_some_and(|existing| existing != &value) { return Err("Equation macros conflict with the destination presentation.".into()); }
+                    candidate.math_macros.insert(name,value);
+                }
+                candidate.assets.extend(assets);
+                candidate.slides.iter_mut().find(|slide| slide.id == slide_id).ok_or("The slide no longer exists.")?.elements.push(element);
+            }
             Operation::ReorderSlide { slide_id, index } => {
                 if index >= candidate.slides.len() { return Err("Invalid slide position.".into()); }
                 let old = candidate.slides.iter().position(|slide| slide.id == slide_id).ok_or("The slide no longer exists.")?;

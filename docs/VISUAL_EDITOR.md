@@ -32,9 +32,29 @@ Escape or pointer cancellation restores its starting rectangle. Optional guides
 and snapping remain future work. Delete object or canvas Delete/Backspace removes
 the selection. Add text object inserts a new text box.
 
+## Object clipboard
+
+Select an object, then Ctrl+C/Ctrl+V to copy/paste it. The presentation menu also
+has Copy Object/Paste Object. Paste works on the current slide, another slide or
+another open Lectern project. Copies retain content, dimensions and styling, get
+fresh IDs, and move slightly so they are visible. Each paste is one undo step.
+All current types are supported, including equation, diagram and linked-figure
+metadata; equation macro definitions travel with text/equations, and conflicting
+destination definitions reject the paste without changes; linked files are not imported or read by the clipboard. Cross-project
+relative figure links become absolute references to their source project files.
+Text inheriting a different source default font retains its appearance through
+an explicit override in the destination. Oversized objects are rejected.
+
+While editing canvas text or a native text field, Ctrl+C/Ctrl+V copy/paste text.
+Finish editing and select the object to copy the entire box. The private object
+format is limited to 1 MiB and validated before changing the deck. Other apps
+receive a plain-text fallback. Clipboard ownership across application exit is
+subject to the desktop clipboard manager.
+
 ## Inspector properties
 
-X, Y, width, height, font size and hex color commit on **Enter or focus loss**.
+Typed X, Y, width, height, font size and hex color commit on **Enter or focus loss**.
+Numeric +/- steppers commit immediately, including repeated font-size steps.
 There is no timer and no Apply button: pausing while typing 310 cannot commit 31.
 The multiline Text field commits on focus loss; Enter inserts a newline there.
 The B, I and Code buttons above the text field apply Markdown formatting to the
@@ -63,11 +83,12 @@ The editor preserves input composition until it ends, then updates the source.
 
 ### Fonts
 
-Presentation font is always available at the top of the inspector. It changes
-all text boxes using the default. For a selected text box, uncheck Use presentation
+The **Default font** group is always available at the top of the inspector. It changes
+all text boxes using the default. For a selected text box, uncheck Use default
 font and choose a family to override it; recheck to inherit again. The picker
 selects families, while font size and Markdown styles remain separate controls.
-Changing the default preserves explicit box overrides. These settings survive
+Changing the default preserves explicit box overrides and keeps the selected
+object in the inspector. These settings survive
 save/reopen and support undo/redo. Fonts must be installed on the current machine;
 unavailable families fall back to sans-serif. New saves use schema 2 for this
 metadata, and existing schema-1 projects open without being rewritten on load.
@@ -114,6 +135,7 @@ G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 ./target
 Expected: EDITOR CHECK PASSED and exit zero. The test uses native controls and
 synthetic DOM events for deferred properties, reordering/numbering, live text,
 formatting, history, geometry, internal resources and fresh-process validation.
+It temporarily replaces the system clipboard with a known test object.
 It creates a unique ignored `.cache/milestone3-check-*` fixture and captures only
 Lectern to `.cache/screenshots/milestone3.png`. Retain failures; do not alter real
 projects. Synthetic events do not establish physical input delivery.
@@ -177,3 +199,23 @@ and captures only Lectern to `.cache/screenshots/milestone3-many-dark.png` or
 `milestone3-many-light.png`. Overrides apply only to that diagnostic app process;
 no host settings change. Expected: MANY SLIDES CHECK PASSED and exit zero.
 Pure source/token tests run with `node --test dev/tests/inline-editor.test.cjs`.
+
+
+## Final polish retest
+
+1. Select a text box without entering text edit mode. Ctrl+C, then Ctrl+V twice:
+   two independent boxes should appear with offsets. Undo/redo each paste, paste
+   onto a different slide, then save/reopen and verify content and formatting.
+   Repeat with an existing equation and diagram. Figure insertion is Milestone 5;
+   existing linked-figure projects can already copy their object metadata.
+2. Double-click a text box and copy/paste a word. Do the same in the inspector's
+   text field: these should paste text, not create objects.
+3. Select a text box and click font-size +/- several times quickly. Every step
+   should update the canvas and thumbnail without leaving the field. Type 310
+   slowly into Width: it should wait until Enter or leaving the field.
+4. Keep a text box selected and choose another Default font. The inspector should
+   keep that same box selected. Inheriting boxes should change; boxes with a font
+   override should retain their chosen family. Undo/redo, then save/reopen.
+
+The Add Object chooser, updated code/task styling, and optional visual alignment
+snapping/guides are recorded future work in SPEC.md section 18.

@@ -196,7 +196,7 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
         for _ in 0..300 {
             glib::timeout_future(Duration::from_millis(100)).await;
             let workspace = controller.workspace.borrow();
-            if workspace.prepared.get() && workspace.stage.is_ready() && !workspace.inspector.pending.get() { return Ok(()); }
+            if !controller.is_busy() && workspace.prepared.get() && workspace.stage.is_ready() && !workspace.inspector.pending.get() { return Ok(()); }
         }
         Err("Editor did not become ready.".into())
     }
@@ -216,6 +216,23 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
                 return Err("An initial slide thumbnail is missing".into());
             }
             let original = controller.deck_snapshot();
+            // Use the real private-MIME clipboard and atomic history operation.
+            script(&controller, "const element=document.querySelector('.element'); element.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerId:65})); document.querySelector('.slide').dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:65})); return true;").await?;
+            controller.window.lookup_action("copy-object").unwrap().activate(None);
+            controller.window.lookup_action("paste-object").unwrap().activate(None);
+            wait(&controller).await?;
+            let pasted = controller.deck_snapshot();
+            if pasted.slides[0].elements.len()!=original.slides[0].elements.len()+1
+                || pasted.slides[0].elements.last().unwrap().content!=original.slides[0].elements[0].content {
+                return Err("Native object clipboard did not preserve object content".into());
+            }
+            controller.window.lookup_action("undo").unwrap().activate(None); wait(&controller).await?;
+            if controller.deck_snapshot()!=original { return Err("Paste was not one undo step".into()); }
+            controller.window.lookup_action("redo").unwrap().activate(None); wait(&controller).await?;
+            if controller.deck_snapshot()!=pasted { return Err("Paste redo changed its identity".into()); }
+            controller.window.lookup_action("undo").unwrap().activate(None); wait(&controller).await?;
+            eprintln!("EDITOR CHECK: native clipboard round-trip and atomic undo/redo passed");
+
             let root = controller.workspace.borrow().root.clone();
             script(&controller, "window.diagnosticDocument = 'same document'; return true;").await?;
             let down = controller.workspace.borrow().move_down.clone(); down.emit_clicked();
@@ -233,18 +250,24 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
             script(&controller, "window.diagnosticDocument = 'same document'; return true;").await?;
             controller.workspace.borrow().inspector.add.emit_clicked();
             wait(&controller).await?;
+            let selected_font_object = controller.workspace.borrow().stage.selection.borrow().clone();
             {
                 let inspector = controller.workspace.borrow().inspector.clone();
                 inspector.presentation_font.set_font_desc(&gtk::pango::FontDescription::from_string("DejaVu Serif"));
             }
             wait(&controller).await?;
-            script(&controller, "const element = [...document.querySelectorAll('.element')].at(-1); element.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerId:66})); document.querySelector('.slide').dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:66})); return true;").await?;
+            if *controller.workspace.borrow().stage.selection.borrow()!=selected_font_object || !controller.workspace.borrow().inspector.fields.is_visible() {
+                return Err("Default font change lost the inheriting selection".into());
+            }
             controller.workspace.borrow().inspector.family.set_font_desc(&gtk::pango::FontDescription::from_string("DejaVu Sans Mono"));
             wait(&controller).await?;
             let presentation_font = controller.workspace.borrow().inspector.presentation_font.clone();
             presentation_font.set_font_desc(&gtk::pango::FontDescription::from_string("DejaVu Sans"));
             wait(&controller).await?;
-            script(&controller, "const element = [...document.querySelectorAll('.element')].at(-1); element.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerId:67})); document.querySelector('.slide').dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:67})); window.diagnosticDocument = 'same document'; return true;").await?;
+            script(&controller, "window.diagnosticDocument = 'same document'; return true;").await?;
+            if *controller.workspace.borrow().stage.selection.borrow()!=selected_font_object || !controller.workspace.borrow().inspector.fields.is_visible() {
+                return Err("Default font change lost the inspector selection".into());
+            }
             let chosen = controller.deck_snapshot();
             if chosen.default_font != "DejaVu Sans" || !matches!(&chosen.slides[0].elements.last().unwrap().content, Content::Text { style, .. } if style.font_family.as_deref() == Some("DejaVu Sans Mono")) {
                 return Err("Presentation font changed an explicit text-box override".into());
@@ -260,10 +283,19 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
                 glib::timeout_future(Duration::from_millis(600)).await;
                 if controller.deck_snapshot() != created { return Err("A partially typed property committed before focus loss".into()); }
                 inspector.text.buffer().set_text("**Milestone 3**\n*Visual editing* and `code`");
-                inspector.rect[0].set_value(91.125); inspector.rect[1].set_value(210.5);
+                inspector.rect[0].set_text("91.125"); inspector.rect[1].set_text("210.5");
                 inspector.font.set_text("30.0"); inspector.color.set_text("#205040");
                 inspector.text.grab_focus();
             }
+            wait(&controller).await?;
+            let font = controller.workspace.borrow().inspector.font.clone();
+            for expected in [31.0,32.0,33.0] {
+                font.spin(gtk::SpinType::StepForward,1.0);
+                if !matches!(&controller.deck_snapshot().slides[0].elements.last().unwrap().content,Content::Text {style,..} if style.font_size==expected) {
+                    return Err("Font stepper did not immediately commit".into());
+                }
+            }
+            for _ in 0..3 { font.spin(gtk::SpinType::StepBackward,1.0); }
             wait(&controller).await?;
             let inspected = controller.deck_snapshot();
             let object = inspected.slides[0].elements.last().unwrap();
@@ -476,9 +508,9 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
             {
                 let inspector = controller.workspace.borrow().inspector.clone();
                 inspector.color.grab_focus();
-                inspector.rect[0].set_value(80.0); inspector.rect[1].set_value(620.0);
-                inspector.rect[2].set_value(1100.0); inspector.rect[3].set_value(60.0);
-                inspector.font.set_value(24.0); inspector.text.grab_focus();
+                inspector.rect[0].set_text("80"); inspector.rect[1].set_text("620");
+                inspector.rect[2].set_text("1100"); inspector.rect[3].set_text("60");
+                inspector.font.set_text("24"); inspector.text.grab_focus();
             }
             wait(&controller).await?;
             eprintln!("EDITOR CHECK: add-slide selection, cross-slide undo and preview refresh passed");

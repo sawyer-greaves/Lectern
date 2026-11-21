@@ -1207,3 +1207,82 @@ old editor remains recorded above. See the six concrete tests in
 `docs/VISUAL_EDITOR.md`. Milestone 3 remains pending this retest; stop before
 Milestone 4. Existing projects open without rewriting; saving now uses schema 2
 for font metadata, which older schema-1-only builds cannot read.
+
+## 2026-11-21 — Final Milestone 3 object/inspector polish
+
+The user requested whole-object copy/paste; immediate font-size +/- updates;
+retaining inspector selection through a presentation-wide font change; clearer
+“Default font” grouping; and future Add Object/code/task styling work. They also
+requested optional snapping for visual centering and object alignment. Scope is
+still Milestone 3, pending another user retest and approval before Milestone 4.
+
+Changed `src/object_clipboard.rs`, `src/model.rs`, `src/lib.rs`,
+`src/project_ui.rs`, `src/inspector.rs`, `src/stage.rs`, `src/verification.rs`,
+`tests/object_clipboard.rs`, `docs/VISUAL_EDITOR.md`, `SPEC.md` and this log.
+Private versioned clipboard JSON is capped at 1 MiB, validated before import,
+and read asynchronously with a three-second timeout. No linked file is read.
+Text, equations, diagrams and linked-figure metadata retain content/style and
+receive fresh object IDs plus a visible, bounded offset. Paste imports required
+asset metadata and equation macros atomically with the object, as one undo step.
+Conflicting macro definitions reject the entire paste. Source/target changes
+while awaiting clipboard data cancel the stale operation. Native fields and the
+inline editor keep their normal text clipboard behavior; object actions also
+appear in the presentation menu.
+
+Same-project figure links are reused. Cross-project relative links become
+absolute references to the source project; this is link metadata, not image-file
+import. Inheriting text pasted into a different default font gets an explicit
+source-family override. Project schema remains 2. Default font now has its own
+frame and inheritance explanation; creation controls have a separate heading.
+The selected object's inspector stays visible and its selection is restored
+through shared-font preview regeneration. Numeric steppers immediately commit;
+typed properties still wait for Enter/focus loss. In-place stage patches accept
+successive steps while rendering the latest update, preventing lost rapid steps.
+
+Future work is specified in SPEC.md section 18: an Add Object chooser with actual
+Milestone 4/5 insertion tools, code/task-box style refinement, and optional
+alignment/center snapping with visible guides, toggle and temporary bypass.
+No software, dependencies or desktop integration were installed or changed.
+
+Observed validation:
+- `bash dev/cargo.sh test --locked`: all 36 Rust tests passed (31 existing and
+  five focused clipboard tests). These cover content/style/identity, atomic
+  history and save/reopen, links without file reads, font inheritance, full-slide
+  and repeated bounded placement, malformed/oversized payloads, macros/conflicts,
+  and rejection without target mutation.
+- `bash dev/cargo.sh build --locked`: completed without warnings, using the
+  existing offline rootless development container.
+- The first separately approved native editor run exited zero with
+  `EDITOR CHECK PASSED`, including real private-MIME clipboard transport,
+  paste undo/redo, immediate repeated font-size step model updates, slow property
+  typing, and existing editor/save/reopen regressions. Its fixture was
+  `.cache/milestone3-check-2786f71f-5b77-4ee4-8c5f-8264b273fe98`.
+  The selection regression was then tightened to assert retention without
+  programmatic reselecting. Equation macro preservation was added and covered by
+  the final 36-test suite above.
+- Inspected the app-only `.cache/screenshots/milestone3.png`: Default font frame,
+  helper, Create heading and selected-object properties were legible in dark
+  mode, with the inspector scrolling as needed.
+
+The four final-polish user tests are in `docs/VISUAL_EDITOR.md`: object paste
+across slides plus undo/save/reopen, context-sensitive text clipboard, rapid
+steppers versus slow numeric typing, and selection/font inheritance retention.
+Physical keyboard delivery, actual font dialogs and clipboard interaction across
+applications still need user testing. If a native check fails, retain its output
+and ignored fixture, fix the cause, rebuild and rerun that check; do not alter
+real projects or change sandbox settings. Milestone 3 is not marked accepted.
+
+Final separately approved native batch (after the stricter selection check):
+
+```bash
+G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 ./target/debug/lectern && G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_SWITCHES=1 LECTERN_VERIFY_PROJECT=.cache/milestone2-roundtrip ./target/debug/lectern
+```
+
+Both diagnostics exited zero with their PASSED reports and no GTK criticals,
+D-Bus or preview warnings. The final editor fixture is
+`.cache/milestone3-check-9702f2e0-6507-4828-ba69-e4d975be0edf`.
+The stricter check retained both inheriting and overriding object selections
+without reselecting them. The lifecycle check passed three New/Open cycles with
+the same renderer, preserved 16:9 geometry and internal offline resources.
+`git diff --check` passed. No physical keyboard/mouse coverage is claimed by
+these native-control and synthetic-DOM diagnostics.

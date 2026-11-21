@@ -231,3 +231,30 @@ constraint for the newly requested font feature. Changing the presentation font
 updates inheriting boxes and preserves explicit overrides. Use existing GTK and
 bundled code without new downloaded dependencies. Fonts are selected from those
 installed, with portable embedding left for export work.
+
+
+## 18. Final Milestone 3 polish and canvas backlog — 2026-11-21
+
+The user confirmed the preceding changes look good and requested whole-object
+copy/paste, immediate font-size stepper updates, selection retention when changing
+the default font, and clearer default-font grouping. These belong to Milestone 3.
+Copy/paste covers every current model content type, preserves appearance and link
+metadata, assigns fresh object identity, and is one validated undo step. Native
+and inline text editing retain their own text clipboard behavior. Numeric typing
+still commits on Enter/focus loss; stepper buttons commit immediately. Label the
+presentation-wide control “Default font”, with an explanation of inheritance.
+
+Future work explicitly requested by the user:
+- Milestones 4/5: evolve Add text object into an Add Object chooser as equation
+  and linked-image insertion become available. Keep the current explicit button
+  until those insertions exist; do not add nonfunctional image/other buttons.
+- Theme/style refinement: modernize code and task-box styling consistently across
+  stage, editor and export, retaining a dedicated code font independent of text
+  family choice. This is not a Milestone 3 acceptance blocker.
+- Canvas interaction follow-up: optional snapping with visible alignment guides
+  to slide horizontal/vertical centers and other objects' edges/centers. Provide
+  an on/off control and temporary modifier bypass; use a zoom-aware tolerance and
+  preserve one undo step per completed drag/resize. Do not move existing objects
+  merely by enabling snapping. Snapping is deferred, not implemented in this pass.
+
+Milestone 3 still requires user testing and approval before Milestone 4 begins.

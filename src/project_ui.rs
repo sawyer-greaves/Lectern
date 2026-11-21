@@ -1,7 +1,7 @@
 //! Native document controls. Rust owns state; disk I/O stays off the GTK thread.
 use std::{cell::{Cell, RefCell}, path::PathBuf, rc::Rc};
 use adw::{gio, glib, gtk, prelude::*};
-use lectern::{editor::{History, Request}, model::{AssetSource, Content, Deck, Element, Operation, Rect, Slide, new_id}, project::{self, Loaded, Location}};
+use lectern::{object_clipboard::{self, ObjectCopy}, editor::{History, Request}, model::{AssetSource, Content, Deck, Element, Operation, Rect, Slide, new_id}, project::{self, Loaded, Location}};
 use crate::workspace::Workspace;
 
 enum Command { New, Open, Save, SaveAs, Rename, Close, OpenPath(PathBuf) }
@@ -22,6 +22,9 @@ pub struct ProjectWindow {
     rename_folder: Cell<bool>,
     busy: Cell<bool>,
     allow_close: Cell<bool>,
+    clipboard_busy: Cell<bool>,
+    last_paste: RefCell<Vec<u8>>,
+    paste_serial: Cell<u32>,
 }
 
 async fn io<T: Send + 'static>(task: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
@@ -51,6 +54,8 @@ impl ProjectWindow {
             let button = gtk::Button::with_label(label); button.set_action_name(Some(action)); header.pack_start(&button);
         }
         let menu = gio::Menu::new();
+        menu.append(Some("Copy Object"), Some("win.copy-object"));
+        menu.append(Some("Paste Object"), Some("win.paste-object"));
         menu.append(Some("Save As…"), Some("win.save-as"));
         menu.append(Some("Rename Presentation…"), Some("win.rename"));
         let more = gtk::MenuButton::builder().icon_name("open-menu-symbolic").menu_model(&menu).build();
@@ -70,7 +75,7 @@ impl ProjectWindow {
         let keys = crate::navigation::install(&window, &workspace.slides, workspace.prepared.clone(), deck.borrow().slides.len());
         let this = Rc::new(Self { window, workspace: RefCell::new(workspace), deck, location: RefCell::new(location),
             title, content, keys: RefCell::new(keys), actions: RefCell::new(Vec::new()),
-            saved, history: RefCell::new(History::default()), text_session: RefCell::new(None), dirty: Cell::new(false), rename_folder: Cell::new(false), busy: Cell::new(false), allow_close: Cell::new(false) });
+            saved, history: RefCell::new(History::default()), text_session: RefCell::new(None), dirty: Cell::new(false), rename_folder: Cell::new(false), busy: Cell::new(false), allow_close: Cell::new(false), clipboard_busy: Cell::new(false), last_paste: RefCell::new(Vec::new()), paste_serial: Cell::new(0) });
         for (name, accelerator) in [("new", "<Control>n"), ("open", "<Control>o"), ("save", "<Control>s"),
             ("save-as", "<Control><Shift>s"), ("rename", "F2")] {
             let action = gio::SimpleAction::new(name, None);
@@ -93,6 +98,26 @@ impl ProjectWindow {
             app.set_accels_for_action(&format!("win.{name}"), &accelerators);
             this.window.add_action(&action); this.actions.borrow_mut().push(action);
         }
+        for name in ["copy-object", "paste-object"] {
+            let action = gio::SimpleAction::new(name,None); let weak = Rc::downgrade(&this);
+            action.connect_activate(move |_,_| { if let Some(this) = weak.upgrade() {
+                if name == "copy-object" { this.copy_object(); } else { this.paste_object(); }
+            } });
+            this.window.add_action(&action); this.actions.borrow_mut().push(action);
+        }
+        let clipboard_keys = gtk::EventControllerKey::new(); clipboard_keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let weak = Rc::downgrade(&this);
+        clipboard_keys.connect_key_pressed(move |_,key,_,modifiers| {
+            let Some(this) = weak.upgrade() else { return glib::Propagation::Proceed; };
+            if !modifiers.contains(gtk::gdk::ModifierType::CONTROL_MASK) || modifiers.intersects(gtk::gdk::ModifierType::ALT_MASK | gtk::gdk::ModifierType::SHIFT_MASK) { return glib::Propagation::Proceed; }
+            if this.workspace.borrow().stage.editing.get() || gtk::prelude::RootExt::focus(&this.window).is_some_and(|widget| widget.is::<gtk::Editable>() || widget.is::<gtk::TextView>()) { return glib::Propagation::Proceed; }
+            if key == gtk::gdk::Key::c && this.selected().is_some() { this.copy_object(); glib::Propagation::Stop }
+            else if key == gtk::gdk::Key::v { this.paste_object(); glib::Propagation::Stop }
+            else { glib::Propagation::Proceed }
+        });
+        this.window.add_controller(clipboard_keys);
+        let weak = Rc::downgrade(&this);
+        this.window.clipboard().connect_changed(move |_| { if let Some(this) = weak.upgrade() { this.refresh(); } });
         this.connect_editor();
         let weak = Rc::downgrade(&this);
         this.window.connect_close_request(move |_| {
@@ -125,6 +150,67 @@ impl ProjectWindow {
         let data = self.deck.borrow();
         let slide = data.slides.get(workspace.stage.index())?;
         Some((slide.id.clone(), slide.elements.iter().find(|element| element.id == id)?.clone()))
+    }
+
+    fn copy_object(self: &Rc<Self>) {
+        self.commit_inspector(false);
+        if self.busy.get() || self.workspace.borrow().stage.editing.get() { return; }
+        let Some((_,element)) = self.selected() else { return; };
+        let result = (|| {
+            let data = self.deck.borrow(); let location = self.location.borrow();
+            let copy = ObjectCopy::capture(&data,&element,location.as_ref().map(|location| location.directory.as_path()))?;
+            let bytes = copy.encode()?;
+            let object = gtk::gdk::ContentProvider::for_bytes(object_clipboard::MIME,&glib::Bytes::from_owned(bytes));
+            let plain = gtk::gdk::ContentProvider::for_value(&copy.plain_text().to_value());
+            let provider = gtk::gdk::ContentProvider::new_union(&[object,plain]);
+            self.window.clipboard().set_content(Some(&provider)).map_err(|error| error.to_string())
+        })();
+        let status = self.workspace.borrow().stage.status();
+        match result { Ok(()) => status.set_label("Object copied"), Err(error) => status.set_label(&error) }
+    }
+
+    fn paste_object(self: &Rc<Self>) {
+        if !self.can_edit() || self.clipboard_busy.replace(true) { return; }
+        let clipboard = self.window.clipboard();
+        if !clipboard.formats().contain_mime_type(object_clipboard::MIME) {
+            self.clipboard_busy.set(false); self.workspace.borrow().stage.status().set_label("Copy a Lectern object to paste here."); return;
+        }
+        let epoch = self.workspace.borrow().stage.epoch();
+        let slide_id = self.deck.borrow().slides[self.workspace.borrow().stage.index()].id.clone();
+        self.refresh();
+        let this = self.clone();
+        glib::spawn_future_local(async move {
+            let result: Result<Vec<u8>,String> = glib::future_with_timeout(std::time::Duration::from_secs(3), async {
+                let (stream,_) = clipboard.read_future(&[object_clipboard::MIME],glib::Priority::DEFAULT).await.map_err(|error| error.to_string())?;
+                let mut bytes = Vec::new();
+                loop {
+                    let chunk = stream.read_bytes_future(64*1024,glib::Priority::DEFAULT).await.map_err(|error| error.to_string())?;
+                    if chunk.is_empty() { break; }
+                    bytes.extend_from_slice(&chunk);
+                    if bytes.len()>object_clipboard::MAX_BYTES { return Err("Object clipboard data is too large.".into()); }
+                }
+                Ok(bytes)
+            }).await.unwrap_or_else(|_| Err("Clipboard did not respond. Try copying the object again.".into()));
+            this.clipboard_busy.set(false);
+            if this.workspace.borrow().stage.epoch() != epoch || !this.can_edit()
+                || this.deck.borrow().slides[this.workspace.borrow().stage.index()].id != slide_id { this.refresh(); return; }
+            let applied = result.and_then(|bytes| {
+                let copy = ObjectCopy::decode(&bytes)?;
+                let serial = if *this.last_paste.borrow() == bytes { this.paste_serial.get().saturating_add(1) } else { 1 };
+                let (operation,id) = {
+                    let data = this.deck.borrow(); let location = this.location.borrow();
+                    copy.prepare(&data,&slide_id,location.as_ref().map(|location| location.directory.as_path()),serial)?
+                };
+                let changed = this.history.borrow_mut().apply(&mut this.deck.borrow_mut(),operation)?;
+                if changed {
+                    *this.last_paste.borrow_mut() = bytes; this.paste_serial.set(serial);
+                    this.workspace.borrow().stage.selection.replace(Some(id)); this.after_edit(true);
+                }
+                Ok(())
+            });
+            if let Err(error) = applied { this.workspace.borrow().stage.status().set_label(&error); }
+            this.refresh();
+        });
     }
 
     fn connect_editor(self: &Rc<Self>) {
@@ -209,7 +295,10 @@ impl ProjectWindow {
 
     fn commit_inspector(self: &Rc<Self>, explicit: bool) {
         let inspector = self.workspace.borrow().inspector.clone();
-        if !self.can_edit() || (!explicit && !inspector.pending.get()) { return; }
+        let stage = self.workspace.borrow().stage.clone();
+        if self.busy.get() || stage.editing.get() || stage.is_navigating()
+            || self.workspace.borrow().frozen.is_visible() || self.workspace.borrow().cover.is_visible()
+            || (!explicit && !inspector.pending.get()) { return; }
         let Some((slide_id, mut element)) = self.selected() else { return; };
         if matches!(element.content, Content::Text { .. }) && !lectern::model::valid_color(&inspector.color.text()) {
             inspector.error.set_label("Invalid color code"); return;
@@ -267,6 +356,7 @@ impl ProjectWindow {
                 self.workspace.borrow().stage.selection.replace(id);
                 let selected = self.selected();
                 self.workspace.borrow().inspector.show(selected.as_ref().map(|(_, element)| element));
+                self.refresh();
             }
             Request::Rect { id, rect } => {
                 if let Some((slide_id, element)) = self.selected().filter(|(_, element)| element.id == id) {
@@ -323,7 +413,7 @@ impl ProjectWindow {
         if sync_inspector { workspace.inspector.show(selected.as_ref().map(|(_, element)| element)); }
         if selected.is_none() { workspace.stage.selection.borrow_mut().take(); }
         workspace.prepared.set(false);
-        if workspace.stage.is_ready() { workspace.stage.update(); }
+        if !workspace.stage.is_navigating() { workspace.stage.update(); }
         let epoch = workspace.stage.epoch();
         let session = workspace.stage.session_id();
         let weak = Rc::downgrade(self);
@@ -354,6 +444,8 @@ impl ProjectWindow {
             .find(|old| old.id == slide.id).is_none_or(|old| old != *slide)).map(|(index, _)| index);
         let retained = before.slides.get(current).and_then(|slide| after.slides.iter().position(|item| item.id == slide.id));
         let index = target.or(changed).or(retained).unwrap_or(current).min(after.slides.len() - 1);
+        let preserved = self.workspace.borrow().stage.selection.borrow().clone().filter(|id|
+            after.slides[index].elements.iter().any(|element| &element.id == id));
         if structural {
             {
                 let workspace = self.workspace.borrow();
@@ -375,11 +467,17 @@ impl ProjectWindow {
             crate::thumbnails::prepare(&workspace.stage, workspace.previews.clone(), &workspace.slides, &workspace.frozen, workspace.prepared.clone());
             self.dirty.set(*self.deck.borrow() != *self.saved.borrow());
             self.refresh();
+            if let Some(id) = preserved.as_ref() {
+                workspace.inspector.show(after.slides[index].elements.iter().find(|element| &element.id == id));
+            }
             let epoch = workspace.stage.epoch(); let weak = Rc::downgrade(self);
             glib::timeout_add_local(std::time::Duration::from_millis(100), move || {
                 let Some(this) = weak.upgrade() else { return glib::ControlFlow::Break; };
                 if this.workspace.borrow().stage.epoch() != epoch { return glib::ControlFlow::Break; }
-                if !this.workspace.borrow().prepared.get() { return glib::ControlFlow::Continue; }
+                if !this.workspace.borrow().prepared.get() || !this.workspace.borrow().stage.is_ready() { return glib::ControlFlow::Continue; }
+                this.workspace.borrow().stage.select_object(preserved.clone());
+                let selected = this.selected();
+                this.workspace.borrow().inspector.show(selected.as_ref().map(|(_,element)| element));
                 this.refresh(); glib::ControlFlow::Break
             });
         } else { self.after_edit(true); }
@@ -388,7 +486,7 @@ impl ProjectWindow {
     pub fn deck_snapshot(&self) -> Deck { self.deck.borrow().clone() }
     pub fn finish_diagnostic(&self) { self.allow_close.set(true); self.window.close(); }
 
-    pub fn is_busy(&self) -> bool { self.busy.get() }
+    pub fn is_busy(&self) -> bool { self.busy.get() || self.clipboard_busy.get() }
 
     pub fn open_path(self: &Rc<Self>, path: PathBuf) { self.start(Command::OpenPath(path)); }
 
@@ -396,7 +494,7 @@ impl ProjectWindow {
         let workspace = self.workspace.borrow();
         let editing = workspace.stage.editing.get();
         workspace.root.set_sensitive(!self.busy.get());
-        workspace.inspector.root.set_sensitive(!editing);
+        workspace.inspector.root.set_sensitive(!editing && !workspace.frozen.is_visible());
         workspace.slides.set_sensitive(!editing && workspace.prepared.get());
         workspace.move_up.set_sensitive(!editing && !self.busy.get() && workspace.prepared.get() && workspace.stage.index() > 0);
         workspace.move_down.set_sensitive(!editing && !self.busy.get() && workspace.prepared.get() && workspace.stage.index()+1 < self.deck.borrow().slides.len());
@@ -414,6 +512,8 @@ impl ProjectWindow {
         for action in self.actions.borrow().iter() {
             let enabled = match action.name().as_str() {
                 "undo" => self.history.borrow().can_undo(), "redo" => self.history.borrow().can_redo(),
+                "copy-object" => workspace.stage.selection.borrow().is_some(),
+                "paste-object" => !self.clipboard_busy.get() && self.window.clipboard().formats().contain_mime_type(object_clipboard::MIME),
                 "save" => self.dirty.get() || location.is_none(), _ => true,
             };
             action.set_enabled(!self.busy.get() && !editing && workspace.prepared.get() && enabled);

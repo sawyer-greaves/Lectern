@@ -63,6 +63,7 @@ pub struct Stage {
     handler: Rc<RefCell<Option<Rc<dyn Fn(lectern::editor::Request)>>>>,
     selected: Rc<Cell<usize>>,
     ready: Rc<Cell<bool>>,
+    navigating: Rc<Cell<bool>>,
     failed: Rc<Cell<bool>>,
     epoch: Rc<Cell<u64>>,
     requests: Rc<RefCell<BTreeSet<String>>>,
@@ -132,7 +133,7 @@ impl Stage {
             if let Some(uri) = request.uri() { observed.borrow_mut().insert(uri.to_string()); }
         });
         let stage = Self { view, editing: Rc::new(Cell::new(false)), selection: Rc::new(RefCell::new(None)),
-            enabled: Rc::new(Cell::new(false)), session, handler: Rc::new(RefCell::new(None)), selected, ready, failed, epoch: Rc::new(Cell::new(0)), requests, status: status.clone(), deck };
+            enabled: Rc::new(Cell::new(false)), session, handler: Rc::new(RefCell::new(None)), selected, ready, navigating: Rc::new(Cell::new(false)), failed, epoch: Rc::new(Cell::new(0)), requests, status: status.clone(), deck };
         let weak_view = stage.view.downgrade();
         let session = stage.session.clone();
         let handler = stage.handler.clone();
@@ -146,6 +147,7 @@ impl Stage {
         });
         let status = stage.status.clone();
         let ready = stage.ready.clone();
+        let navigating = stage.navigating.clone();
         let failed = stage.failed.clone();
         let epoch = stage.epoch.clone();
         let selection = stage.selection.clone();
@@ -157,6 +159,7 @@ impl Stage {
             let selection = selection.clone();
             let status = status.clone();
             let ready = ready.clone();
+            let navigating = navigating.clone();
             let failed = failed.clone();
             let expected_epoch = epoch.get();
             let epoch = epoch.clone();
@@ -172,7 +175,7 @@ impl Stage {
                     if view.uri() != expected_uri || epoch.get() != expected_epoch || *session.borrow() != expected_session { return; }
                     match result {
                         Ok(value) if value.to_boolean() => {
-                            ready.set(true); status.set_label("Ready");
+                            ready.set(true); navigating.set(false); status.set_label("Ready");
                             let id = serde_json::to_string(&*selection.borrow()).unwrap();
                             view.evaluate_javascript(&format!("window.editorSelect({id}); window.editorEnabled = {}", enabled.get()), None, None, gio::Cancellable::NONE, |_| {});
                         }
@@ -273,6 +276,7 @@ impl Stage {
         self.editing.set(false);
         *self.session.borrow_mut() = lectern::model::new_id();
         self.selected.set(index);
+        self.navigating.set(true);
         self.ready.set(false);
         self.failed.set(false);
         self.requests.borrow_mut().clear();
@@ -281,6 +285,12 @@ impl Stage {
         true
     }
 
+    pub fn is_navigating(&self) -> bool { self.navigating.get() }
+    pub fn select_object(&self, id: Option<String>) {
+        *self.selection.borrow_mut() = id.clone();
+        let id = serde_json::to_string(&id).unwrap();
+        self.view.evaluate_javascript(&format!("window.editorSelect({id})"), None, None, gio::Cancellable::NONE, |_| {});
+    }
     pub fn is_ready(&self) -> bool { self.ready.get() }
     pub fn has_failed(&self) -> bool { self.failed.get() }
 
