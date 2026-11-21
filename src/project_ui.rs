@@ -518,15 +518,20 @@ impl ProjectWindow {
             inspector.error.set_label("Invalid color code"); return;
         }
         inspector.update(&mut element);
+        let attempted_rect = element.rect;
         let result = self.history.borrow_mut().apply(&mut self.deck.borrow_mut(), Operation::Replace { slide_id, element });
         match result {
             Ok(changed) => {
+                if let Some((_, element)) = self.selected() { inspector.sync_rect(element.rect); }
                 inspector.pending.set(false);
                 inspector.revision.set(inspector.revision.get().wrapping_add(1));
                 inspector.error.set_label("");
                 if changed { self.after_edit(false); }
             }
-            Err(error) => inspector.error.set_label(&error),
+            Err(error) => {
+                if std::env::var_os("LECTERN_VERIFY_EDITOR").is_some() { eprintln!("INSPECTOR CHECK: rejected {attempted_rect:?}: {error}"); }
+                inspector.error.set_label(&error);
+            }
         }
     }
 

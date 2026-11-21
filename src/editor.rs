@@ -94,3 +94,19 @@ pub fn toggle_format(source: &str, start: usize, end: usize, marker: &str) -> (S
         (format!("{before}{marker}{selected}{marker}{after}"), a+n, b+n)
     }
 }
+
+
+/// UI coordinates use the object's center; stored rectangles stay top-left based.
+pub fn fractional_center(rect: crate::model::Rect, size: crate::model::Dimensions) -> [f64; 2] {
+    [(rect.x + rect.width / 2.0) / size.width as f64, (rect.y + rect.height / 2.0) / size.height as f64]
+}
+
+/// Only explicitly changed fields are converted, avoiding drift from rounded UI text.
+/// Width/height alone keep the existing top-left, matching canvas resizing.
+pub fn apply_fractional_fields(mut rect: crate::model::Rect, size: crate::model::Dimensions, fields: [Option<f64>; 4]) -> crate::model::Rect {
+    if let Some(width) = fields[2] { rect.width = width; }
+    if let Some(height) = fields[3] { rect.height = height; }
+    if let Some(x) = fields[0] { rect.x = x * size.width as f64 - rect.width / 2.0; }
+    if let Some(y) = fields[1] { rect.y = y * size.height as f64 - rect.height / 2.0; }
+    rect
+}

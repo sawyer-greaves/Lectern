@@ -217,17 +217,37 @@ pub fn run_switches(controller: &Rc<crate::project_ui::ProjectWindow>, failed: R
 pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<Cell<bool>>) {
     use webkit6::prelude::*;
     use lectern::model::Content;
+    const LAYOUT_CHECK: &str = r#"
+                window.checkLayoutAids = () => {
+                    const overlay = document.querySelector('.layout-aids'), paper = document.querySelector('.slide').getBoundingClientRect();
+                    if (document.querySelector('.slide .layout-aids')) throw Error('Rulers are inside slide content');
+                    if (getComputedStyle(overlay).pointerEvents !== 'none') throw Error('Rulers intercept input');
+                    const rulers = overlay.querySelectorAll('.rulers rect');
+                    if (rulers.length !== 2 || Math.abs(+rulers[0].getAttribute('x')-paper.left)>.1 || Math.abs(+rulers[0].getAttribute('width')-paper.width)>.1) throw Error('Ruler zoom alignment');
+                    const lines=[...overlay.querySelectorAll('.selection-guides line')], element=document.querySelector('.element.selected');
+                    if (lines.length !== (element ? 6 : 0)) throw Error('Selection guide visibility');
+                    if (element) {
+                        const box=element.getBoundingClientRect(), xs=[box.left,(box.left+box.right)/2,box.right], ys=[box.top,(box.top+box.bottom)/2,box.bottom];
+                        lines.slice(0,3).forEach((line,i)=>{if(Math.abs(+line.getAttribute('x1')-xs[i])>.1 || Math.abs(+line.getAttribute('y1')-(paper.top-28))>.1)throw Error('Vertical guide');});
+                        lines.slice(3).forEach((line,i)=>{if(Math.abs(+line.getAttribute('y1')-ys[i])>.1 || Math.abs(+line.getAttribute('x1')-(paper.left-28))>.1)throw Error('Horizontal guide');});
+                    }
+                    document.body.classList.add('capturing');
+                    if(getComputedStyle(overlay).visibility!=='hidden')throw Error('Guides visible in thumbnail capture');
+                    document.body.classList.remove('capturing');
+                };
+    "#;
     async fn wait(controller: &crate::project_ui::ProjectWindow) -> Result<(), String> {
         for _ in 0..300 {
             glib::timeout_future(Duration::from_millis(100)).await;
             let workspace = controller.workspace.borrow();
             if !controller.is_busy() && workspace.prepared.get() && workspace.stage.is_ready() && !workspace.inspector.pending.get() { return Ok(()); }
         }
-        Err("Editor did not become ready.".into())
+        let workspace = controller.workspace.borrow();
+        Err(format!("Editor did not become ready: busy={}, prepared={}, ready={}, pending={}, error={}", controller.is_busy(), workspace.prepared.get(), workspace.stage.is_ready(), workspace.inspector.pending.get(), workspace.inspector.error.label()))
     }
     async fn script(controller: &crate::project_ui::ProjectWindow, source: &str) -> Result<(), String> {
         let view = controller.workspace.borrow().stage.view.clone();
-        view.call_async_javascript_function_future(source, None, None, Some("lectern://app/editor-check"))
+        view.call_async_javascript_function_future(&format!("{LAYOUT_CHECK}\n{source}"), None, None, Some("lectern://app/editor-check"))
             .await.map_err(|error| error.to_string())?;
         // Let ordered bridge messages reach the GTK main loop before inspecting state.
         glib::timeout_future(Duration::from_millis(200)).await;
@@ -249,6 +269,20 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
             if controller.workspace.borrow().previews.iter().any(|picture| picture.paintable().is_none()) {
                 return Err("An initial slide thumbnail is missing".into());
             }
+            {
+                let workspace = controller.workspace.borrow();
+                let up = &workspace.move_up; let down = &workspace.move_down;
+                let header = up.parent().and_then(|actions|actions.parent()).ok_or("Reorder control header missing")?;
+                let title = header.first_child().ok_or("Slides heading missing")?;
+                let title_bounds = title.compute_bounds(&header).ok_or("Slides heading bounds missing")?;
+                let up_bounds = up.compute_bounds(&header).ok_or("Reorder button bounds missing")?;
+                if up.height() > 38 || down.height() > 38 || up_bounds.x() - title_bounds.x() - title_bounds.width() > 20.0 {
+                    return Err("Reorder controls are not compact and adjacent to Slides".into());
+                }
+            }
+            script(&controller, r#"
+                window.checkLayoutAids(); return true;
+            "#).await?;
             let original = controller.deck_snapshot();
             // Use the real private-MIME clipboard and atomic history operation.
             script(&controller, "const element=document.querySelector('.element'); element.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerId:65})); document.querySelector('.slide').dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:65})); return true;").await?;
@@ -338,12 +372,35 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
 
             {
                 let inspector = controller.workspace.borrow().inspector.clone();
+                inspector.rect[0].grab_focus(); inspector.rect[0].set_text("0.5"); inspector.rect[1].set_text("0.5");
+                glib::timeout_future(Duration::from_millis(400)).await;
+                if controller.deck_snapshot() != created { return Err("Fractional position typing committed early".into()); }
+                inspector.color.grab_focus();
+            }
+            eprintln!("LAYOUT CHECK: fractional draft left focus");
+            wait(&controller).await?;
+            let centered = controller.deck_snapshot();
+            let center = lectern::editor::fractional_center(centered.slides[0].elements.last().unwrap().rect, centered.dimensions);
+            if center != [0.5, 0.5] { return Err(format!("Fractional center did not commit: {center:?}")); }
+            let x = controller.workspace.borrow().inspector.rect[0].clone();
+            x.spin(gtk::SpinType::StepForward, 0.01); eprintln!("LAYOUT CHECK: fractional step requested"); wait(&controller).await?;
+            let stepped = controller.deck_snapshot();
+            let center = lectern::editor::fractional_center(stepped.slides[0].elements.last().unwrap().rect, stepped.dimensions);
+            if (center[0] - 0.51).abs() > 0.000001 { return Err("Fractional stepper did not commit immediately".into()); }
+            controller.window.lookup_action("undo").unwrap().activate(None); wait(&controller).await?;
+            controller.window.lookup_action("undo").unwrap().activate(None); wait(&controller).await?;
+            if controller.deck_snapshot() != created { return Err("Fractional position undo drifted geometry".into()); }
+            eprintln!("LAYOUT CHECK: center fractions, deferred typing, immediate stepper and exact undo passed");
+
+            {
+                let inspector = controller.workspace.borrow().inspector.clone();
                 inspector.font.grab_focus();
                 inspector.font.set_text("3");
                 glib::timeout_future(Duration::from_millis(600)).await;
                 if controller.deck_snapshot() != created { return Err("A partially typed property committed before focus loss".into()); }
                 inspector.text.buffer().set_text("**Milestone 3**\n*Visual editing* and `code`");
-                inspector.rect[0].set_text("91.125"); inspector.rect[1].set_text("210.5");
+                inspector.rect[0].set_text(&format!("{:.5}", (91.125 + 240.0) / 1280.0));
+                inspector.rect[1].set_text(&format!("{:.5}", (210.5 + 80.0) / 720.0));
                 inspector.font.set_text("30.0"); inspector.color.set_text("#205040");
                 inspector.text.grab_focus();
             }
@@ -359,12 +416,13 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
             wait(&controller).await?;
             let inspected = controller.deck_snapshot();
             let object = inspected.slides[0].elements.last().unwrap();
-            if object.rect.x != 91.125 || !matches!(&object.content, Content::Text { text, style } if text.starts_with("**Milestone 3**") && style.font_size == 30.0 && style.color == "#205040") {
+            if (object.rect.x - 91.125).abs() > 0.02 || !matches!(&object.content, Content::Text { text, style } if text.starts_with("**Milestone 3**") && style.font_size == 30.0 && style.color == "#205040") {
                 return Err("Inspector properties differ from the model".into());
             }
             script(&controller, r#"
                 const paper = document.querySelector('.slide');
                 paper.dispatchEvent(new PointerEvent('pointerdown', {bubbles:true, button:0, pointerId:69}));
+                window.checkLayoutAids();
                 const element = [...document.querySelectorAll('.element')].at(-1);
                 element.dispatchEvent(new PointerEvent('pointerdown', {bubbles:true, button:0, pointerId:70, clientX:100, clientY:100}));
                 paper.dispatchEvent(new PointerEvent('pointerup', {bubbles:true, pointerId:70}));
@@ -396,6 +454,7 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
                 const scale = paper.getBoundingClientRect().width / paper.offsetWidth;
                 element.dispatchEvent(new PointerEvent('pointerdown', {bubbles:true, button:0, pointerId:71, clientX:100, clientY:100}));
                 paper.dispatchEvent(new PointerEvent('pointermove', {bubbles:true, pointerId:71, clientX:100+24*scale, clientY:100+18*scale}));
+                window.checkLayoutAids();
                 paper.dispatchEvent(new PointerEvent('pointerup', {bubbles:true, pointerId:71}));
                 return true;
             "#).await?;
@@ -409,6 +468,7 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
                 const scale = paper.getBoundingClientRect().width / paper.offsetWidth;
                 handle.dispatchEvent(new PointerEvent('pointerdown', {bubbles:true, button:0, pointerId:72, clientX:100, clientY:100}));
                 paper.dispatchEvent(new PointerEvent('pointermove', {bubbles:true, pointerId:72, clientX:100+40*scale, clientY:100+20*scale}));
+                window.checkLayoutAids();
                 paper.dispatchEvent(new PointerEvent('pointerup', {bubbles:true, pointerId:72}));
                 return true;
             "#).await?;
@@ -603,7 +663,7 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
             {
                 let inspector = controller.workspace.borrow().inspector.clone();
                 inspector.color.grab_focus();
-                inspector.rect[0].set_text("80"); inspector.rect[1].set_text("620");
+                inspector.rect[0].set_text(&format!("{:.5}", (80.0 + 550.0) / 1280.0)); inspector.rect[1].set_text(&format!("{:.5}", (620.0 + 30.0) / 720.0));
                 inspector.rect[2].set_text("1100"); inspector.rect[3].set_text("60");
                 inspector.font.set_text("24"); inspector.text.grab_focus();
             }
@@ -700,7 +760,7 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
             wait(&controller).await?;
             {
                 let inspector = controller.workspace.borrow().inspector.clone();
-                inspector.rect[1].set_text("410"); inspector.color.grab_focus();
+                inspector.rect[1].set_text(&format!("{:.5}", (410.0 + 80.0) / 720.0)); inspector.color.grab_focus();
             }
             wait(&controller).await?;
             script(&controller, r#"

@@ -179,3 +179,22 @@ fn object_stacking_preserves_identity_content_history_and_saved_order() {
     let saved=project::create_named(&parent,&deck).unwrap();assert_eq!(project::load(&saved.location.directory).unwrap().deck,deck);
     std::fs::remove_dir_all(parent).unwrap();
 }
+
+#[test]
+fn fractional_center_fields_preserve_unchanged_precision_bounds_and_resize_anchor() {
+    use lectern::editor::{fractional_center, apply_fractional_fields};
+    let size = Dimensions {width:1280,height:720};
+    let original = Rect {x:73.12345678912345,y:171.875,width:480.0,height:160.0};
+    assert_eq!(apply_fractional_fields(original,size,[None;4]),original);
+    let centered = apply_fractional_fields(original,size,[Some(0.5),Some(0.5),None,None]);
+    assert_eq!(centered,Rect {x:400.0,y:280.0,..original});
+    assert_eq!(fractional_center(centered,size),[0.5,0.5]);
+    let resized = apply_fractional_fields(original,size,[None,None,Some(512.0),Some(192.0)]);
+    assert_eq!((resized.x,resized.y),(original.x,original.y));
+    let mut deck = Deck::blank(); let slide_id=deck.slides[0].id.clone(); let id=new_id();
+    deck.apply(Operation::Add {slide_id:slide_id.clone(),element:Element {id:id.clone(),rect:original,content:Content::Text {text:"unchanged".into(),style:Default::default()}}}).unwrap();
+    let before=deck.clone();
+    let outside=apply_fractional_fields(original,size,[Some(0.0),Some(1.0),None,None]);
+    assert_eq!(deck.apply(Operation::SetRect {slide_id,element_id:id,rect:outside}).unwrap_err(),"Cannot place object out of bounds");
+    assert_eq!(deck,before);
+}

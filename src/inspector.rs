@@ -1,9 +1,12 @@
 use adw::{gtk, prelude::*};
-use std::{cell::Cell, rc::Rc};
-use lectern::model::{Content, Element, Rect};
+use std::{cell::{Cell, RefCell}, rc::Rc};
+use lectern::model::{Content, Dimensions, Element, Rect};
 
 #[derive(Clone)]
 pub struct Inspector {
+    dimensions: Dimensions,
+    rect_display: Rc<RefCell<[String; 4]>>,
+    rect_values: Rc<Cell<[f64; 4]>>,
     pub root: gtk::Box,
     pub pending: Rc<Cell<bool>>,
     pub revision: Rc<Cell<u64>>,
@@ -42,7 +45,7 @@ pub struct Inspector {
     pub layers: [gtk::Button; 4],
 }
 impl Inspector {
-    pub fn new() -> Self {
+    pub fn new(dimensions: Dimensions) -> Self {
         let root = gtk::Box::new(gtk::Orientation::Vertical, 10);
         root.add_css_class("inspector-content");
         let title = gtk::Label::new(Some("Inspector")); title.add_css_class("heading"); root.append(&title);
@@ -78,9 +81,12 @@ impl Inspector {
         let fields = gtk::Box::new(gtk::Orientation::Vertical, 8); root.append(&fields);
         let rect = std::array::from_fn(|index| {
             let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-            let label = gtk::Label::new(Some(["X", "Y", "Width", "Height"][index])); label.set_hexpand(true); label.set_xalign(0.0);
-            let input = gtk::SpinButton::with_range(if index < 2 { 0.0 } else { 1.0 }, 16384.0, 1.0);
-            input.set_digits(3); input.set_width_chars(8);
+            let label = gtk::Label::new(Some(["Center X", "Center Y", "Width", "Height"][index])); label.set_hexpand(true); label.set_xalign(0.0);
+            let input = if index < 2 { gtk::SpinButton::with_range(0.0, 1.0, 0.01) }
+                else { gtk::SpinButton::with_range(1.0, 16384.0, 1.0) };
+            input.set_digits(if index < 2 { 5 } else { 3 }); input.set_width_chars(8);
+            input.set_tooltip_text(Some(if index < 2 { "Object center as a fraction of the slide: 0.5 is halfway. The whole object must remain on-slide." }
+                else { "Size in slide units; independent of the position anchor" }));
             row.append(&label); row.append(&input); fields.append(&row); input
         });
         let text_fields = gtk::Box::new(gtk::Orientation::Vertical, 8); fields.append(&text_fields);
@@ -137,7 +143,7 @@ impl Inspector {
             button.connect_clicked(move |_| { if let Some(view) = view.upgrade() { format_buffer(&view.buffer(), marker); view.grab_focus(); } });
         }
         fields.set_visible(false);
-        Self { template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
+        Self { dimensions, rect_values: Rc::new(Cell::new([0.0;4])), rect_display: Rc::new(RefCell::new(Default::default())), template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
     }
     pub fn connect_commits(&self, commit: impl Fn() + 'static) {
         let commit: Rc<dyn Fn()> = Rc::new(commit);
@@ -241,8 +247,7 @@ impl Inspector {
         self.fields.set_visible(element.is_some());
         let Some(element) = element else { self.label.set_label("Select an object on the slide"); return; };
         self.label.set_label(&format!("Selected: {}", match element.content { Content::Text { .. } => "Text object", Content::Math { .. } => "Equation", Content::Diagram { .. } => "Diagram", Content::Figure { .. } => "Figure" }));
-        let r = element.rect;
-        for (input, value) in self.rect.iter().zip([r.x, r.y, r.width, r.height]) { input.set_value(value); }
+        self.sync_rect(element.rect);
         self.text_fields.set_visible(matches!(element.content, Content::Text { .. }));
         self.math_fields.set_visible(matches!(element.content, Content::Math { .. }));
         self.figure_fields.set_visible(matches!(element.content, Content::Figure { .. }));
@@ -260,11 +265,21 @@ impl Inspector {
             if let Ok(rgba) = gtk::gdk::RGBA::parse(&style.color) { self.color_picker.set_rgba(&rgba); }
         }
     }
+    pub fn sync_rect(&self, rect: Rect) {
+        let old = self.syncing.replace(true);
+        let [x, y] = lectern::editor::fractional_center(rect, self.dimensions);
+        for (input, value) in self.rect.iter().zip([x, y, rect.width, rect.height]) { input.set_value(value); }
+        *self.rect_display.borrow_mut() = std::array::from_fn(|i| self.rect[i].text().to_string());
+        self.rect_values.set(std::array::from_fn(|i| self.rect[i].value()));
+        self.syncing.set(old);
+    }
     pub fn update(&self, element: &mut Element) {
+        let changed: [bool; 4] = std::array::from_fn(|i| self.rect[i].text().as_str() != self.rect_display.borrow()[i] || self.rect[i].value() != self.rect_values.get()[i]);
         let syncing = self.syncing.replace(true);
         for spin in self.rect.iter().chain(std::iter::once(&self.font)) { spin.update(); }
         self.syncing.set(syncing);
-        element.rect = Rect { x: self.rect[0].value(), y: self.rect[1].value(), width: self.rect[2].value(), height: self.rect[3].value() };
+        element.rect = lectern::editor::apply_fractional_fields(element.rect, self.dimensions,
+            std::array::from_fn(|i| changed[i].then(|| self.rect[i].value())));
         if let Content::Text { text, style } = &mut element.content {
             let buffer = self.text.buffer(); *text = buffer.text(&buffer.start_iter(), &buffer.end_iter(), true).to_string();
             style.font_size = self.font.value(); style.color = self.color.text().to_string();

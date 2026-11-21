@@ -22,7 +22,7 @@ After separate desktop approval, close older app instances and launch:
 ## Slides and geometry
 
 New starts one blank slide; Add blank slide appends/selects another. The up/down
-buttons above the overview move the selected slide one position, retaining its
+compact buttons beside the Slides heading move the selected slide one position, retaining its
 identity, content and section assignment. They are disabled at the ends. Slide
 numbers in the overview and the Academic footer derive from the new order.
 The same renderer refreshes cached previews behind a frozen paper image, without
@@ -38,9 +38,54 @@ text font size. Inspector Width/Height remain independent.
 Geometry remains inside the paper. Invalid placement shows
 “Cannot place object out of bounds”. Off-slide placement and recovery are
 recorded as future canvas work. Each completed gesture is one undo step;
-Escape or pointer cancellation restores its starting rectangle. Optional guides
-and snapping remain future work. Delete object or canvas Delete/Backspace removes
-the selection. Add Object offers Text and Equation.
+Escape or pointer cancellation restores its starting rectangle. Optional snapping and object-to-object alignment guides remain future work. Delete object or canvas Delete/Backspace removes
+the selection. Add Object offers Text, Equation and Figure.
+
+### Fractional rulers and position
+
+Top and left rulers show fractions of slide width and height, from 0 to 1.
+Center X and Center Y position the object's center: 0.5 / 0.5 centers the object
+on the paper. Enter commits typed values; leaving a field also commits. Steppers
+move by 0.01 of the relevant slide dimension immediately. Fields display five
+decimal places. Width and Height remain independent sizes in slide units;
+changing size alone retains the top-left corner and updates the center readout.
+Unchanged coordinates retain their full saved precision when editing other
+properties. The on-slide bounds rule still applies: setting a positive-size
+object's center to exactly 0 or 1 would place part of it outside the paper and
+shows “Cannot place object out of bounds”. Undo or correct the field to recover.
+
+Select an object to see four solid projection lines for its left/right/top/bottom
+edges and two dashed center projections. Vertical guides reach the top ruler;
+horizontal guides reach the left ruler. They follow dragging, resizing and pane
+size changes. Deselect to hide them; rulers remain. Guides use the saved object
+frame, including padding in a figure frame. Fit box to image can remove padding.
+Rulers and guides do not intercept clicks, change geometry or enable snapping.
+They stay out of thumbnails and printed slide content; future exports must also
+use only the slide content. Choosing a corner or edge midpoint as the position
+anchor is documented future work.
+
+### Positioning refinement acceptance
+
+1. Check the up/down buttons sit beside Slides with compact matching heights.
+   Reorder, undo/redo, then save/reopen: slide identity and assignments should stay.
+2. Select Text, Equation and Figure in turn. Check six projections match the four
+   frame edges and its center. Drag/resize, including proportional figure resize
+   and Shift text/equation resize near slide bounds. Guides should track and
+   cancel cleanly with Escape. Deselect: guides disappear, rulers remain.
+3. Type Center X = 0.5 and Center Y = 0.5; expect the object centered after Enter
+   or focus loss. Test slow typing and immediate +/- steps of 0.01. Try center 0:
+   expect the concise bounds error and unchanged document; correct to recover.
+4. Change Width alone: its top-left stays fixed, height stays unchanged and the
+   center readout updates. Change font/color only: no position drift. Undo/redo,
+   navigate and save/reopen; positions and sizes should agree throughout.
+5. Drag pane dividers and resize the window. Rulers and guides should stay aligned
+   with the paper in light/dark modes. Thumbnails must show neither rulers nor
+   selected-object guides. Spot-check accepted inline editing, macros, figures
+   and shared template branding/roadmap.
+
+Run `./target/debug/lectern` using the existing approved native launch workflow.
+Expected success is all five exercises passing. Retain a failing disposable
+project and terminal output for diagnosis. Do not begin Milestone 7 while testing.
 
 ## Object clipboard
 

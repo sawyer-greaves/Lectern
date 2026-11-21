@@ -4,11 +4,13 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 
 ## Current authorization
 
-- Milestones 0–5 and subsequent PDF, macros, figure bounds and GNOME refinements
-  are accepted by the user as of 2026-11-21. Milestone 6 (templates and roadmap)
-  is authorized. Stop for user testing/approval before Milestone 7. Software
-  installation, dependency downloads and desktop integration still require
-  manual approval.
+- Milestones 0–6 and subsequent refinements are accepted as of 2026-11-21.
+  Authorized pre-Milestone 7 work: compact slide reorder controls, fractional
+  slide rulers, center-based fractional X/Y fields and selected-object edge/
+  center projection guides. A selectable position anchor is future work.
+  Milestone 7 is not authorized. Software installation, dependency downloads
+  and desktop integration still require manual approval; the existing native
+  template/editor/figure diagnostics and app-only captures are approved.
 - On 2026-11-20 the user approved the Milestone 0 file plan and rootless Podman
   approach. Software installation and desktop integration still require manual
   approval. Do not request the already granted file-plan approval again.

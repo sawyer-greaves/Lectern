@@ -20,3 +20,7 @@ row:selected .slide-thumbnail { outline: 2px solid @accent_bg_color; outline-off
 .inspector-content { padding: 4px 18px 18px; }
 .inspector-placeholder { padding: 24px 4px; }
 .inspector-placeholder label { font-size: 12px; }
+
+.slides-heading { margin: 8px 14px; }
+.slides-heading .panel-heading { margin: 0 8px 0 4px; }
+.slides-heading button { min-width: 24px; min-height: 24px; padding: 4px; }

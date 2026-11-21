@@ -1,6 +1,6 @@
 # Academic Presentation App — AI Agent Handoff
 
-**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–5 and refinements accepted; Milestone 6 authorized
+**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–6 accepted; positioning refinements authorized
 
 > **AI agent:** Read this specification before acting. The user is an academic and a first-time app developer. Start with **Milestone 0 only**. Explain changes and request approval before installing software, writing code, or modifying the system. Stop after each milestone for user testing and approval.
 
@@ -446,3 +446,23 @@ separate; persist structured Rust state only. Existing offline rootless-containe
 and focused commit/normal push authorization continues. Installation, dependency
 downloads and desktop integration still require manual approval. Stop for user
 testing and approval before Milestone 7; no export or packaging work here.
+
+
+## 24. Milestone 6 acceptance and positioning refinements — 2026-11-21
+
+The user reported all Milestone 6 manual tests passed and approved Milestone 6.
+Before Milestone 7, implement compact slide reorder buttons beside the Slides
+heading; top/left rulers in fractions of slide width/height from 0 to 1; and
+selected-object guides projecting left/right/center up to the top ruler and
+top/bottom/center across to the left ruler. Guides track drag/resize and appear
+only for selection, never in thumbnails or exported slide content. These are
+positioning aids, without snapping or off-slide placement.
+
+The user chose center-based fractional X/Y for now: (0.5, 0.5) centers an object.
+Keep Width/Height independent in existing slide units, existing bounds errors,
+typed Enter/focus-loss commits and immediate steppers. Convert only at the UI
+boundary; retain authoritative stored geometry, schema and exact untouched
+coordinates. Changing width/height alone retains the top-left position. Future:
+choose any corner, edge midpoint or center as the position anchor. Existing
+accepted templates, mathematics, figures, history and editor behaviors remain.
+Stop for user testing after these refinements. Milestone 7 is not authorized.

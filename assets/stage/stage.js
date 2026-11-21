@@ -8,6 +8,7 @@ window.afterPaint = () => Promise.race([
 const fitSlide = () => {
   const scale = Math.max(0.01, Math.min((innerWidth - 64) / slide.offsetWidth, (innerHeight - 64) / slide.offsetHeight));
   slide.style.transform = `translate(-50%, -50%) scale(${scale})`;
+  window.updateLayoutAids?.();
 };
 new ResizeObserver(fitSlide).observe(document.documentElement);
 fitSlide();
@@ -58,6 +59,7 @@ let editing = false;
 window.editorSelect = id => {
   selected = id;
   document.querySelectorAll('.element').forEach(element => element.classList.toggle('selected', element.dataset.id === id));
+  window.updateLayoutAids?.();
 };
 const select = id => { window.editorSelect(id); send({kind: 'select', id}); };
 const rectangle = element => ['left', 'top', 'width', 'height'].map(key => parseFloat(element.style[key]));
@@ -68,7 +70,52 @@ const figureRectangle = element => {
   const width = Math.min(rect[2],Math.max(1,image.naturalWidth*scale)), height = Math.min(rect[3],Math.max(1,image.naturalHeight*scale));
   return [rect[0]+(rect[2]-width)/2,rect[1]+(rect[3]-height)/2,width,height];
 };
-const place = (element, rect) => ['left', 'top', 'width', 'height'].forEach((key, i) => { element.style[key] = `${rect[i]}px`; });
+const place = (element, rect) => {
+  ['left', 'top', 'width', 'height'].forEach((key, i) => { element.style[key] = `${rect[i]}px`; });
+  window.updateLayoutAids?.();
+};
+// Viewport-only aids: screen-space lines stay one pixel wide at every zoom.
+// This overlay is outside the paper and never part of deck data or slide HTML.
+const aids = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+aids.classList.add('layout-aids'); aids.setAttribute('aria-hidden', 'true');
+document.body.append(aids);
+const aidNode = (tag, attributes, text) => {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+window.updateLayoutAids = () => {
+  const paper = slide.getBoundingClientRect();
+  const rulers = aidNode('g', {class: 'rulers'});
+  rulers.append(aidNode('rect', {x: paper.left, y: paper.top - 28, width: paper.width, height: 24}),
+    aidNode('rect', {x: paper.left - 28, y: paper.top, width: 24, height: paper.height}));
+  for (const axis of ['x', 'y']) {
+    const length = axis === 'x' ? paper.width : paper.height;
+    const labels = length >= 450 ? [0, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1] : [0, .25, .5, .75, 1];
+    for (let tick = 0; tick <= 20; tick++) {
+      const fraction = tick / 20, major = labels.includes(fraction), depth = major ? 7 : 3;
+      const x = paper.left + fraction * paper.width, y = paper.top + fraction * paper.height;
+      rulers.append(aidNode('line', axis === 'x' ? {x1: x, x2: x, y1: paper.top - 4, y2: paper.top - 4 - depth}
+        : {y1: y, y2: y, x1: paper.left - 4, x2: paper.left - 4 - depth}));
+      if (major) rulers.append(aidNode('text', axis === 'x'
+        ? {x, y: paper.top - 15, 'text-anchor': fraction === 0 ? 'start' : fraction === 1 ? 'end' : 'middle'}
+        : {x: paper.left - 14, y: y + (fraction === 0 ? 9 : fraction === 1 ? -2 : 3), 'text-anchor': 'middle'}, String(fraction)));
+    }
+  }
+  const guides = aidNode('g', {class: 'selection-guides'});
+  const element = [...slide.querySelectorAll('.element')].find(element => element.dataset.id === selected);
+  if (element) {
+    const box = element.getBoundingClientRect();
+    const centerX = (box.left + box.right) / 2, centerY = (box.top + box.bottom) / 2;
+    for (const [i, x] of [box.left, centerX, box.right].entries()) guides.append(aidNode('line',
+      {class: i === 1 ? 'center-guide' : 'edge-guide', x1: x, x2: x, y1: paper.top - 28, y2: i === 1 ? centerY : box.top}));
+    for (const [i, y] of [box.top, centerY, box.bottom].entries()) guides.append(aidNode('line',
+      {class: i === 1 ? 'center-guide' : 'edge-guide', y1: y, y2: y, x1: paper.left - 28, x2: i === 1 ? centerX : box.left}));
+  }
+  aids.replaceChildren(rulers, guides);
+};
+window.updateLayoutAids();
 const addHandles = () => {
 for (const element of document.querySelectorAll('.element')) {
   const handle = document.createElement('span');

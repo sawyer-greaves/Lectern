@@ -1,7 +1,7 @@
 # Lectern development notes
 
-`SPEC.md` is authoritative. Status: **Milestones 0–5 accepted;
-subsequent refinements accepted; Milestone 6 authorized and in progress**.
+`SPEC.md` is authoritative. Status: **Milestones 0–6 accepted; fractional positioning and ruler refinements
+authorized before Milestone 7**.
 Build-container isolation is verified; the desktop chat retains
 broader read access as recorded in `SPEC.md` section 10.
 Dates use the user's America/Denver timezone.
@@ -2187,3 +2187,115 @@ internal resources. Milestone 6 still awaits user manual acceptance from
 
 `git diff --check` passed before committing this verification record. Commit and
 normal push use the standing authorization; no release or force push.
+
+
+## 2026-11-21 — Milestone 6 accepted; positioning refinements
+
+The user reported all Milestone 6 manual tests passed and approved Milestone 6.
+They requested compact slide reorder buttons beside Slides, fractional top/left
+rulers, fractional position fields, and selected-object edge/center projections.
+They clarified center-based X/Y for this pass; choosing corners or edge midpoints
+is future work. Milestone 7 remains unauthorized. Recorded acceptance and scope
+in AGENTS.md and SPEC.md section 24. Initial tree was clean at 1176b96.
+
+Explained intended files before editing. Changes cover src/workspace.rs,
+src/inspector.rs, src/editor.rs, src/project_ui.rs, assets/ui.css, stage CSS/JS,
+focused tests/native diagnostics, docs/VISUAL_EDITOR.md and authorization/notes.
+No dependency, schema, container, installation or host-setting changes.
+
+Slide reorder buttons now sit adjacent to the heading in a compact centered row,
+with flat native icon buttons. Stage draws viewport-only rulers from 0 to 1 with
+adaptive major labels and 0.05 ticks. Four solid edge guides and two dashed center
+projections follow selection and pointer geometry to rulers. An SVG overlay
+outside the paper uses screen-space pixels and no input handling; it hides during
+thumbnail capture and printing. Future exports must exclude editor chrome.
+
+Inspector Center X/Y use fractions of slide width/height, step 0.01 and five
+visible decimal places. Width/Height keep independent slide-unit sizes and the
+accepted top-left resizing anchor. Changed-field tracking retains exact untouched
+geometry despite display rounding. Rust validates converted operations and bounds
+as before; save/load retains its existing top-left coordinate format. Center 0/1
+for a positive-size object is still rejected by the on-slide policy. User-selectable
+anchors, snapping and off-slide recovery remain future work.
+
+### Offline checks
+
+Executed `bash dev/cargo.sh test --locked` through the established rootless
+container command exception: both runs passed all 53 Rust tests. New regression
+covers exact unchanged geometry, center conversion, resize anchor independence
+and atomic rejection with the concise bounds error. Existing 52 tests pass.
+`bash dev/cargo.sh build --locked` passed offline without warnings.
+`node --test dev/tests/inline-editor.test.cjs dev/tests/math.test.cjs` passed
+(two file suites grouping the existing ten JavaScript checks). `git diff --check`
+passed so far. Native editor diagnostic now covers center commits/steppers/history,
+compact reorder heights, ruler alignment, guide positions/deselection and capture
+exclusion in addition to existing editing regressions. Native results follow.
+
+### Native positioning diagnostic investigation
+
+Ran the existing approved command:
+`G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 ./target/debug/lectern`.
+The first run timed out after the new center-position exercise. Added timeout
+state reporting: stage ready/prepared, no busy task, but pending inspector bounds
+error. Found the scripted step used an explicit 1.0 increment (one whole slide);
+corrected the diagnostic to request 0.01, matching the configured UI step.
+The next run passed center placement, deferred typing, immediate 0.01 step and
+exact undo; a later scripted field edit still failed bounds validation. Added
+diagnostic-only rejected-rectangle logging and observed attempted (-240,-80)
+with a 480×160 box, i.e. zero center values. Updated scripted fractional inputs
+to the widget's five-decimal precision instead of long raw f64 strings. Also
+reinstall the diagnostic guide-assertion helper after structural page refreshes.
+These failed runs are retained as failures, not counted as acceptance passes.
+All diagnostic rebuilds used `bash dev/cargo.sh build --locked` offline and
+passed without warnings. Final native results follow.
+
+### Native editor and visual review — final passing run
+
+One intervening launch failed initial thumbnail preparation with `Slide has no
+rendered content`, before editor tests. Retried unchanged; the final run exited
+zero with EDITOR CHECK PASSED and MATH CHECK PASSED. It reported the new LAYOUT
+CHECK passed for center fractions, deferred typing, immediate 0.01 step and exact
+undo, plus existing clipboard, stacking, fonts, Shift resize/bounds/cancellation,
+scaled drag/resize, direct text, stale messages, slide history, macro error/
+recovery and fresh-process validation checks. Diagnostic assertions also passed
+for compact adjacent reorder controls, ruler geometry, six guide positions while
+dragging/resizing, deselection and hidden overlays during capture. No assertions
+were skipped. No warnings or GTK criticals occurred in the final run.
+
+Reviewed .cache/screenshots/milestone3-live.png and milestone4.png: compact flat
+up/down controls are beside Slides, top/left fractional rulers fit the paper,
+solid edges and dashed center projections align with selected bounds, Center X/Y
+show fractions, and thumbnails contain no guide lines/rulers. Accepted native
+pane/header styling, text/math and Academic roadmap remain intact. The small
+thumbnail/capture exclusion is by editor chrome, not a saved-data change.
+Retained fixtures from the passing run:
+- .cache/milestone3-check-ad6f964a-f891-4da5-ac0f-1aabca68c365
+- .cache/milestone4-check-5a31907b-813a-4431-9607-54fdf3818740
+- .cache/milestone4-invalid-e593ce0a-c851-4856-bbde-717a8e8fd892
+
+`node --check assets/stage/stage.js` and `git diff --check` passed. The five
+positioning refinement acceptance exercises are in docs/VISUAL_EDITOR.md; native
+synthetic checks supplement those physical-input/window/pane checks. Milestone 6
+is accepted; these subsequent refinements still await the user's manual testing.
+
+### Native figure regression and final checkpoint checks
+
+Executed the approved existing diagnostic:
+`G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_FIGURES=1 ./target/debug/lectern`.
+It exited zero with FIGURES CHECK PASSED, eight native watch events, 16:9 paper,
+two preserved rectangles and nine internal-only resource requests. Independent
+numeric Width/Height, proportional figure resizing, Fit box/exact undo, source
+refresh/relink/missing recovery, PDF rendering/multipage rejection, clipboard,
+history and save/load/fresh-process validation all passed. Reviewed milestone5.png:
+the selected portrait PDF has a tight frame, Center X/Y read 0.50000, all six
+projections reach their rulers and the four thumbnails have no editor guides.
+Fixture: .cache/milestone5-check-7827bc8d-74fe-4119-a972-633d7cdccd9d/Linked figure project.
+
+Final `bash dev/cargo.sh test --locked` passed all 53 tests. The final source had
+already built offline without warnings; native editor/math/figure checks passed
+against that binary. No software installed/downloaded, no host settings changed,
+no added container integrations, and no Milestone 7 implementation. Existing
+cleanup/isolation results were not rerun because their workflow did not change.
+`git diff --check` passed. Preparing a focused checkpoint and normal push to
+origin/main under standing authorization. Stop for the five user acceptance
+exercises under “Positioning refinement acceptance” in docs/VISUAL_EDITOR.md.

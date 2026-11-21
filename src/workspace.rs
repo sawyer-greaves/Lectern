@@ -33,10 +33,14 @@ fn slide_list(deck: &Deck) -> (gtk::Box, gtk::ListBox, Vec<gtk::Picture>, gtk::B
     panel.add_css_class("slides-panel");
     panel.set_size_request(190, -1);
     let header = gtk::Box::new(gtk::Orientation::Horizontal, 4);
-    let title = heading("Slides"); title.set_hexpand(true); header.append(&title);
+    header.add_css_class("slides-heading");
+    let title = heading("Slides"); header.append(&title);
     let up = gtk::Button::from_icon_name("go-up-symbolic"); up.set_tooltip_text(Some("Move selected slide up"));
     let down = gtk::Button::from_icon_name("go-down-symbolic"); down.set_tooltip_text(Some("Move selected slide down"));
-    header.append(&up); header.append(&down); panel.append(&header);
+    let actions = gtk::Box::new(gtk::Orientation::Horizontal, 2);
+    actions.set_valign(gtk::Align::Center);
+    for button in [&up, &down] { button.add_css_class("flat"); button.set_valign(gtk::Align::Center); actions.append(button); }
+    header.append(&actions); panel.append(&header);
     let list = gtk::ListBox::new();
     list.add_css_class("slide-list");
     list.set_selection_mode(gtk::SelectionMode::Single);
@@ -106,7 +110,7 @@ impl Workspace {
 
     pub fn with_stage(deck: Rc<RefCell<Deck>>, existing: Option<Stage>) -> Self {
         let (left, slides, previews, move_up, move_down) = slide_list(&deck.borrow());
-        let inspector = crate::inspector::Inspector::new();
+        let inspector = crate::inspector::Inspector::new(deck.borrow().dimensions);
         let right = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never)
             .child(&inspector.root).width_request(250).build();
         right.add_css_class("inspector-panel");

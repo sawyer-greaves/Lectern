@@ -83,3 +83,13 @@ body.capturing .resize-handle { display: none; }
 .roadmap-section { flex: 1; min-width: 0; padding: 6px 4px; border-top: 2px solid #dfe5de; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .roadmap-section.past { border-color: #92afa4; }
 .roadmap-section.current { border-color: var(--teal); color: var(--teal); font-weight: 750; background: #edf3ec; }
+
+/* Rulers and projections are editor chrome, outside the clipped slide paper. */
+svg.layout-aids { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 20; pointer-events: none; }
+.layout-aids .rulers rect { fill: #eef0ed; stroke: #b5c0b8; stroke-width: .5; }
+.layout-aids .rulers line { stroke: #63706c; stroke-width: 1; }
+.layout-aids .rulers text { fill: #374a42; font: 9px sans-serif; }
+.layout-aids .selection-guides line { stroke: #3584e4; stroke-width: 1; opacity: .7; }
+.layout-aids .selection-guides .center-guide { stroke-dasharray: 4 3; }
+body.capturing .layout-aids { visibility: hidden; }
+@media print { .layout-aids, .resize-handle { display: none !important; } .element.selected { outline: none; } }
