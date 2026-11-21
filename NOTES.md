@@ -1,7 +1,7 @@
 # Lectern development notes
 
-`SPEC.md` is authoritative. Status: **Milestones 0–6 accepted; fractional positioning and ruler refinements
-authorized before Milestone 7**.
+`SPEC.md` is authoritative. Status: **Milestones 0–6 and positioning refinements accepted; thumbnail actions,
+alignment and ruler appearance refinements authorized before Milestone 7**.
 Build-container isolation is verified; the desktop chat retains
 broader read access as recorded in `SPEC.md` section 10.
 Dates use the user's America/Denver timezone.
@@ -2299,3 +2299,181 @@ cleanup/isolation results were not rerun because their workflow did not change.
 `git diff --check` passed. Preparing a focused checkpoint and normal push to
 origin/main under standing authorization. Stop for the five user acceptance
 exercises under “Positioning refinement acceptance” in docs/VISUAL_EDITOR.md.
+
+
+## 2026-11-21 — Slide organization, alignment and ruler appearance
+
+User accepted the positioning refinements and requested background-colored rulers
+in light/dark mode, drag thumbnail reordering, thumbnail right-click Duplicate /
+Delete, and Left/Center/Right text/equation alignment. Milestone 7 remains on hold;
+the user has one more feature to request. Clean starting tree at 7b3a0f9.
+Recorded scope in AGENTS.md and SPEC.md section 25. Explained intended code/tests/
+docs before editing. Main implementation adds src/slide_controls.rs; edits model,
+workspace/controller/inspector, editor bridge, stage/render assets and diagnostics.
+A later focused thumbnail-capture fix also touches src/thumbnails.rs and stage.rs,
+explained before that edit. No dependencies, installs or container changes.
+
+### Ruler appearance
+
+Stage listens to Libadwaita's app appearance, applies it on load and on live
+changes, and sets editor-only color tokens. Dark ruler background is #242424,
+close to the stage surround; light is #f6f5f4. Contrasting labels/ticks and existing
+projection guides remain. Slide theme/content is unchanged. Native diagnostic
+forces each app-local appearance, asserts computed colors and captures only the
+app and WebKit stage, without changing system settings.
+
+### Thumbnail organization
+
+New local GTK DragSource/DropTarget controllers transfer only workspace-scoped
+slide IDs. Before/after insertion feedback, a thumbnail drag icon and edge
+scrolling support longer decks. Drops from other workspaces/apps are rejected.
+Right-click opens Duplicate slide / Delete slide. Duplicate inserts/selects a
+copy after the source, with fresh slide/object IDs and retained section, content,
+styles and links. Footer/overview numbers are derived. Delete retains section and
+source metadata/files and selects a neighbor if necessary. Last-slide deletion
+is disabled and rejected by the model. All operations are validated atomically,
+support history and save/load, and reinstall row gestures after list rebuilding.
+
+### Text and equation alignment
+
+Inspector offers Left/Center/Right for text and math. Text uses its existing
+alignment metadata. Math adds an optional align field, defaulting legacy equations
+to center; centered values are omitted from saves. Non-center math alignment is a
+schema-2 extension that old builds safely reject. Equations/captions align inside
+the existing box/padding. Source, fonts and geometry stay independent. In-place
+text now offers alignment alongside Done/Cancel. Validated alignment joins the
+text session's single undo step, and Escape restores both source and alignment.
+
+### Verification so far and failures retained
+
+- First `bash dev/cargo.sh test --locked` failed to compile two existing clipboard
+  fixtures missing the new math alignment initializer. Updated those fixtures to
+  explicit Center. The next suite passed the preceding 53 tests.
+- Added three regressions for duplicate/delete identity/content/history/numbering,
+  drop boundary conversion and text/math alignment roundtrip/legacy defaults.
+  `bash dev/cargo.sh test --locked` passed all 56 tests.
+- One native diagnostic build failed its generic controller lookup type bound;
+  cast through GtkEventController before the concrete controller. Rebuilt with
+  `bash dev/cargo.sh build --locked` successfully offline, without warnings.
+- `node --check assets/stage/stage.js` and
+  `node --test dev/tests/inline-editor.test.cjs dev/tests/math.test.cjs` passed
+  (two file suites grouping the ten existing JavaScript checks).
+- Initial expanded approved native command:
+  `G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 ./target/debug/lectern`.
+  The real GTK menu, local prepare/drop handlers, derived numbers, text alignment
+  and exact undo produced SLIDE CHECK PASSED. The run also repeatedly reported
+  no cached GTK render node during preview regeneration and ended with exit 143;
+  it is not counted as a complete editor pass. Reviewed initial dark/light
+  captures: ruler colors blend correctly; the GTK light capture omitted WebKit's
+  paper content, consistent with the existing cached-surface limitation.
+- Added a narrow real-WebKit snapshot fallback when GTK has no cached stage node,
+  using the same crop/normalization and session/epoch checks. Both initial and
+  edited previews use it; edited captures still hide guides. Also allow a painted
+  frame between synthetic popup opening and action activation. Native color QA
+  now retains direct stage captures as well as GTK app images. Rebuilds passed
+  offline without warnings. Final results follow.
+
+
+### User ruler styling correction — 2026-11-21
+
+While verification continued, the user requested no border, an exact background
+match, and bolder labels/graduations. Updated the planned ruler palette to no
+fill/stroke on the ruler background rectangles, letting the native stage surround
+show through. Labels are now 600 weight / 10px and ticks 1.25px, with appearance-
+appropriate contrast. No approximation of the background color is needed.
+Updated CSS, native appearance assertions, SPEC.md and the editor guide. Earlier
+filled-ruler captures are superseded and will be replaced by the final captures.
+
+### Bounded native checks and final ruler appearance
+
+The second combined native run passed slide management and existing editor checks
+through source save/reopen, then ended with SIGTERM/143 before the math portion;
+it was not counted as a full pass. Split the new slide/appearance checks into
+`LECTERN_VERIFY_SLIDES=1` within the existing editor diagnostic, leaving the
+longer legacy editor/math regression independent. A first bounded run passed all
+behavior checks but could not obtain a final cached GTK capture. Added an actual
+GTK child snapshot fallback to the diagnostic capture helper (no desktop-wide
+capture or assertion skip). The final bounded command:
+
+```bash
+G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 LECTERN_VERIFY_SLIDES=1 ./target/debug/lectern
+```
+
+Exited zero with SLIDE CHECK PASSED and EDITOR CHECK PASSED. No warnings, GTK
+criticals or thumbnail failures occurred. It exercises the real GTK prepare/drop
+callbacks, right-click popover actions, fresh identity/derived numbering, exact
+undo and inspector/in-place text alignment. It also asserts both appearance
+modes use no ruler fill/border and semibold labels. Reviewed rulers-dark.png,
+rulers-light.png and slide-controls.png: borders/fills are gone, ticks/labels
+are stronger and the native stage surround shows through. Dark full-app capture
+shows content; as previously observed, some light GTK captures omit WebKit's
+paper content. The companion direct WebKit captures rulers-stage-dark.png and
+rulers-stage-light.png establish the stage content and ruler rendering. These
+are separate stage/chrome captures, not edited composites.
+
+Final build after the ruler correction passed offline without warnings.
+The 56-test Rust suite passed after the linked-figure duplication regression and
+snapshot fallback changes; the final borderless CSS/native assertion correction
+was then compiled and passed the bounded native diagnostic. JavaScript syntax
+and existing ten checks passed. Remaining editor/math and figure results follow.
+
+### Independent mathematics regression
+
+The legacy combined regression was again terminated with SIGTERM/143 after its
+text save/reopen checks; it also printed a broken socket warning while shutting
+down. Added diagnostic-only `LECTERN_VERIFY_EDITOR_ONLY` and `LECTERN_VERIFY_MATH`
+selectors so the same assertion blocks run independently rather than claiming
+an interrupted combined run passed. No product checks were removed.
+
+Executed:
+`G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 LECTERN_VERIFY_MATH=1 ./target/debug/lectern`.
+Observed exit zero, MATH CHECK PASSED and EDITOR CHECK PASSED, without warnings or
+GTK criticals. This includes left-aligned dedicated KaTeX output verified through
+the inspector/computed styles, restoration to center via undo, macro dialog draft
+validation and prefill, local errors/recovery, inline active spans/arrow entry,
+clipboard, history and project/fresh-process save validation. Reviewed the final
+milestone4.png: readable math/text, new Alignment dropdown, borderless contrasting
+rulers, guides, thumbnails and native panels remain intact.
+Fixtures:
+- .cache/milestone4-check-efc7f386-0254-404e-a957-33854864fcb2
+- .cache/milestone4-invalid-bcdeda4d-63b0-4d90-88ad-067f2f48b81c
+
+### Independent native editor regression
+
+Executed:
+`G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 LECTERN_VERIFY_EDITOR_ONLY=1 ./target/debug/lectern`.
+Observed exit zero and EDITOR CHECK PASSED without warnings or GTK criticals.
+All legacy editor assertions ran: native clipboard, font inheritance/overrides,
+stacking, fractional fields, immediate/deferred commits, constrained resizing,
+cancellation, drag/resize, Markdown active spans, literal HTML, stale bridge
+messages, live editing, selection, history and fresh-process persistence. The
+final model-to-DOM geometry check and app capture also completed. Fixture:
+.cache/milestone3-check-72a2103a-4f86-4f81-b822-bd7ee004e96b.
+Together with the separate math and slide-management modes, this covers all
+assertions from the interrupted combined diagnostic without bypassing checks.
+
+### Native figures and final verification
+
+Executed:
+`G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_FIGURES=1 ./target/debug/lectern`.
+Observed exit zero, FIGURES CHECK PASSED, eight native watch events, preserved
+16:9/two-object geometry and nine internal resource requests, without warnings
+or GTK criticals. Refresh/replacement, missing/corrupt sources, thumbnails,
+relink, clipboard/history, independent inspector sizes, proportional resizing,
+Fit box/exact undo, PDF rendering/multipage rejection and save validation passed.
+Reviewed milestone5.png: readable portrait PDF, tight frame, populated thumbnails,
+center fractions/guides and the final borderless bold ruler styling. Fixture:
+.cache/milestone5-check-add10325-daaf-4e6b-9658-2afd320b0e3a/Linked figure project.
+
+Final `bash dev/cargo.sh test --locked` passed all 56 tests. The final binary
+built offline without warnings; independent native slide/appearance, editor,
+math and figure groups all passed. JS syntax and the existing JavaScript checks
+passed. `git diff --check` passed. Updated the editor guide with all five manual
+acceptance exercises and separately runnable native modes. Physical drag/cancel,
+edge scrolling, right-click behavior and offline manual save/reopen remain user
+acceptance checks; synthetic diagnostics are not claimed as physical input.
+
+No software/dependency downloads, host settings, container integrations, cleanup
+removals, export work or Milestone 7 changes. Existing Git authorization covers a
+focused commit and normal push to origin/main. Stop for the user's testing and
+remaining requested feature before moving on.

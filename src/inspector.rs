@@ -4,6 +4,7 @@ use lectern::model::{Content, Dimensions, Element, Rect};
 
 #[derive(Clone)]
 pub struct Inspector {
+    pub alignment: gtk::DropDown,
     dimensions: Dimensions,
     rect_display: Rc<RefCell<[String; 4]>>,
     rect_values: Rc<Cell<[f64; 4]>>,
@@ -119,6 +120,8 @@ impl Inspector {
         let fit_figure = gtk::Button::with_label("Fit box to image"); fit_figure.set_visible(false); figure_fields.append(&fit_figure);
         fit_figure.set_tooltip_text(Some("Remove empty space around the image without moving its visible content"));
         let appearance = gtk::Box::new(gtk::Orientation::Vertical, 8); fields.append(&appearance);
+        let alignment_label = gtk::Label::new(Some("Alignment")); alignment_label.set_xalign(0.0); appearance.append(&alignment_label);
+        let alignment = gtk::DropDown::from_strings(&["Left", "Center", "Right"]); appearance.append(&alignment);
         let font_label = gtk::Label::new(Some("Font size")); font_label.set_xalign(0.0); appearance.append(&font_label);
         let font = gtk::SpinButton::with_range(4.0, 512.0, 1.0); font.set_digits(1); appearance.append(&font);
         let color = gtk::Entry::builder().placeholder_text("Color · #223a3c").hexpand(true).build();
@@ -143,7 +146,7 @@ impl Inspector {
             button.connect_clicked(move |_| { if let Some(view) = view.upgrade() { format_buffer(&view.buffer(), marker); view.grab_focus(); } });
         }
         fields.set_visible(false);
-        Self { dimensions, rect_values: Rc::new(Cell::new([0.0;4])), rect_display: Rc::new(RefCell::new(Default::default())), template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
+        Self { alignment, dimensions, rect_values: Rc::new(Cell::new([0.0;4])), rect_display: Rc::new(RefCell::new(Default::default())), template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
     }
     pub fn connect_commits(&self, commit: impl Fn() + 'static) {
         let commit: Rc<dyn Fn()> = Rc::new(commit);
@@ -159,6 +162,8 @@ impl Inspector {
                 changed(); apply_step();
             });
         }
+        let changed = notify.clone(); let apply = commit.clone(); let syncing = self.syncing.clone();
+        self.alignment.connect_selected_notify(move |_| { if !syncing.get() { changed(); apply(); } });
         let changed = notify.clone(); self.text.buffer().connect_changed(move |_| changed());
         let changed = notify.clone(); self.latex.buffer().connect_changed(move |_| changed());
         let changed = notify.clone(); self.caption.connect_changed(move |_| changed());
@@ -255,10 +260,12 @@ impl Inspector {
         if let Content::Math { latex, caption, style } = &element.content {
             self.latex.buffer().set_text(latex); self.caption.set_text(caption); self.panel.set_active(style.panel);
             self.font.set_value(style.font_size); self.color.set_text(&style.color);
+            self.alignment.set_selected(match style.align { lectern::model::Alignment::Left => 0, lectern::model::Alignment::Center => 1, lectern::model::Alignment::Right => 2 });
             if let Ok(rgba) = gtk::gdk::RGBA::parse(&style.color) { self.color_picker.set_rgba(&rgba); }
         }
         if let Content::Text { text, style } = &element.content {
             self.text.buffer().set_text(text); self.font.set_value(style.font_size); self.color.set_text(&style.color);
+            self.alignment.set_selected(match style.align { lectern::model::Alignment::Left => 0, lectern::model::Alignment::Center => 1, lectern::model::Alignment::Right => 2 });
             self.inherit_font.set_active(style.font_family.is_none()); self.family.set_sensitive(style.font_family.is_some());
             let default_family = self.presentation_font.font_desc().and_then(|desc| desc.family()).map(|name| name.to_string()).unwrap_or_else(lectern::model::default_font);
             self.family.set_font_desc(&gtk::pango::FontDescription::from_string(style.font_family.as_deref().unwrap_or(&default_family)));
@@ -283,12 +290,14 @@ impl Inspector {
         if let Content::Text { text, style } = &mut element.content {
             let buffer = self.text.buffer(); *text = buffer.text(&buffer.start_iter(), &buffer.end_iter(), true).to_string();
             style.font_size = self.font.value(); style.color = self.color.text().to_string();
+            style.align = match self.alignment.selected() { 1 => lectern::model::Alignment::Center, 2 => lectern::model::Alignment::Right, _ => lectern::model::Alignment::Left };
             style.font_family = if self.inherit_font.is_active() { None } else { self.family.font_desc().and_then(|desc| desc.family()).map(|font| font.to_string()) };
         }
         if let Content::Math { latex, caption, style } = &mut element.content {
             let buffer = self.latex.buffer(); *latex = buffer.text(&buffer.start_iter(), &buffer.end_iter(), true).to_string();
             *caption = self.caption.text().to_string(); style.panel = self.panel.is_active();
             style.font_size = self.font.value(); style.color = self.color.text().to_string();
+            style.align = match self.alignment.selected() { 1 => lectern::model::Alignment::Center, 2 => lectern::model::Alignment::Right, _ => lectern::model::Alignment::Left };
         }
     }
 }

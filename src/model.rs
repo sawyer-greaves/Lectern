@@ -99,7 +99,13 @@ pub enum Alignment { Left, Center, Right }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct MathStyle { pub font_size: f64, pub color: String, pub panel: bool }
+pub struct MathStyle {
+    pub font_size: f64, pub color: String, pub panel: bool,
+    #[serde(default = "center_alignment", skip_serializing_if = "is_center")]
+    pub align: Alignment,
+}
+fn center_alignment() -> Alignment { Alignment::Center }
+fn is_center(value: &Alignment) -> bool { *value == Alignment::Center }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -119,6 +125,9 @@ pub enum AssetSource { Project { path: String }, External { path: String } }
 
 #[derive(Clone, Debug)]
 pub enum Operation {
+    DeleteSlide { slide_id: String },
+    DuplicateSlide { slide_id: String },
+    SetAlignment { slide_id: String, element_id: String, align: Alignment },
     SetTemplate { template: Template, logo: Option<LinkedAsset> },
     SetSections { sections: Vec<Section> },
     AssignSection { slide_id: String, section_id: Option<String> },
@@ -285,6 +294,26 @@ impl Deck {
     pub fn apply(&mut self, operation: Operation) -> Result<(), String> {
         let mut candidate = self.clone();
         match operation {
+            Operation::DeleteSlide { slide_id } => {
+                if candidate.slides.len() == 1 { return Err("Keep at least one slide in the presentation.".into()); }
+                let index = candidate.slides.iter().position(|slide| slide.id == slide_id).ok_or("The slide no longer exists.")?;
+                candidate.slides.remove(index);
+            }
+            Operation::DuplicateSlide { slide_id } => {
+                let index = candidate.slides.iter().position(|slide| slide.id == slide_id).ok_or("The slide no longer exists.")?;
+                let mut slide = candidate.slides[index].clone(); slide.id = new_id();
+                for element in &mut slide.elements { element.id = new_id(); }
+                candidate.slides.insert(index + 1, slide);
+            }
+            Operation::SetAlignment { slide_id, element_id, align } => {
+                let element = candidate.slides.iter_mut().find(|slide| slide.id == slide_id)
+                    .and_then(|slide|slide.elements.iter_mut().find(|element|element.id == element_id)).ok_or("The object no longer exists.")?;
+                match &mut element.content {
+                    Content::Text {style,..} => style.align = align,
+                    Content::Math {style,..} => style.align = align,
+                    _ => return Err("Select text or an equation to align.".into()),
+                }
+            }
             Operation::SetTemplate { template, logo } => {
                 if let Some(asset) = logo {
                     if template.logo_asset_id.as_ref() != Some(&asset.id) { return Err("Logo and template do not match.".into()); }

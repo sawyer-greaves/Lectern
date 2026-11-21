@@ -5,9 +5,10 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 ## Current authorization
 
 - Milestones 0–6 and subsequent refinements are accepted as of 2026-11-21.
-  Authorized pre-Milestone 7 work: compact slide reorder controls, fractional
-  slide rulers, center-based fractional X/Y fields and selected-object edge/
-  center projection guides. A selectable position anchor is future work.
+  Rulers/center positioning and projection guides are accepted. Authorized
+  pre-Milestone 7 work: appearance-aware ruler styling, thumbnail drag reordering,
+  thumbnail context-menu duplication/deletion and text/equation alignment.
+  A selectable position anchor is future work.
   Milestone 7 is not authorized. Software installation, dependency downloads
   and desktop integration still require manual approval; the existing native
   template/editor/figure diagnostics and app-only captures are approved.

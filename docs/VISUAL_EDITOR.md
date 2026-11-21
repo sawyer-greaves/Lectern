@@ -27,7 +27,15 @@ identity, content and section assignment. They are disabled at the ends. Slide
 numbers in the overview and the Academic footer derive from the new order.
 The same renderer refreshes cached previews behind a frozen paper image, without
 a preparation splash. A large deck can take longer while previews refresh.
-Slide drag-and-drop is not implemented; use these buttons.
+Drag a thumbnail above/below another to reorder; the insertion line shows its
+new position. The list scrolls near its top/bottom during a drag. Dragging between
+presentations or from another app is not supported. The up/down buttons remain
+available. Right-click a thumbnail for Duplicate slide and Delete slide. Duplicate
+inserts/selects a new slide immediately after it, with independent object IDs,
+copied content/styles and retained section/figure links. The Academic footer and
+overview numbering reflect actual order. Deleting selects a neighboring slide
+when needed; the last remaining slide cannot be deleted. Source files stay intact.
+All three actions support undo/redo and save/reopen.
 
 Click objects to select; drag to move or use the lower-right square to resize.
 **Hold Shift while dragging the resize handle** to preserve its starting aspect
@@ -59,7 +67,9 @@ edges and two dashed center projections. Vertical guides reach the top ruler;
 horizontal guides reach the left ruler. They follow dragging, resizing and pane
 size changes. Deselect to hide them; rulers remain. Guides use the saved object
 frame, including padding in a figure frame. Fit box to image can remove padding.
-Rulers and guides do not intercept clicks, change geometry or enable snapping.
+Rulers have no fill or border, so the stage background shows through exactly.
+Semibold labels and stronger ticks contrast with the app light/dark appearance. Rulers and guides do not intercept clicks, change
+geometry or enable snapping.
 They stay out of thumbnails and printed slide content; future exports must also
 use only the slide content. Choosing a corner or edge midpoint as the position
 anchor is documented future work.
@@ -428,3 +438,51 @@ border, matching the continuous sidebar/header surface.
 Defaults now also offers Template & branding and Sections. Create offers Slide
 section for the current slide. See [templates and roadmap](TEMPLATES.md) for
 shared branding, section editing and the six manual acceptance exercises.
+
+
+## Alignment and slide-management acceptance
+
+Select Text or Equation and use **Edit → Alignment → Left / Center / Right**.
+Text aligns within its box. Equations and captions align together inside their
+existing background/padding; math size and geometry stay unchanged. New/legacy
+equations default to centered. While editing text in place, use Left/Center/Right
+beside Done/Cancel; the alignment is saved with the text session, and Escape
+restores both text and alignment. Document Undo after finishing restores the
+whole session. Alignment applies to the entire object, including all paragraphs.
+
+1. Check rulers in light/dark app appearance: backgrounds should blend with the
+   stage surround and labels/ticks remain readable. Change appearance while open.
+2. Make six slides with distinct content and section assignments. Drag the first
+   to the end, then back above the second. Check insertion feedback, selection,
+   footers/roadmap, undo/redo, and scrolling near the list edges with a long deck.
+   Cancel a drag and ensure nothing changes. Drop from another app: no reorder.
+3. Right-click an unselected thumbnail, duplicate it and verify the duplicate's
+   content/figures/math/fonts/section match, with updated numbering. Edit the
+   duplicate: the original should retain its content. Delete either slide, undo/
+   redo, save/reopen. Delete a noncurrent slide: current content should remain
+   selected. With one slide left, Delete slide should be disabled.
+4. Try all three alignments on a multiline text box through the inspector and
+   during in-place editing. Finish, undo/redo, then edit and Cancel. Active Markdown
+   markers, inline math arrow entry and font overrides should work as before.
+5. Align a dedicated equation and caption Left/Center/Right, including Background,
+   invalid LaTeX/correction, clipboard and undo/redo. Save/reopen both text and
+   math choices offline. Check templates, rulers, resizing and bounds still work.
+
+Run `./target/debug/lectern` using the approved native launch workflow. All five
+exercises should pass. Retain fixtures and terminal output if one fails; do not
+install tools or start Milestone 7 while diagnosing.
+
+The approved native editor diagnostic can run its assertion groups independently:
+
+```bash
+G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 LECTERN_VERIFY_SLIDES=1 ./target/debug/lectern
+G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 LECTERN_VERIFY_EDITOR_ONLY=1 ./target/debug/lectern
+G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 LECTERN_VERIFY_MATH=1 ./target/debug/lectern
+```
+
+These exercise native slide menu/drop callbacks and appearance, the visual editor,
+and math/alignment respectively. Expect SLIDE CHECK PASSED, EDITOR CHECK PASSED,
+and MATH CHECK PASSED for the corresponding groups and exit zero. They use
+app-only captures and generated fixtures, and may replace clipboard contents.
+Synthetic callbacks supplement physical drag/menu/input testing. Retain failures
+and fixture paths; do not install tools or broaden desktop integration to recover.

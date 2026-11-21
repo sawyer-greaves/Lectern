@@ -8,7 +8,7 @@ fn macros_equations_and_inline_math_survive_history_clipboard_and_reopen() {
     history.apply(&mut deck, Operation::SetMathMacros { macros }).unwrap();
     let mut equation = Element { id: new_id(), rect: Rect { x: 60.0, y: 100.0, width: 700.0, height: 180.0 },
         content: Content::Math { latex: r"\vect{x} \in \R^n".into(), caption: "Vector space".into(),
-            style: MathStyle { font_size: 36.0, color: "#223a3c".into(), panel: true } } };
+            style: MathStyle { font_size: 36.0, color: "#223a3c".into(), panel: true, align: lectern::model::Alignment::Center } } };
     history.apply(&mut deck, Operation::Add { slide_id: slide_id.clone(), element: equation.clone() }).unwrap();
     if let Content::Math { latex, .. } = &mut equation.content { *latex = r"\vect{y} \in \R^m".into(); }
     history.apply(&mut deck, Operation::Replace { slide_id: slide_id.clone(), element: equation.clone() }).unwrap();
@@ -45,7 +45,7 @@ fn rejected_macros_leave_the_model_and_redo_unchanged_but_broken_latex_is_recove
     }
     // Syntax errors are source data, not structural corruption: retain them for correction.
     let element = Element { id: new_id(), rect: Rect {x:0.0,y:0.0,width:600.0,height:100.0}, content: Content::Math {
-        latex: "\\frac{".into(), caption: String::new(), style: MathStyle {font_size:32.0,color:"#223a3c".into(),panel:false} } };
+        latex: "\\frac{".into(), caption: String::new(), style: MathStyle {font_size:32.0,color:"#223a3c".into(),panel:false, align: lectern::model::Alignment::Center } } };
     deck.apply(Operation::Add {slide_id:deck.slides[0].id.clone(),element}).unwrap();
     assert!(render::document(&deck,0).unwrap().contains("data-equation=\"\\frac{\""));
     assert_eq!(serde_json::from_str::<Deck>(&serde_json::to_string(&deck).unwrap()).unwrap(),deck);

@@ -244,7 +244,19 @@ slide.addEventListener('dblclick', event => {
   const done = document.createElement('button'); done.textContent = 'Done';
   const cancel = document.createElement('button'); cancel.textContent = 'Cancel (Esc)';
   if (y+height+40 > slide.offsetHeight) controls.style.bottom = '100%'; else controls.style.top = '100%';
+  for (const align of ['left', 'center', 'right']) {
+    const button = document.createElement('button'); button.textContent = align[0].toUpperCase() + align.slice(1);
+    button.dataset.align = align; button.setAttribute('aria-label', `Align ${align}`);
+    button.addEventListener('pointerdown', event => event.preventDefault());
+    button.addEventListener('click', () => {
+      root.style.textAlign = align; text.style.textAlign = align;
+      send({kind:'align', id:element.dataset.id, align}); root.focus();
+    });
+    controls.append(button);
+  }
+  controls.append(done, cancel);
   panel.append(root,controls); slide.append(panel);
+  controls.style.left = `${Math.max(-x, Math.min(0, slide.offsetWidth - x - controls.offsetWidth))}px`;
   closeText = accept => {
     editing = false; window.activeTextEditor.destroy(); window.activeTextEditor = null;
     send(accept ? {kind:'editing',active:false} : {kind:'cancel_editing'});

@@ -5,6 +5,7 @@ use lectern::model::Deck;
 
 #[derive(Clone)]
 pub struct Workspace {
+    slide_controls: crate::slide_controls::Controls,
     pub root: gtk::Paned,
     pub panes: [adw::ToolbarView; 3],
     pub inner: gtk::Paned,
@@ -28,7 +29,7 @@ fn heading(title: &str) -> gtk::Label {
     label
 }
 
-fn slide_list(deck: &Deck) -> (gtk::Box, gtk::ListBox, Vec<gtk::Picture>, gtk::Button, gtk::Button) {
+fn slide_list(deck: &Deck) -> (gtk::Box, gtk::ListBox, Vec<gtk::Picture>, gtk::Button, gtk::Button, crate::slide_controls::Controls) {
     let panel = gtk::Box::new(gtk::Orientation::Vertical, 0);
     panel.add_css_class("slides-panel");
     panel.set_size_request(190, -1);
@@ -45,17 +46,18 @@ fn slide_list(deck: &Deck) -> (gtk::Box, gtk::ListBox, Vec<gtk::Picture>, gtk::B
     list.add_css_class("slide-list");
     list.set_selection_mode(gtk::SelectionMode::Single);
     list.set_valign(gtk::Align::Start);
+    let controls = crate::slide_controls::Controls::new(&list);
     let mut pictures = Vec::new();
     for (index, slide) in deck.slides.iter().enumerate() {
-        pictures.push(append_slide(&list, index, slide));
+        pictures.push(append_slide(&list, index, slide, &controls, deck.slides.len()));
     }
     let scroll = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never)
         .vexpand(true).child(&list).build();
     panel.append(&scroll);
-    (panel, list, pictures, up, down)
+    (panel, list, pictures, up, down, controls)
 }
 
-fn append_slide(list: &gtk::ListBox, index: usize, slide: &lectern::model::Slide) -> gtk::Picture {
+fn append_slide(list: &gtk::ListBox, index: usize, slide: &lectern::model::Slide, controls: &crate::slide_controls::Controls, count: usize) -> gtk::Picture {
     let picture = gtk::Picture::new();
     picture.set_can_shrink(true);
     picture.set_content_fit(gtk::ContentFit::Contain);
@@ -90,17 +92,19 @@ fn append_slide(list: &gtk::ListBox, index: usize, slide: &lectern::model::Slide
     let row = gtk::ListBoxRow::new();
     row.set_child(Some(&row_content));
     row.set_tooltip_text(Some(&slide.title));
+    controls.row(&row,&slide.id,count);
     list.append(&row);
     picture
 }
 
 impl Workspace {
+    pub fn set_slide_handler(&self, handler: impl Fn(crate::slide_controls::Action) + 'static) { self.slide_controls.set_handler(handler); }
     pub fn sync_rows(&mut self, before: &Deck, after: &Deck) {
         let cached: std::collections::HashMap<_, _> = before.slides.iter().zip(&self.previews)
             .map(|(slide, picture)| (slide.id.clone(), picture.paintable())).collect();
         while let Some(row) = self.slides.row_at_index(0) { self.slides.remove(&row); }
         self.previews = after.slides.iter().enumerate().map(|(index, slide)| {
-            let picture = append_slide(&self.slides, index, slide);
+            let picture = append_slide(&self.slides, index, slide, &self.slide_controls, after.slides.len());
             if let Some(Some(paintable)) = cached.get(&slide.id) { picture.set_paintable(Some(paintable)); }
             picture
         }).collect();
@@ -109,7 +113,7 @@ impl Workspace {
     pub fn new(deck: Rc<RefCell<Deck>>) -> Self { Self::with_stage(deck, None) }
 
     pub fn with_stage(deck: Rc<RefCell<Deck>>, existing: Option<Stage>) -> Self {
-        let (left, slides, previews, move_up, move_down) = slide_list(&deck.borrow());
+        let (left, slides, previews, move_up, move_down, slide_controls) = slide_list(&deck.borrow());
         let inspector = crate::inspector::Inspector::new(deck.borrow().dimensions);
         let right = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never)
             .child(&inspector.root).width_request(250).build();
@@ -190,6 +194,6 @@ impl Workspace {
         slides.select_row(slides.row_at_index(0).as_ref());
         let prepared = Rc::new(Cell::new(false));
         crate::thumbnails::prepare(&stage, previews.clone(), &slides, &cover, prepared.clone());
-        Self { root, panes, inner, slides, stage, previews, prepared, inspector, cover, counter, move_up, move_down, frozen, frozen_picture }
+        Self { slide_controls, root, panes, inner, slides, stage, previews, prepared, inspector, cover, counter, move_up, move_down, frozen, frozen_picture }
     }
 }

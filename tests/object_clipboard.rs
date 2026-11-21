@@ -7,7 +7,7 @@ fn source(content:Content) -> Deck {
 #[test]
 fn content_types_copy_with_new_identity_and_one_history_step() {
     for content in [Content::Text{text:"**Hello**".into(),style:Default::default()},
-        Content::Math{latex:"x^2".into(),caption:"Equation".into(),style:MathStyle{font_size:32.0,color:"#223a3c".into(),panel:true}},
+        Content::Math{latex:"x^2".into(),caption:"Equation".into(),style:MathStyle{font_size:32.0,color:"#223a3c".into(),panel:true,align:Alignment::Center}},
         Content::Diagram{diagram:Diagram::Gaussian,caption:"Gaussian".into()}] {
         let original=source(content); let mut deck=original.clone();
         let copy=ObjectCopy::decode(&ObjectCopy::capture(&deck,&deck.slides[0].elements[0],None).unwrap().encode().unwrap()).unwrap();
@@ -64,7 +64,7 @@ fn untrusted_clipboard_is_bounded_versioned_and_validated() {
 }
 #[test]
 fn equation_macro_dependencies_are_atomic_and_conflicts_do_not_change_the_target() {
-    let mut original=source(Content::Math{latex:"\\result".into(),caption:"Macro".into(),style:MathStyle{font_size:32.0,color:"#223a3c".into(),panel:true}});
+    let mut original=source(Content::Math{latex:"\\result".into(),caption:"Macro".into(),style:MathStyle{font_size:32.0,color:"#223a3c".into(),panel:true,align:Alignment::Center}});
     original.math_macros.insert("\\result".into(),"x^2".into());
     let copy=ObjectCopy::capture(&original,&original.slides[0].elements[0],None).unwrap();
     let mut target=Deck::blank();let before=target.clone();let mut history=History::default();

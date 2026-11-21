@@ -7,6 +7,7 @@ mod inspector;
 mod template_ui;
 mod project_ui;
 mod workspace;
+mod slide_controls;
 mod verification;
 mod navigation;
 mod thumbnails;

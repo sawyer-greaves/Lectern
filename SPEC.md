@@ -1,6 +1,6 @@
 # Academic Presentation App — AI Agent Handoff
 
-**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–6 accepted; positioning refinements authorized
+**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–6 and positioning accepted; slide management/alignment authorized
 
 > **AI agent:** Read this specification before acting. The user is an academic and a first-time app developer. Start with **Milestone 0 only**. Explain changes and request approval before installing software, writing code, or modifying the system. Stop after each milestone for user testing and approval.
 
@@ -466,3 +466,22 @@ coordinates. Changing width/height alone retains the top-left position. Future:
 choose any corner, edge midpoint or center as the position anchor. Existing
 accepted templates, mathematics, figures, history and editor behaviors remain.
 Stop for user testing after these refinements. Milestone 7 is not authorized.
+
+
+## 25. Slide organization and alignment refinements — 2026-11-21
+
+The user accepted the rulers/positioning refinements and requested ruler colors
+close to the editor background with contrasting text in both appearances.
+Follow-up: remove the ruler fill and border entirely so the native stage
+background shows through exactly; strengthen labels and tick marks.
+Add thumbnail drag reordering with insertion feedback, and a right-click menu
+for Duplicate slide and Delete slide. Duplicate content, styles, links and
+section assignment with fresh slide/object identities; derive numbering from
+actual order. Keep at least one slide; no external linked source file is deleted.
+These operations and reorders support atomic validation, undo/redo and save/load.
+Add Left/Center/Right alignment for text and dedicated equations, including
+in-place text editing. Existing equations default to center and text retains
+its existing alignment. Persist source/style only; keep template branding and
+roadmap derived. Existing accepted editing, bounds and isolation behavior stays.
+Milestone 7 remains unauthorized; the user has another feature to request after
+this work. Stop for testing and that next request after these refinements.

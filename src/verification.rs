@@ -15,7 +15,12 @@ fn snapshot(window: &adw::ApplicationWindow, filename: &str) -> Result<(), Strin
         let paintable = gtk::WidgetPaintable::new(Some(&content));
         let snapshot = gtk::Snapshot::new();
         paintable.snapshot(&snapshot,content.width() as f64,content.height() as f64);
-        snapshot.to_node()
+        snapshot.to_node().or_else(|| {
+            let parent = content.parent()?;
+            let snapshot = gtk::Snapshot::new();
+            parent.snapshot_child(&content,&snapshot);
+            snapshot.to_node()
+        })
     }).ok_or("The window has no rendered content")?;
     let renderer = window.renderer().ok_or("The window has no renderer")?;
     renderer.render_texture(&node, None)
@@ -262,6 +267,16 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
         }
         None
     }
+    fn controller_of<T: IsA<gtk::EventController> + glib::object::ObjectType>(widget: &impl IsA<gtk::Widget>) -> Option<T> {
+        let controllers = widget.observe_controllers();
+        (0..controllers.n_items()).filter_map(|index|controllers.item(index)?.downcast::<gtk::EventController>().ok()?.downcast::<T>().ok()).next()
+    }
+    fn button_named(widget: &gtk::Widget, label: &str) -> Option<gtk::Button> {
+        if let Some(button) = widget.downcast_ref::<gtk::Button>().filter(|button|button.label().as_deref()==Some(label)) { return Some(button.clone()); }
+        let mut child=widget.first_child();
+        while let Some(widget)=child { if let Some(button)=button_named(&widget,label) {return Some(button);} child=widget.next_sibling(); }
+        None
+    }
     let controller = controller.clone();
     glib::spawn_future_local(async move {
         let result: Result<(), String> = async {
@@ -269,6 +284,62 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
             if controller.workspace.borrow().previews.iter().any(|picture| picture.paintable().is_none()) {
                 return Err("An initial slide thumbnail is missing".into());
             }
+            if std::env::var_os("LECTERN_VERIFY_SLIDES").is_some() {
+            let manager=adw::StyleManager::default();let previous=manager.color_scheme();
+            for (scheme,name) in [(adw::ColorScheme::ForceLight,"light"),(adw::ColorScheme::ForceDark,"dark")] {
+                manager.set_color_scheme(scheme);glib::timeout_future(Duration::from_millis(250)).await;
+                script(&controller,&format!("const rect=getComputedStyle(document.querySelector('.rulers rect')),text=getComputedStyle(document.querySelector('.rulers text'));if(document.documentElement.dataset.editorAppearance!=='{name}' || rect.fill!=='none' || rect.stroke!=='none' || +text.fontWeight<600)throw Error('Ruler appearance');return true;")).await?;
+                let view=controller.workspace.borrow().stage.view.clone();
+                view.snapshot_future(webkit6::SnapshotRegion::Visible,webkit6::SnapshotOptions::NONE).await.map_err(|error|error.to_string())?.save_to_png(format!(".cache/screenshots/rulers-stage-{name}.png")).map_err(|error|error.to_string())?;
+                snapshot_after_frame(&controller.window,&format!("rulers-{name}")).await?;
+            }
+            manager.set_color_scheme(previous);glib::timeout_future(Duration::from_millis(250)).await;
+            let baseline = controller.deck_snapshot();
+            let list = controller.workspace.borrow().slides.clone();
+            let row = list.row_at_index(0).ok_or("First thumbnail missing")?;
+            let context = controller_of::<gtk::GestureClick>(&row).ok_or("Thumbnail context gesture missing")?;
+            context.emit_by_name::<()>("pressed", &[&1i32,&20.0f64,&20.0f64]);
+            glib::timeout_future(Duration::from_millis(250)).await;
+            button_named(row.upcast_ref(),"Duplicate slide").ok_or("Duplicate menu action missing")?.emit_clicked();
+            wait(&controller).await?;
+            let duplicated=controller.deck_snapshot();
+            if duplicated.slides.len()!=baseline.slides.len()+1 || duplicated.slides[1].id==baseline.slides[0].id {return Err("Native duplicate failed".into());}
+            script(&controller,"if (!document.querySelector('.slide-footer').textContent.includes('02 / 04')) throw Error('Duplicate numbering'); return true;").await?;
+            controller.window.lookup_action("undo").unwrap().activate(None); wait(&controller).await?;
+            if controller.deck_snapshot()!=baseline {return Err("Duplicate undo differs".into());}
+            let row=list.row_at_index(0).unwrap();
+            let source=controller_of::<gtk::DragSource>(&row).ok_or("Thumbnail drag source missing")?;
+            let provider=source.emit_by_name::<Option<gtk::gdk::ContentProvider>>("prepare", &[&0.0f64,&0.0f64]).ok_or("Drag data missing")?;
+            let payload=provider.value(String::static_type()).map_err(|error|error.to_string())?;
+            let target=controller_of::<gtk::DropTarget>(&list).ok_or("Thumbnail drop target missing")?;
+            let last=list.row_at_index(2).unwrap();let drop_y=(last.allocation().y()+last.height()-1) as f64;
+            if !target.emit_by_name::<bool>("drop", &[&glib::BoxedValue(payload),&0.0f64,&drop_y]) {return Err("Local thumbnail drop rejected".into());}
+            wait(&controller).await?;
+            if controller.deck_snapshot().slides[2].id!=baseline.slides[0].id {return Err("Thumbnail drop order differs".into());}
+            controller.window.lookup_action("undo").unwrap().activate(None); wait(&controller).await?;
+            let row=list.row_at_index(0).unwrap();
+            controller_of::<gtk::GestureClick>(&row).unwrap().emit_by_name::<()>("pressed", &[&1i32,&20.0f64,&20.0f64]);
+            glib::timeout_future(Duration::from_millis(250)).await;
+            button_named(row.upcast_ref(),"Delete slide").ok_or("Delete menu action missing")?.emit_clicked(); wait(&controller).await?;
+            if controller.deck_snapshot().slides.len()!=baseline.slides.len()-1 {return Err("Native slide delete failed".into());}
+            controller.window.lookup_action("undo").unwrap().activate(None); wait(&controller).await?;
+            if controller.deck_snapshot()!=baseline {return Err("Slide delete/drop history differs".into());}
+            script(&controller,"const element=document.querySelector('.element'); element.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerId:64})); document.querySelector('.slide').dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:64})); return true;").await?;
+            controller.workspace.borrow().inspector.alignment.set_selected(2);wait(&controller).await?;
+            script(&controller,"if(getComputedStyle(document.querySelector('.text-element')).textAlign!=='right')throw Error('Inspector text alignment');return true;").await?;
+            controller.window.lookup_action("undo").unwrap().activate(None);wait(&controller).await?;
+            script(&controller,"document.querySelector('.text-element').dispatchEvent(new MouseEvent('dblclick',{bubbles:true,clientX:100,clientY:100}));return true;").await?;
+            script(&controller,"document.querySelector('.direct-editor [data-align=center]').click();if(document.querySelector('.inline-editor').style.textAlign!=='center')throw Error('Live alignment');window.finishTextEditing();return true;").await?;
+            wait(&controller).await?;
+            if !matches!(&controller.deck_snapshot().slides[0].elements[0].content,Content::Text {style,..} if style.align==lectern::model::Alignment::Center) {return Err("Inline alignment did not reach Rust".into());}
+            controller.window.lookup_action("undo").unwrap().activate(None); wait(&controller).await?;
+            if controller.deck_snapshot()!=baseline {return Err("Inline alignment session undo differs".into());}
+            eprintln!("SLIDE CHECK PASSED: native drag/drop, duplicate/delete menu, derived numbering, alignment and exact history");
+                snapshot_after_frame(&controller.window,"slide-controls").await?;
+                return Ok(());
+            }
+
+            if std::env::var_os("LECTERN_VERIFY_MATH").is_none() {
             {
                 let workspace = controller.workspace.borrow();
                 let up = &workspace.move_up; let down = &workspace.move_down;
@@ -692,10 +763,17 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
             if !verified { return Err("Geometry verification timed out".into()); }
             snapshot_after_frame(&controller.window, "milestone3").await?;
 
+                if std::env::var_os("LECTERN_VERIFY_EDITOR_ONLY").is_some() { return Ok(()); }
+            }
+            let parent = std::path::Path::new(".cache");
             // Milestone 4: real native creation/property controls and bundled renderer.
             let add_slide = controller.workspace.borrow().inspector.add_slide.clone(); add_slide.emit_clicked(); wait(&controller).await?;
             let add_equation = controller.workspace.borrow().inspector.add_equation.clone(); add_equation.emit_clicked(); wait(&controller).await?;
             let equation_id = controller.workspace.borrow().stage.selection.borrow().clone();
+            controller.workspace.borrow().inspector.alignment.set_selected(0);wait(&controller).await?;
+            script(&controller,"const math=document.querySelector('.math-element');if(getComputedStyle(math).textAlign!=='left'||getComputedStyle(math.querySelector('.katex-display > .katex')).textAlign!=='left')throw Error('Equation alignment');return true;").await?;
+            controller.window.lookup_action("undo").unwrap().activate(None);wait(&controller).await?;
+
             let macros_button = controller.workspace.borrow().inspector.macros.clone(); macros_button.emit_clicked();
             glib::timeout_future(Duration::from_millis(300)).await;
             let dialog = controller.window.visible_dialog().and_then(|dialog| dialog.downcast::<adw::AlertDialog>().ok()).ok_or("Macro dialog did not open")?;

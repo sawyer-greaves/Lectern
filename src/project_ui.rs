@@ -242,6 +242,8 @@ impl ProjectWindow {
         }
         let workspace = self.workspace.borrow().clone();
         let weak = Rc::downgrade(self);
+        workspace.set_slide_handler(move |action| { if let Some(this) = weak.upgrade() { this.slide_action(action); } });
+        let weak = Rc::downgrade(self);
         workspace.stage.set_handler(move |request| {
             if let Some(this) = weak.upgrade() { this.editor_request(request); }
         });
@@ -256,7 +258,7 @@ impl ProjectWindow {
                 let element = Element { id: new_id(), rect: Rect { x: size.width as f64 / 16.0, y: size.height as f64 / 4.0,
                     width: 480.0_f64.min(size.width as f64 * 0.6), height: 160.0_f64.min(size.height as f64 / 3.0) },
                     content: if equation { Content::Math { latex: "E = mc^2".into(), caption: String::new(),
-                        style: lectern::model::MathStyle { font_size: 32.0, color: "#223a3c".into(), panel: false } } }
+                        style: lectern::model::MathStyle { font_size: 32.0, color: "#223a3c".into(), panel: false, align: lectern::model::Alignment::Center } } }
                         else { Content::Text { text: "Your text".into(), style: Default::default() } } };
                 this.workspace.borrow().stage.selection.replace(Some(element.id.clone()));
                 this.apply_edit(Operation::Add { slide_id, element });
@@ -360,6 +362,29 @@ impl ProjectWindow {
             let ready = workspace.prepared.get(); drop(workspace);
             if ready { this.refresh(); glib::ControlFlow::Break } else { glib::ControlFlow::Continue }
         });
+    }
+
+    pub fn slide_action(self: &Rc<Self>, action: crate::slide_controls::Action) {
+        self.commit_inspector(false);
+        if !self.can_edit() || self.workspace.borrow().inspector.pending.get() { return; }
+        let before = self.deck_snapshot();
+        let id = match &action { crate::slide_controls::Action::Move {id,..} | crate::slide_controls::Action::Duplicate {id} | crate::slide_controls::Action::Delete {id} => id };
+        let Some(source) = before.slides.iter().position(|slide| &slide.id == id) else { return; };
+        let current = self.workspace.borrow().stage.index();
+        let (operation, target) = match action {
+            crate::slide_controls::Action::Move {id,boundary} => {
+                let Some(target) = lectern::editor::reorder_destination(source,boundary,before.slides.len()) else { return; };
+                (Operation::ReorderSlide {slide_id:id,index:target},target)
+            }
+            crate::slide_controls::Action::Duplicate {id} => (Operation::DuplicateSlide {slide_id:id},source+1),
+            crate::slide_controls::Action::Delete {id} => {
+                if before.slides.len() == 1 { return; }
+                let target = if source < current {current-1} else if source == current {current.min(before.slides.len()-2)} else {current};
+                (Operation::DeleteSlide {slide_id:id},target)
+            }
+        };
+        let result = self.history.borrow_mut().apply(&mut self.deck.borrow_mut(),operation);
+        match result { Ok(true) => self.sync_edited_slides(&before,Some(target)), Err(error) => self.workspace.borrow().stage.status().set_label(&error), _ => () }
     }
 
     fn refresh_figure_inspector(&self) {
@@ -552,6 +577,16 @@ impl ProjectWindow {
             self.refresh(); return;
         }
         if matches!(request, Request::CancelEditing) { self.finish_text(true); return; }
+        if let Request::Align {id, align} = &request {
+            if self.workspace.borrow().stage.editing.get() {
+                if let Some((slide_id, element)) = self.selected().filter(|(_,element)|element.id == *id) {
+                    if matches!(element.content,Content::Text {..}) && self.deck.borrow_mut().apply(Operation::SetAlignment {slide_id,element_id:id.clone(),align:*align}).is_ok() {
+                        self.dirty.set(*self.deck.borrow() != *self.saved.borrow());
+                    }
+                }
+                return;
+            }
+        }
         if self.workspace.borrow().stage.editing.get() {
             if let Request::Text { id, text } = request {
                 if let Some((slide_id, element)) = self.selected().filter(|(_, element)| element.id == id) {
@@ -580,6 +615,11 @@ impl ProjectWindow {
             Request::Rect { id, rect } => {
                 if let Some((slide_id, element)) = self.selected().filter(|(_, element)| element.id == id) {
                     self.apply_edit(Operation::SetRect { slide_id, element_id: element.id, rect });
+                }
+            }
+            Request::Align { id, align } => {
+                if let Some((slide_id,element)) = self.selected().filter(|(_,element)|element.id == id) {
+                    self.apply_edit(Operation::SetAlignment {slide_id,element_id:element.id,align});
                 }
             }
             Request::Text { id, text } => {

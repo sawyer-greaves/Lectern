@@ -2,6 +2,8 @@
 use std::fmt::Write;
 use crate::model::{Alignment, Content, Deck};
 
+fn alignment(value: Alignment) -> &'static str { match value { Alignment::Left => "left", Alignment::Center => "center", Alignment::Right => "right" } }
+
 pub fn escape(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
         .replace('"', "&quot;").replace('\'', "&#39;")
@@ -132,14 +134,14 @@ pub fn document_with_figures(deck: &Deck, index: usize, figures: &crate::figures
             escape(&element.id), r.x, r.y, r.width, r.height, r.x, r.y, r.width, r.height).ok()?;
         match &element.content {
             Content::Text { text, style } => {
-                let align = match style.align { Alignment::Left => "left", Alignment::Center => "center", Alignment::Right => "right" };
+                let align = alignment(style.align);
                 write!(body, "<div class=\"text-element\" data-source=\"{}\" style=\"font-family:&quot;{}&quot;,sans-serif;font-size:{}px;font-weight:{};color:{};line-height:{};letter-spacing:{}px;text-align:{align};font-style:{}\">{}</div>",
                     escape(text), escape(style.font_family.as_deref().unwrap_or(&deck.default_font)), style.font_size, style.weight, style.color, style.line_height, style.letter_spacing,
                     if style.italic { "italic" } else { "normal" }, markdown(text)).ok()?;
             }
             Content::Math { latex, caption, style } => {
-                write!(body, "<section class=\"math-element {}\" style=\"color:{}\"><div data-equation=\"{}\" style=\"font-size:{}px\"></div><p>{}</p></section>",
-                    if style.panel { "equation-panel" } else { "" }, style.color, escape(latex), style.font_size, escape(caption)).ok()?;
+                write!(body, "<section class=\"math-element {}\" style=\"color:{};text-align:{}\"><div data-equation=\"{}\" style=\"font-size:{}px\"></div><p>{}</p></section>",
+                    if style.panel { "equation-panel" } else { "" }, style.color, alignment(style.align), escape(latex), style.font_size, escape(caption)).ok()?;
             }
             Content::Diagram { caption, .. } => {
                 // Only this trusted, bundled illustration is supported in schema 1.

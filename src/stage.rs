@@ -82,6 +82,11 @@ pub struct Stage {
     deck: Rc<RefCell<Deck>>,
 }
 
+fn sync_appearance(view: &webkit6::WebView) {
+    let mode = if adw::StyleManager::default().is_dark() { "dark" } else { "light" };
+    view.evaluate_javascript(&format!("document.documentElement.dataset.editorAppearance = '{mode}'"),None,None,gio::Cancellable::NONE, |_| {});
+}
+
 impl Stage {
     pub fn new(status: &gtk::Label, deck: Rc<RefCell<Deck>>) -> Self {
         let context = webkit6::WebContext::new();
@@ -117,6 +122,8 @@ impl Stage {
         let view = webkit6::WebView::builder().user_content_manager(&manager)
             .web_context(&context).network_session(&network_session).settings(&settings)
             .hexpand(true).vexpand(true).build();
+        let weak = view.downgrade();
+        adw::StyleManager::default().connect_dark_notify(move |_| { if let Some(view) = weak.upgrade() { sync_appearance(&view); } });
         view.set_background_color(&gdk::RGBA::new(0.0, 0.0, 0.0, 0.0));
         view.connect_permission_request(|_, request| { request.deny(); true });
         view.connect_context_menu(|_, _, _| true);
@@ -168,6 +175,7 @@ impl Stage {
         let session = stage.session.clone();
         stage.view.connect_load_changed(move |view, event| {
             if event != webkit6::LoadEvent::Finished { return; }
+            sync_appearance(view);
             let enabled = enabled.clone();
             let selection = selection.clone();
             let status = status.clone();
@@ -328,16 +336,36 @@ impl Stage {
                 "document.body.classList.add('capturing'); await window.afterPaint(); return true;",
                 None, None, None, gio::Cancellable::NONE, move |result| {
                     if *capture.session.borrow() != session { done(); return; }
-                    if result.is_ok() { if let Ok(texture) = capture.thumbnail() { picture.set_paintable(Some(&texture)); } }
-                    capture.view.evaluate_javascript("document.body.classList.remove('capturing')", None, None, gio::Cancellable::NONE, |_| {});
-                    done();
+                    glib::spawn_future_local(async move {
+                        if result.is_ok() {
+                            if let Ok(texture) = capture.thumbnail_async().await {
+                                if *capture.session.borrow() == session { picture.set_paintable(Some(&texture)); }
+                            }
+                        }
+                        if *capture.session.borrow() == session { capture.view.evaluate_javascript("document.body.classList.remove('capturing')", None, None, gio::Cancellable::NONE, |_| {}); }
+                        done();
+                    });
                 });
             glib::ControlFlow::Break
         });
     }
 
-    /// Crop the actual rendered paper and cache a fixed 16:9 preview texture.
+    /// GTK can omit a background window's cached node. Fall back to WebKit's
+    /// actual rendered surface; the same crop keeps editor chrome out of previews.
+    pub async fn thumbnail_async(&self) -> Result<gdk::Texture, String> {
+        if let Ok(texture) = self.thumbnail() { return Ok(texture); }
+        let texture = self.view.snapshot_future(webkit6::SnapshotRegion::Visible,webkit6::SnapshotOptions::NONE).await.map_err(|error|error.to_string())?;
+        let snapshot = gtk::Snapshot::new();
+        snapshot.append_texture(&texture,&gtk::graphene::Rect::new(0.0,0.0,self.view.width() as f32,self.view.height() as f32));
+        self.crop_snapshot(snapshot)
+    }
     pub fn thumbnail(&self) -> Result<gdk::Texture, String> {
+        let paintable = gtk::WidgetPaintable::new(Some(&self.view));
+        let snapshot = gtk::Snapshot::new();
+        paintable.snapshot(&snapshot,self.view.width() as f64,self.view.height() as f64);
+        self.crop_snapshot(snapshot)
+    }
+    fn crop_snapshot(&self, snapshot: gtk::Snapshot) -> Result<gdk::Texture, String> {
         let width = self.view.width() as f32;
         let height = self.view.height() as f32;
         let dimensions = self.deck.borrow().dimensions;
@@ -346,9 +374,6 @@ impl Stage {
         let paper_height = dimensions.height as f32 * scale;
         let paper = gtk::graphene::Rect::new((width - paper_width) / 2.0,
             (height - paper_height) / 2.0, paper_width, paper_height);
-        let paintable = gtk::WidgetPaintable::new(Some(&self.view));
-        let snapshot = gtk::Snapshot::new();
-        paintable.snapshot(&snapshot, width as f64, height as f64);
         let node = snapshot.to_node().ok_or("Slide has no rendered content")?;
         let renderer = self.view.native().and_then(|native| native.renderer()).ok_or("Slide has no renderer")?;
         let cropped = renderer.render_texture(&node, Some(&paper));

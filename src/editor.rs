@@ -59,6 +59,7 @@ pub struct Message { pub session: String, pub request: Request }
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Request {
     Select { id: Option<String> },
+    Align { id: String, align: crate::model::Alignment },
     Rect { id: String, rect: crate::model::Rect },
     Text { id: String, text: String },
     Editing { active: bool },
@@ -109,4 +110,10 @@ pub fn apply_fractional_fields(mut rect: crate::model::Rect, size: crate::model:
     if let Some(x) = fields[0] { rect.x = x * size.width as f64 - rect.width / 2.0; }
     if let Some(y) = fields[1] { rect.y = y * size.height as f64 - rect.height / 2.0; }
     rect
+}
+
+/// Convert a gap between rows into an index after removing the dragged row.
+pub fn reorder_destination(source: usize, boundary: usize, count: usize) -> Option<usize> {
+    if source >= count || boundary > count { return None; }
+    Some(if boundary > source { boundary - 1 } else { boundary })
 }

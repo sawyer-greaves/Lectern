@@ -134,3 +134,15 @@ Milestone 6 edits the existing template and sections metadata through validated
 operations. Removing sections clears affected slide assignments atomically; undo
 restores them. Logo links use the same bounded preview pipeline as figures. See
 [templates and roadmap](TEMPLATES.md) for behavior and acceptance tests.
+
+## Equation alignment and slide organization
+
+Math style accepts optional `align`: `left`, `center` or `right`. Missing alignment
+keeps older equations centered. Center is omitted when saving; non-center choices
+are saved. This is a schema-2 extension: older builds reject equations carrying
+an unfamiliar alignment field safely. Text uses its existing style.align field.
+Alignment survives object clipboard transfer and slide duplication. No rendered
+HTML is saved. Duplicate slide assigns new slide and object IDs, retains section
+and asset references, and copies source/styles/geometry. Numbering stays derived.
+Delete slide removes only the slide from the deck and supports undo; it does not
+remove source files or section definitions. The final slide cannot be deleted.

@@ -198,3 +198,58 @@ fn fractional_center_fields_preserve_unchanged_precision_bounds_and_resize_ancho
     assert_eq!(deck.apply(Operation::SetRect {slide_id,element_id:id,rect:outside}).unwrap_err(),"Cannot place object out of bounds");
     assert_eq!(deck,before);
 }
+
+#[test]
+fn slide_duplicate_delete_preserve_content_with_new_ids_derived_numbers_and_history() {
+    let mut deck=lectern::samples::deck();
+    let asset=LinkedAsset {id:new_id(),media_type:MediaType::Svg,source:AssetSource::External {path:"/tmp/shared-chart.svg".into()}};
+    deck.slides[0].elements.push(Element {id:new_id(),rect:Rect {x:0.0,y:0.0,width:100.0,height:100.0},content:Content::Figure {asset_id:asset.id.clone()}});
+    deck.assets.push(asset);
+    let before=deck.clone(); let source=deck.slides[0].id.clone();
+    let mut history=History::default();
+    history.apply(&mut deck,Operation::DuplicateSlide {slide_id:source.clone()}).unwrap();
+    let duplicate=deck.slides[1].clone();
+    assert_ne!(duplicate.id,source); assert_eq!(duplicate.section_id,before.slides[0].section_id);
+    for (copied,original) in duplicate.elements.iter().zip(&before.slides[0].elements) {
+        assert_ne!(copied.id,original.id); assert_eq!(copied.rect,original.rect); assert_eq!(copied.content,original.content);
+    }
+    assert_eq!(deck.assets,before.assets); assert_eq!(deck.template,before.template); assert_eq!(deck.sections,before.sections);
+    assert!(render::document(&deck,1).unwrap().contains("02 / 04"));
+    let duplicated=deck.clone();
+    history.apply(&mut deck,Operation::DeleteSlide {slide_id:source}).unwrap();
+    assert_eq!(deck.slides[0],duplicate); assert!(render::document(&deck,0).unwrap().contains("01 / 03"));
+    assert!(history.undo(&mut deck));assert_eq!(deck,duplicated);
+    assert!(history.undo(&mut deck));assert_eq!(deck,before);assert!(history.redo(&mut deck));assert_eq!(deck,duplicated);
+    assert_eq!(project::decode(&serde_json::to_vec(&deck).unwrap()).unwrap(),deck);
+    let mut one=Deck::blank();let saved=one.clone();
+    assert!(one.apply(Operation::DeleteSlide {slide_id:one.slides[0].id.clone()}).is_err());assert_eq!(one,saved);
+    assert!(one.apply(Operation::DuplicateSlide {slide_id:"stale".into()}).is_err());assert_eq!(one,saved);
+}
+
+#[test]
+fn thumbnail_drop_boundaries_handle_forward_backward_edges_and_noops() {
+    use lectern::editor::reorder_destination;
+    for (source,boundary,expected) in [(0,3,2),(2,0,0),(1,1,1),(1,2,1),(2,3,2),(0,0,0)] {
+        assert_eq!(reorder_destination(source,boundary,3),Some(expected));
+    }
+    assert_eq!(reorder_destination(3,1,3),None);assert_eq!(reorder_destination(0,4,3),None);assert_eq!(reorder_destination(0,0,0),None);
+}
+
+#[test]
+fn text_and_equation_alignment_validate_render_roundtrip_and_default_legacy_math_to_center() {
+    let mut deck=lectern::samples::deck(); let original=deck.clone();let mut history=History::default();
+    for index in [0,4] {
+        for align in [Alignment::Left,Alignment::Center,Alignment::Right] {
+            let slide_id=deck.slides[0].id.clone();let element_id=deck.slides[0].elements[index].id.clone();
+            history.apply(&mut deck,Operation::SetAlignment {slide_id,element_id,align}).unwrap();
+            let html=render::document(&deck,0).unwrap();
+            assert!(html.contains(&format!("text-align:{}",match align {Alignment::Left=>"left",Alignment::Center=>"center",Alignment::Right=>"right"})));
+        }
+    }
+    assert_eq!(project::decode(&serde_json::to_vec(&deck).unwrap()).unwrap(),deck);
+    let old=serde_json::to_vec(&original).unwrap(); let reopened=project::decode(&old).unwrap();
+    assert!(matches!(&reopened.slides[0].elements[4].content,Content::Math {style,..} if style.align==Alignment::Center));
+    let before=deck.clone();assert!(deck.apply(Operation::SetAlignment {slide_id:deck.slides[0].id.clone(),element_id:deck.slides[0].elements[3].id.clone(),align:Alignment::Left}).is_err());assert_eq!(deck,before);
+    assert!(parse_message(r#"{"session":"x","kind":"align","id":"x","align":"justify"}"#).is_err());
+    assert!(parse_message(r#"{"session":"x","kind":"align","id":"x","align":"left"}"#).is_ok());
+}

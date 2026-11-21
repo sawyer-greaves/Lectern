@@ -51,8 +51,10 @@ pub fn prepare(stage: &Stage, pictures: Vec<gtk::Picture>, list: &gtk::ListBox,
         let count = pictures.len();
         let list = list.clone();
         stage.verify(move |ready| {
+            glib::spawn_future_local(async move {
             if capture.epoch() != epoch { return; }
-            let result = ready.and_then(|_| capture.thumbnail());
+            let result = match ready { Ok(_) => capture.thumbnail_async().await, Err(error) => Err(error) };
+            if capture.epoch() != epoch { return; }
             match result {
                 Ok(texture) => picture.set_paintable(Some(&texture)),
                 Err(_) if retries.get() < 10 => {
@@ -67,6 +69,7 @@ pub fn prepare(stage: &Stage, pictures: Vec<gtk::Picture>, list: &gtk::ListBox,
             next.set(index + 1);
             busy.set(false);
             capture.show(if index + 1 < count { index + 1 } else { list.selected_row().map_or(0, |row| row.index().max(0) as usize) });
+            });
         });
         glib::ControlFlow::Continue
     });
