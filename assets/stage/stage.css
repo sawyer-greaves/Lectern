@@ -43,3 +43,11 @@ figcaption { font-size: 9px; letter-spacing: 1.4px; color: #839088; text-align: 
 body.dragging { user-select: none; cursor: grabbing; }
 body.capturing .element.selected { outline: none; }
 body.capturing .resize-handle { display: none; }
+
+.text-list { white-space: normal; margin: 0; padding-left: 1.4em; }
+.text-list li { white-space: pre-wrap; }
+.text-list .task-item { list-style: none; display: flex; gap: .4em; margin-left: -1.2em; }
+.text-line { min-height: 1em; }
+.live-preview { flex: 1; min-height: 0; overflow: auto; padding: 8px; border-top: 1px solid #a0ada4; color: #223a3c; background: #fffefb; }
+.direct-editor textarea { flex: 1; min-height: 50px; }
+.edit-error { color: #a51d2d; }

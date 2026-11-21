@@ -4,11 +4,12 @@ use adw::{glib, gtk, prelude::*};
 use crate::stage::Stage;
 
 pub fn prepare(stage: &Stage, pictures: Vec<gtk::Picture>, list: &gtk::ListBox,
-    cover: &adw::StatusPage, complete: Rc<Cell<bool>>) {
+    cover: &impl IsA<gtk::Widget>, complete: Rc<Cell<bool>>) {
     let stage = stage.clone();
     let epoch = stage.epoch();
     let list = list.clone();
-    let cover = cover.clone();
+    let cover = cover.as_ref().clone();
+    complete.set(false);
     let next = Rc::new(Cell::new(0));
     let busy = Rc::new(Cell::new(false));
     let retries = Rc::new(Cell::new(0));

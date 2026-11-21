@@ -9,16 +9,20 @@ pub fn escape(text: &str) -> String {
 
 /// Deliberately small syntax: **bold**, *italic*, `code`, and newlines.
 /// Raw HTML and links stay literal. Unmatched delimiters stay literal too.
-pub fn markdown(source: &str) -> String {
+fn inline_markdown(source: &str) -> String { inline_at_depth(source, 0) }
+fn inline_at_depth(source: &str, depth: usize) -> String {
+    if depth > 8 { return escape(source); }
     let mut result = String::new();
     let mut rest = source;
     while !rest.is_empty() {
-        let marker = ["**", "*", "`"].into_iter().find(|marker| rest.starts_with(marker));
+        let marker = ["***", "**", "*", "`"].into_iter().find(|marker| rest.starts_with(marker));
         if let Some(marker) = marker {
             if let Some(end) = rest[marker.len()..].find(marker).filter(|end| *end > 0) {
                 let content = &rest[marker.len()..marker.len() + end];
-                let tag = match marker { "**" => "strong", "*" => "em", _ => "code" };
-                result.push_str(&format!("<{tag}>{}</{tag}>", escape(content)));
+                let tag = match marker { "**" | "***" => "strong", "*" => "em", _ => "code" };
+                let content = if marker == "`" { escape(content) } else { inline_at_depth(content, depth+1) };
+                if marker == "***" { result.push_str(&format!("<strong><em>{content}</em></strong>")); }
+                else { result.push_str(&format!("<{tag}>{content}</{tag}>")); }
                 rest = &rest[marker.len() * 2 + end..];
                 continue;
             }
@@ -28,6 +32,31 @@ pub fn markdown(source: &str) -> String {
         rest = &rest[ch.len_utf8()..];
     }
     result
+}
+
+/// Flat unordered lists and non-interactive task lists; all content is escaped.
+pub fn markdown(source: &str) -> String {
+    if !source.lines().any(|line| line.starts_with("- ") || line.starts_with("* ")) {
+        return inline_markdown(source);
+    }
+    let mut output = String::new();
+    let mut list = false;
+    for line in source.split('\n') {
+        if let Some(item) = line.strip_prefix("- ").or_else(|| line.strip_prefix("* ")) {
+            if !list { output.push_str("<ul class=\"text-list\">"); list = true; }
+            let task = item.strip_prefix("[ ] ").map(|text| (false, text))
+                .or_else(|| item.strip_prefix("[x] ").or_else(|| item.strip_prefix("[X] ")).map(|text| (true, text)));
+            if let Some((checked, text)) = task {
+                output.push_str(&format!("<li class=\"task-item\"><span role=\"checkbox\" aria-checked=\"{checked}\" aria-disabled=\"true\">{}</span><span>{}</span></li>",
+                    if checked { "☑" } else { "☐" }, inline_markdown(text)));
+            } else { output.push_str(&format!("<li>{}</li>", inline_markdown(item))); }
+        } else {
+            if list { output.push_str("</ul>"); list = false; }
+            output.push_str(&format!("<div class=\"text-line\">{}</div>", inline_markdown(line)));
+        }
+    }
+    if list { output.push_str("</ul>"); }
+    output
 }
 
 pub fn document(deck: &Deck, index: usize) -> Option<String> {

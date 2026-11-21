@@ -1,63 +1,85 @@
 # Milestone 3 visual editor
 
-Build without network access using the existing rootless development image:
+Build/test in the existing offline rootless development image:
 
 ```bash
 bash dev/cargo.sh test --locked
 bash dev/cargo.sh build --locked
 ```
 
-Success means all Rust tests pass and `target/debug/lectern` builds without
-warnings. A missing cached dependency or native library needs diagnosis and
-manual download/installation approval; do not change sandbox settings to work
-around it. Keep error output for review.
-
-After desktop approval, launch:
+Expected: passing Rust tests and a warning-free `target/debug/lectern` build.
+Preserve error output if a command fails. Missing libraries/dependencies require
+separate installation/download approval; do not weaken sandbox settings.
+After separate desktop approval, close older app instances and launch:
 
 ```bash
 ./target/debug/lectern
 ```
 
-Use New for a blank presentation, or edit the three startup samples. Add blank
-slide appends and selects a slide; slides have generated names in this milestone.
-Add text object inserts a selected text box. Click any object to select it;
-click blank paper or press Escape to clear selection. Drag an object to move it,
-or drag the square at its lower-right corner to resize it. Geometry stays inside
-the slide and uses slide coordinates, independent of window size. Each completed
-gesture is one undo step; Escape or pointer cancellation restores its starting
-rectangle. Optional snapping/alignment guides are not implemented yet.
+## Slides and geometry
 
-The inspector edits X, Y, width, height and, for text, source, font size and hex
-color. Valid changes apply automatically after a short pause (about a quarter
-second) or when you leave the field. Apply now commits immediately. Each group
-of changes committed together is one undo step. The bordered Text field contains
-the object's actual editable source; the formatted Bold/Italic/Code line is a
-syntax hint, with delimiter examples in its tooltip.
-Invalid geometry/styles show an inline error and leave the Rust model unchanged.
-Correct the field to apply it. Clicking away retains the last valid properties.
-Delete object removes the selection; Delete/Backspace also works on the canvas.
+New starts one blank slide; Add blank slide appends/selects another. The up/down
+buttons above the overview move the selected slide one position, retaining its
+identity, content and section assignment. They are disabled at the ends. Slide
+numbers in the overview and the Academic footer derive from the new order.
+The same renderer refreshes cached previews behind a frozen paper image, without
+a preparation splash. A large deck can take longer while previews refresh.
+Slide drag-and-drop is not implemented; use these buttons.
 
-Double-click text to open its source directly on the paper. Apply (Ctrl+Enter)
-commits it as one undo step; Cancel (Escape) discards that draft. While this
-editor is open, slide selection and document actions are disabled: finish or
-cancel the draft before saving, navigating or closing. Arrows edit the text.
-The source supports **bold**, *italic*, `code` and newlines, with a rendered
-preview after Apply. Delimiters do not nest; raw HTML, links, lists and headings
-are literal. Inline math and equation editing belong to Milestone 4.
+Click objects to select; drag to move or use the lower-right square to resize.
+Geometry remains inside the paper. Each completed gesture is one undo step;
+Escape or pointer cancellation restores its starting rectangle. Optional guides
+and snapping remain future work. Delete object or canvas Delete/Backspace removes
+the selection. Add text object inserts a new text box.
 
-Undo uses the header button or Ctrl+Z; Redo uses its button, Ctrl+Shift+Z or
-Ctrl+Y. History covers object edits and adding slides, persists across Save,
-and resets on New/Open/restart. It retains up to 50 snapshots with a 16 MiB
-serialized budget per direction (at least one snapshot). A new edit clears
-redo. Rename remains a separate project operation. Undo/redo updates the affected
-slide and its preview, retaining the workspace and other cached previews. It
-also updates the slide list in place when undoing/redoing slide creation.
-The preparation cover is reserved for initial loading and New/Open, not editing
-or undo/redo. There can still be a short rendering/thumbnail update pause.
+## Inspector properties
 
-Save, Save As, named folders, rename-on-save and conflict checking retain the
-Milestone 2 behavior. Undoing back to the saved deck clears the unsaved marker.
-Saving stores validated Rust data, never DOM, selection or editing controls.
+X, Y, width, height, font size and hex color commit on **Enter or focus loss**.
+There is no timer and no Apply button: pausing while typing 310 cannot commit 31.
+The multiline Text field commits on focus loss; Enter inserts a newline there.
+Ctrl+B/Ctrl+I toggle bold/italic delimiters around its selection or at the caret.
+
+The swatch beside the color code previews valid colors and opens a native basic
+color picker. Choosing a color commits it. Codes use #RRGGBB. Invalid codes show
+only “Invalid color code”; the last valid model color remains unchanged. Other
+invalid properties likewise retain the validated deck and show an inline error.
+
+## Direct text editing and Markdown
+
+Double-click text to edit on the paper. The source and a formatted live preview
+appear together. Typing updates Rust's validated text immediately without
+replacing the active editor. Click outside or Done to finish; Ctrl+Enter is an
+optional shortcut, not required. Escape/Cancel restores the text from before
+that editing session. One completed session is one document undo step. Document
+actions and slide navigation wait until the session finishes; arrows edit text.
+
+Ctrl+B and Ctrl+I toggle formatting in both text editors. Supported source:
+
+```text
+**Bold** and *italic*, or ***both***, plus `code`.
+- A bullet
+* Another bullet
+- [ ] An unchecked task
+- [x] A completed task
+```
+
+Lists are flat. Task boxes are rendered markers: change [ ]/[x] in the source
+to toggle them. Nested lists, numbered lists, headings and links are future work;
+raw HTML stays literal. Inline/display math editing belongs to Milestone 4.
+Existing source is interpreted using this syntax without changing saved strings.
+
+## History and projects
+
+Undo: Ctrl+Z/header button. Redo: Ctrl+Shift+Z, Ctrl+Y/header button. History covers
+object edits, slide creation and reordering; it survives Save and resets on
+New/Open/restart. It retains up to 50 snapshots and a 16 MiB serialized budget
+per direction (at least one snapshot). New edits clear redo. Rename is separate.
+Undo/redo retains the workspace and caches; initial loading and New/Open can
+still show Preparing slides. Brief rendering/preview pauses remain possible.
+
+Named project folders, Save As, rename-on-save and conflict checking retain
+Milestone 2 behavior. Saving stores validated Rust data, never the live editor
+or rendered HTML. Undoing back to the saved data clears the unsaved marker.
 
 ## Native diagnostic
 
@@ -67,40 +89,32 @@ After separate desktop approval:
 G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 ./target/debug/lectern
 ```
 
-This exercises native Add/Apply, synthetic DOM drag/resize events at the actual
-viewport scale, direct source editing, protected navigation, Markdown escaping,
-stale-message rejection, undo/redo, atomic save/reopen and fresh-process project
-validation. It checks model-to-DOM rectangles and captures only Lectern's window
-to `.cache/screenshots/milestone3.png`. Each run creates a uniquely named ignored
-fixture in `.cache/milestone3-check-*`; it does not modify an existing project.
-Expected: `EDITOR CHECK PASSED` and exit status zero. On failure retain the
-terminal output, keep real projects intact, and report the failing check.
-Synthetic events do not establish physical mouse/keyboard delivery.
+Expected: EDITOR CHECK PASSED and exit zero. The test uses native controls and
+synthetic DOM events for deferred properties, reordering/numbering, live text,
+formatting, history, geometry, internal resources and fresh-process validation.
+It creates a unique ignored `.cache/milestone3-check-*` fixture and captures only
+Lectern to `.cache/screenshots/milestone3.png`. Retain failures; do not alter real
+projects. Synthetic events do not establish physical input delivery.
 
-## User acceptance before Milestone 4
+## User tests before Milestone 4
 
-1. Start a blank presentation and Add text object. In the inspector, change
-   font size from 24 to 40 and wait one second without pressing Apply now. The
-   slide and thumbnail should grow the text. Click blank paper and reselect it:
-   the inspector must still show 40. Change X from 80 to 160 and color to
-   #2050a0; check position and color update and persist after reselecting.
-2. Click a native inspector field first, then double-click the text box on the
-   slide. Press Ctrl+A and type **Test title**, then Enter and a second line.
-   Text must appear as you type; arrows should move the caret without changing
-   slides. Ctrl+Enter commits; the first line should be bold. Double-click again,
-   type another word, then Escape: that draft must be discarded.
-3. Undo/redo the text, size and position changes, then delete/undo the object and
-   add/undo/redo a blank slide. The preparation splash must not appear, existing
-   thumbnails must remain visible, and only the affected content should change.
-   Resize the window/dividers and repeat a drag. Confirm previews still update.
-4. Save a named project, close, reopen in a fresh process, and compare text,
-   geometry, styles, slide count and previews. Undo history should be empty.
-5. Enter an invalid color such as red: expect an inline error and no change to
-   the slide. Replace it with #2050a0 and confirm the error clears and the valid
-   value persists. Cancel an unsaved-changes prompt and confirm the deck remains.
-   Report which step failed, what you saw and any terminal warning.
+1. Select a sample slide and move it up/down. Check selected identity, overview
+   order and footer number; undo/redo, then save/reopen to confirm the order.
+2. In Width, type 31 and pause two seconds: the slide must stay unchanged. Finish
+   310 and press Enter; it should apply once. Repeat with focus loss instead of
+   Enter. Confirm Apply Now is absent.
+3. Enter red in Color and leave it: expect only Invalid color code, with no
+   color change. Correct the hex code, then use the swatch/picker to choose a
+   different color. Check the code, swatch, canvas and reopened project agree.
+4. Double-click text, select a word and use Ctrl+B/Ctrl+I. Type more text and
+   check the preview updates while the caret remains usable. Click outside
+   without Ctrl+Enter, then undo/redo the whole session. Escape should cancel a
+   second session. Repeat shortcuts in the inspector, then leave that field.
+5. Enter the bullets and task examples above. Check dots and checked/unchecked
+   boxes, then save/restart/reopen and compare content, order and geometry.
 
-Stop for the user's acceptance; do not start mathematics editing in Milestone 4.
+Report the numbered step, observed behavior and any terminal warnings. Stop for
+user acceptance before Milestone 4.
 
 ## Opt-in desktop input diagnostic
 

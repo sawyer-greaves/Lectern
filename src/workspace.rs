@@ -14,6 +14,10 @@ pub struct Workspace {
     pub prepared: Rc<Cell<bool>>,
     pub cover: adw::StatusPage,
     pub counter: gtk::Label,
+    pub move_up: gtk::Button,
+    pub move_down: gtk::Button,
+    pub frozen: gtk::Box,
+    pub frozen_picture: gtk::Picture,
 }
 
 fn heading(title: &str) -> gtk::Label {
@@ -23,11 +27,15 @@ fn heading(title: &str) -> gtk::Label {
     label
 }
 
-fn slide_list(deck: &Deck) -> (gtk::Box, gtk::ListBox, Vec<gtk::Picture>) {
+fn slide_list(deck: &Deck) -> (gtk::Box, gtk::ListBox, Vec<gtk::Picture>, gtk::Button, gtk::Button) {
     let panel = gtk::Box::new(gtk::Orientation::Vertical, 0);
     panel.add_css_class("slides-panel");
     panel.set_size_request(190, -1);
-    panel.append(&heading("Slides"));
+    let header = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+    let title = heading("Slides"); title.set_hexpand(true); header.append(&title);
+    let up = gtk::Button::from_icon_name("go-up-symbolic"); up.set_tooltip_text(Some("Move selected slide up"));
+    let down = gtk::Button::from_icon_name("go-down-symbolic"); down.set_tooltip_text(Some("Move selected slide down"));
+    header.append(&up); header.append(&down); panel.append(&header);
     let list = gtk::ListBox::new();
     list.add_css_class("slide-list");
     list.set_selection_mode(gtk::SelectionMode::Single);
@@ -38,7 +46,7 @@ fn slide_list(deck: &Deck) -> (gtk::Box, gtk::ListBox, Vec<gtk::Picture>) {
     let scroll = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never)
         .vexpand(true).child(&list).build();
     panel.append(&scroll);
-    (panel, list, pictures)
+    (panel, list, pictures, up, down)
 }
 
 fn append_slide(list: &gtk::ListBox, index: usize, slide: &lectern::model::Slide) -> gtk::Picture {
@@ -87,7 +95,7 @@ impl Workspace {
     pub fn new(deck: Rc<RefCell<Deck>>) -> Self { Self::with_stage(deck, None) }
 
     pub fn with_stage(deck: Rc<RefCell<Deck>>, existing: Option<Stage>) -> Self {
-        let (left, slides, previews) = slide_list(&deck.borrow());
+        let (left, slides, previews, move_up, move_down) = slide_list(&deck.borrow());
         let inspector = crate::inspector::Inspector::new();
         let right = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never)
             .child(&inspector.root).width_request(250).build();
@@ -120,6 +128,12 @@ impl Workspace {
         let cover = adw::StatusPage::builder().title("Preparing slides…").child(&spinner).build();
         cover.add_css_class("stage-area");
         canvas.add_overlay(&cover);
+        let frozen = gtk::Box::new(gtk::Orientation::Vertical, 0); frozen.add_css_class("stage-area");
+        let frozen_picture = gtk::Picture::new(); frozen_picture.set_content_fit(gtk::ContentFit::Contain);
+        frozen_picture.set_hexpand(true); frozen_picture.set_vexpand(true);
+        frozen_picture.set_margin_start(32); frozen_picture.set_margin_end(32);
+        frozen_picture.set_margin_top(32); frozen_picture.set_margin_bottom(32);
+        frozen.append(&frozen_picture); frozen.set_visible(false); canvas.add_overlay(&frozen);
         center.append(&canvas);
         center.append(&status_bar);
         let inner = gtk::Paned::new(gtk::Orientation::Horizontal);
@@ -143,6 +157,7 @@ impl Workspace {
         let selected_stage = stage.clone();
         let inspected = inspector.clone();
         let selected_counter = counter.clone();
+        let up = move_up.clone(); let down = move_down.clone();
         slides.connect_row_selected(move |_, row| {
             let Some(index) = row.and_then(|row| usize::try_from(row.index()).ok()) else { return; };
             let data = deck.borrow();
@@ -150,11 +165,12 @@ impl Workspace {
             if selected_stage.show(index) {
                 selected_counter.set_label(&format!("Slide {} of {}", index + 1, data.slides.len()));
                 inspected.show(None);
+                up.set_sensitive(index > 0); down.set_sensitive(index + 1 < data.slides.len());
             }
         });
         slides.select_row(slides.row_at_index(0).as_ref());
         let prepared = Rc::new(Cell::new(false));
         crate::thumbnails::prepare(&stage, previews.clone(), &slides, &cover, prepared.clone());
-        Self { root, inner, slides, stage, previews, prepared, inspector, cover, counter }
+        Self { root, inner, slides, stage, previews, prepared, inspector, cover, counter, move_up, move_down, frozen, frozen_picture }
     }
 }

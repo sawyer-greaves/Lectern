@@ -199,3 +199,16 @@ apply automatically, text controls/help must be visually distinct, real canvas
 text input must receive keyboard focus, and history should retain the workspace
 and cached previews. Keep Milestone 3 acceptance pending. Provide specific
 manual tests and expected results after each implementation checkpoint.
+
+## 16. Milestone 3 refinement feedback — 2026-11-21
+
+The user reported all five previous acceptance exercises passed, including real
+canvas typing, inspector persistence, history and save/reopen. Before moving on,
+they requested concise color errors; slide reordering with derived numbering;
+property commits on Enter/focus loss instead of a timer; a basic text color
+picker/swatch; removal of Apply Now; live canvas text without mandatory
+Ctrl+Enter; Ctrl+B/Ctrl+I; and Markdown bullets/task boxes. These remain Milestone
+3 refinements, with another user retest before Milestone 4. Use Move Up/Down
+buttons initially. Flat lists and source-controlled checked/unchecked markers
+are sufficient initially; drag reordering and richer Markdown can follow later.
+Do not change the project schema or add dependencies for these refinements.

@@ -240,6 +240,11 @@ impl Stage {
                 }
             });
     }
+    pub fn preview_text(&self, id: &str, text: &str) {
+        let args = glib::VariantDict::new(None);
+        args.insert("id", id); args.insert("source", text); args.insert("html", render::markdown(text));
+        self.view.call_async_javascript_function("window.editorPreview(id, source, html); return true;", Some(&args.end()), None, None, gio::Cancellable::NONE, |_| {});
+    }
     pub fn focus_text(&self) {
         self.view.grab_focus();
         self.view.evaluate_javascript("document.querySelector('.direct-editor textarea')?.focus()", None, None, gio::Cancellable::NONE, |_| {});

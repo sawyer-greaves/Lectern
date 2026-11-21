@@ -122,6 +122,7 @@ pub enum Operation {
     SetText { slide_id: String, element_id: String, text: String },
     SetTextStyle { slide_id: String, element_id: String, style: TextStyle },
     AddSlide { slide: Slide },
+    ReorderSlide { slide_id: String, index: usize },
     Move { slide_id: String, element_id: String, x: f64, y: f64 },
     Resize { slide_id: String, element_id: String, width: f64, height: f64 },
 }
@@ -135,7 +136,7 @@ fn identifier(value: &str) -> bool {
     !value.is_empty() && value.len() <= 128 && value.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
 }
 
-fn color(value: &str) -> bool {
+pub fn valid_color(value: &str) -> bool {
     value.len() == 7 && value.starts_with('#') && value[1..].bytes().all(|c| c.is_ascii_hexdigit())
 }
 
@@ -221,13 +222,13 @@ impl Deck {
                     Content::Text { text: content, style } => {
                         text(content, 100_000, "Text element")?;
                         if !between(style.font_size, 4.0, 512.0) || !(100..=900).contains(&style.weight)
-                            || !between(style.line_height, 0.8, 3.0) || !between(style.letter_spacing, -5.0, 20.0) || !color(&style.color) {
+                            || !between(style.line_height, 0.8, 3.0) || !between(style.letter_spacing, -5.0, 20.0) || !valid_color(&style.color) {
                             return Err(format!("Element {} has invalid text styling.", element.id));
                         }
                     }
                     Content::Math { latex, caption, style } => {
                         text(latex, 100_000, "Equation")?; text(caption, 4096, "Equation caption")?;
-                        if !between(style.font_size, 4.0, 512.0) || !color(&style.color) {
+                        if !between(style.font_size, 4.0, 512.0) || !valid_color(&style.color) {
                             return Err(format!("Element {} has invalid math styling.", element.id));
                         }
                     }
@@ -243,6 +244,12 @@ impl Deck {
     pub fn apply(&mut self, operation: Operation) -> Result<(), String> {
         let mut candidate = self.clone();
         match operation {
+            Operation::ReorderSlide { slide_id, index } => {
+                if index >= candidate.slides.len() { return Err("Invalid slide position.".into()); }
+                let old = candidate.slides.iter().position(|slide| slide.id == slide_id).ok_or("The slide no longer exists.")?;
+                let slide = candidate.slides.remove(old);
+                candidate.slides.insert(index, slide);
+            }
             Operation::AddSlide { slide } => candidate.slides.push(slide),
             Operation::Replace { slide_id, element } => {
                 let target = candidate.slides.iter_mut().find(|slide| slide.id == slide_id)

@@ -1021,3 +1021,82 @@ input. docs/VISUAL_EDITOR.md now provides numbered tests with concrete font,
 position/color, source, history, save/reopen and invalid-input expectations.
 All reported issues remain Milestone 3 work, and none was deferred to Milestone 4.
 Stop for the user's retest and acceptance before proceeding further.
+
+## 2026-11-21 — Milestone 3 refinements after successful user tests
+
+The user confirmed all five previous manual tests pass, including actual canvas
+text entry on GNOME, inspector persistence, history and save/reopen. They then
+requested eight editor refinements, recorded in SPEC.md section 16. Milestone 4
+remains unstarted pending this refinement retest.
+
+Implemented Enter/focus-loss property commits with no debounce timer; removed
+Apply Now; added concise color validation and a native color picker/swatch using
+already-cached GTK APIs. Added validated slide reordering and up/down controls,
+retaining selected IDs and regenerating all derived footer/overview numbers.
+Previews refresh behind a frozen paper texture with the same WebView, not a
+preparation splash or new renderer. Added live Rust-owned text updates with a
+formatted preview, click-away/Done completion, Cancel rollback, and one undo
+snapshot per session. Added Ctrl+B/Ctrl+I in both editors and escaped flat bullet
+and task-list rendering. Task boxes use [ ]/[x] source markers; nesting, numbered
+lists, interactive checkbox clicks and drag slide ordering remain later polish.
+
+The first test build found one diagnostic reference to removed Inspector.apply;
+updated the diagnostic to native focus transitions and the new behavior. The
+next test suite passed 28 tests (7 unit, 13 storage, 8 editor integration),
+including reordering/history/serialization/numbering, list escaping and Unicode
+formatting with grouped sessions. A follow-up combined-bold/italic test caught
+an ambiguous single-star boundary inside bold; fixed both text editor toggles
+and added triple-delimiter/nested inline preview support. The ensuing 28-test
+run passed; `bash dev/cargo.sh build --locked` completed without warnings.
+`node --check assets/stage/stage.js` and `git diff --check` passed.
+
+No dependencies, host software, cleanup removal lists or desktop settings were
+changed. The existing experimental X11 helper was not rerun; the user has now
+confirmed ordinary GNOME typing. Native refinement results follow below.
+
+### Final eight-refinement verification
+
+The first normal-backend refinement diagnostic reached reordering/numbering,
+property focus commits and concise color validation, then found that a queued
+blur from a native inspector field could close the live canvas editor as soon
+as it opened. Changed the blur handler to defer and confirm focus is still
+outside. The next native run passed. Extended coverage to picker RGBA selection,
+combined Ctrl+B/Ctrl+I, live bullet/task preview, click-away completion and live
+Cancel rollback; rebuilt offline without warnings.
+
+The final separately approved desktop command:
+
+```bash
+G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 ./target/debug/lectern && G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_SWITCHES=1 LECTERN_VERIFY_PROJECT=.cache/milestone2-roundtrip ./target/debug/lectern
+```
+
+Exited zero with EDITOR CHECK PASSED and SWITCH CHECK PASSED, with no warnings
+or GTK criticals. Verified selection follows a reordered slide and its footer
+number changes, Undo restores order/selected ID, all initial/refreshed previews
+are populated, a paused unfinished numeric entry does not alter Rust data,
+focus loss commits fields, invalid color is exactly “Invalid color code”, picker
+selection updates the hex model value, live text reaches Rust before finishing,
+combined formatting renders, bullet/task DOM is present, click-away finishes,
+one Undo restores the pre-session deck, Cancel restores the baseline, and the
+edited deck saves/reopens with fresh-process validation. Three
+New/Open cycles retained the same renderer and passed geometry/math/font/internal
+resource checks. Final ignored fixture:
+`.cache/milestone3-check-4a1f2f18-d892-4c6f-9950-3beb01c328b2`.
+
+Reviewed `.cache/screenshots/milestone3.png` and `milestone3-live.png` using the
+image tool. Reorder controls, swatch, absence of Apply Now, and readable live
+source/preview with bullet/checkbox markers are visible without clipped controls.
+Only Lectern widgets were captured. `git diff --check` and
+`node --check assets/stage/stage.js` passed after the final changes. The expanded
+28-test Rust suite passed; final UI/event guard and diagnostic-only additions
+were verified by the warning-free build and the combined native run above.
+
+Updated docs/VISUAL_EDITOR.md with concrete slow-entry, ordering/numbering,
+color, shortcut/live text, list, undo/cancel and save/reopen tests. The native
+check uses synthetic DOM/key events and a programmatic picker selection; real
+picker-dialog interaction and physical shortcuts remain user retest items.
+No additional dependencies, packages, settings, installations or cleanup-list
+changes were needed. Milestone 3 refinements await user acceptance. Stop before
+Milestone 4. Future polish: nested/numbered Markdown lists, clicking task boxes
+to toggle source, and drag-and-drop slide ordering; the requested basic versions
+are implemented now.

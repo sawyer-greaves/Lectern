@@ -24,6 +24,12 @@ impl History {
         self.redo.clear();
         Ok(true)
     }
+    pub fn record_session(&mut self, previous: Deck, current: &Deck) {
+        if previous == *current { return; }
+        self.undo.push_back(previous);
+        Self::trim(&mut self.undo);
+        self.redo.clear();
+    }
     pub fn rebase_title(&mut self, title: &str) {
         for deck in self.undo.iter_mut().chain(self.redo.iter_mut()) { deck.title = title.into(); }
     }
@@ -53,6 +59,7 @@ pub enum Request {
     Rect { id: String, rect: crate::model::Rect },
     Text { id: String, text: String },
     Editing { active: bool },
+    CancelEditing,
     Undo, Redo, Delete, Previous, Next,
 }
 pub fn parse_message(value: &str) -> Result<Message, String> {
@@ -62,9 +69,25 @@ pub fn parse_message(value: &str) -> Result<Message, String> {
     let session = fields.remove("session").and_then(|value| value.as_str().map(str::to_owned))
         .filter(|value| !value.is_empty() && value.len() <= 128).ok_or_else(invalid)?;
     if fields.get("kind").and_then(|value| value.as_str()).is_some_and(|kind|
-        ["undo", "redo", "delete", "previous", "next"].contains(&kind)) && fields.len() != 1 {
+        ["undo", "redo", "delete", "previous", "next", "cancel_editing"].contains(&kind)) && fields.len() != 1 {
         return Err(invalid());
     }
     let request = serde_json::from_value(serde_json::Value::Object(fields)).map_err(|_| invalid())?;
     Ok(Message { session, request })
+}
+
+/// Toggle Markdown delimiters around a selection; GTK offsets count characters.
+pub fn toggle_format(source: &str, start: usize, end: usize, marker: &str) -> (String, usize, usize) {
+    let chars: Vec<char> = source.chars().collect();
+    let a = start.min(chars.len()); let b = end.max(a).min(chars.len());
+    let before: String = chars[..a].iter().collect();
+    let selected: String = chars[a..b].iter().collect();
+    let after: String = chars[b..].iter().collect();
+    let n = marker.chars().count();
+    let bold_boundary = marker == "*" && before.ends_with("**") && !before.ends_with("***");
+    if !bold_boundary && before.ends_with(marker) && after.starts_with(marker) {
+        (format!("{}{}{}", &before[..before.len()-marker.len()], selected, &after[marker.len()..]), a-n, b-n)
+    } else {
+        (format!("{before}{marker}{selected}{marker}{after}"), a+n, b+n)
+    }
 }

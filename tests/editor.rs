@@ -86,3 +86,49 @@ fn history_is_bounded_and_new_slide_is_reversible() {
     while history.undo(&mut deck) { undos += 1; }
     assert_eq!(undos, 50); assert_eq!(deck.slides.len(), 11);
 }
+
+#[test]
+fn slide_reordering_preserves_identity_numbering_and_history() {
+    let mut deck = lectern::samples::deck(); let original = deck.clone(); let mut history = History::default();
+    let slide_id = deck.slides[0].id.clone();
+    history.apply(&mut deck, Operation::ReorderSlide { slide_id: slide_id.clone(), index: 2 }).unwrap();
+    assert_eq!(deck.slides[2], original.slides[0]);
+    assert!(render::document(&deck, 2).unwrap().contains("03 / 03"));
+    assert!(render::document(&deck, 0).unwrap().contains("01 / 03"));
+    let reordered = deck.clone();
+    assert!(history.apply(&mut deck, Operation::ReorderSlide { slide_id, index: 3 }).is_err());
+    assert_eq!(deck, reordered);
+    history.undo(&mut deck); assert_eq!(deck, original);
+    history.redo(&mut deck); assert_eq!(deck, reordered);
+    assert_eq!(serde_json::from_str::<Deck>(&serde_json::to_string(&deck).unwrap()).unwrap(), deck);
+}
+
+#[test]
+fn bullet_and_task_lists_are_escaped_and_noninteractive() {
+    let html = render::markdown("Title\n- **Bold** item\n- [ ] Pending <img>\n- [x] Done\nFooter");
+    assert!(html.contains("<strong>Bold</strong> item"));
+    assert!(html.contains("aria-checked=\"false\"")); assert!(html.contains("aria-checked=\"true\""));
+    assert!(html.contains("Pending &lt;img&gt;")); assert!(!html.contains("<input"));
+    assert!(html.ends_with("<div class=\"text-line\">Footer</div>"));
+}
+
+#[test]
+fn unicode_format_shortcuts_toggle_and_live_sessions_group_undo() {
+    use lectern::editor::toggle_format;
+    let (bold, a, b) = toggle_format("café 数学", 5, 7, "**");
+    assert_eq!(bold, "café **数学**");
+    assert_eq!(toggle_format(&bold, a, b, "**").0, "café 数学");
+    assert_eq!(toggle_format("", 0, 0, "*").0, "**");
+    let (bold, a, b) = toggle_format("Heading", 0, 7, "**");
+    let (both, a, b) = toggle_format(&bold, a, b, "*");
+    assert_eq!(both, "***Heading***");
+    assert_eq!(render::markdown(&both), "<strong><em>Heading</em></strong>");
+    assert_eq!(toggle_format(&both, a, b, "*").0, "**Heading**");
+    let mut deck = Deck::blank(); let baseline = deck.clone(); let mut history = History::default();
+    deck.slides[0].elements.push(object());
+    if let Content::Text { text, .. } = &mut deck.slides[0].elements[0].content { *text = "many typed characters".into(); }
+    history.record_session(baseline.clone(), &deck);
+    let finished = deck.clone();
+    assert!(history.undo(&mut deck)); assert_eq!(deck, baseline); assert!(!history.can_undo());
+    history.redo(&mut deck); assert_eq!(deck, finished);
+}

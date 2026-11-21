@@ -16,7 +16,7 @@ pub struct Inspector {
     pub text_fields: gtk::Box,
     pub font: gtk::SpinButton,
     pub color: gtk::Entry,
-    pub apply: gtk::Button,
+    pub color_picker: gtk::ColorDialogButton,
     pub delete: gtk::Button,
     pub add: gtk::Button,
     pub add_slide: gtk::Button,
@@ -48,45 +48,79 @@ impl Inspector {
         let scroll = gtk::ScrolledWindow::builder().has_frame(true).min_content_height(110).child(&text).build(); text_fields.append(&scroll);
         let font_label = gtk::Label::new(Some("Font size")); font_label.set_xalign(0.0); text_fields.append(&font_label);
         let font = gtk::SpinButton::with_range(4.0, 512.0, 1.0); font.set_digits(1); text_fields.append(&font);
-        let color = gtk::Entry::builder().placeholder_text("Color · #223a3c").build(); text_fields.append(&color);
+        let color = gtk::Entry::builder().placeholder_text("Color · #223a3c").hexpand(true).build();
+        let dialog = gtk::ColorDialog::new(); dialog.set_with_alpha(false);
+        let color_picker = gtk::ColorDialogButton::new(Some(dialog));
+        color_picker.set_tooltip_text(Some("Choose text color"));
+        let color_row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        color_row.append(&color_picker); color_row.append(&color); text_fields.append(&color_row);
         let error = gtk::Label::new(None); error.set_wrap(true); error.set_xalign(0.0); error.add_css_class("error"); fields.append(&error);
-        let apply = gtk::Button::with_label("Apply now"); fields.append(&apply);
-        apply.set_tooltip_text(Some("Valid properties apply automatically after a short pause."));
         let delete = gtk::Button::with_label("Delete object"); fields.append(&delete);
         fields.set_visible(false);
-        Self { root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, font, color, apply, delete, add, add_slide }
+        Self { root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, font, color, color_picker, delete, add, add_slide }
     }
-    pub fn connect_changed(&self, callback: impl Fn() + 'static, leave: impl Fn() + 'static) {
-        let callback: Rc<dyn Fn()> = Rc::new(callback);
-        let leave: Rc<dyn Fn()> = Rc::new(leave);
+    pub fn connect_commits(&self, commit: impl Fn() + 'static) {
+        let commit: Rc<dyn Fn()> = Rc::new(commit);
         let notify: Rc<dyn Fn()> = {
-            let syncing = self.syncing.clone();
-            let pending = self.pending.clone();
-            let revision = self.revision.clone();
-            Rc::new(move || {
-                if syncing.get() { return; }
-                pending.set(true);
-                revision.set(revision.get().wrapping_add(1));
-                callback();
-            })
+            let syncing = self.syncing.clone(); let pending = self.pending.clone();
+            Rc::new(move || { if !syncing.get() { pending.set(true); } })
         };
         for spin in self.rect.iter().chain(std::iter::once(&self.font)) {
-            let changed = notify.clone(); spin.connect_value_changed(move |_| changed());
             let changed = notify.clone(); spin.connect_changed(move |_| changed());
+            let changed = notify.clone(); spin.connect_value_changed(move |_| changed());
         }
         let changed = notify.clone(); self.text.buffer().connect_changed(move |_| changed());
         let changed = notify.clone(); self.color.connect_changed(move |_| changed());
-        // Native typed numbers commit when focus leaves, even without Enter.
         for widget in self.rect.iter().chain(std::iter::once(&self.font)).map(|spin| spin.clone().upcast::<gtk::Widget>())
             .chain([self.color.clone().upcast(), self.text.clone().upcast()]) {
             let focus = gtk::EventControllerFocus::new();
-            let leave = leave.clone();
-            focus.connect_leave(move |focus| {
-                if let Some(spin) = focus.widget().and_then(|widget| widget.downcast::<gtk::SpinButton>().ok()) { spin.update(); }
-                leave();
-            });
+            let commit = commit.clone();
+            focus.connect_leave(move |_| commit());
             widget.add_controller(focus);
         }
+        for widget in self.rect.iter().chain(std::iter::once(&self.font)).map(|spin| spin.clone().upcast::<gtk::Widget>())
+            .chain([self.color.clone().upcast()]) {
+            let keys = gtk::EventControllerKey::new(); keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+            let commit = commit.clone();
+            keys.connect_key_pressed(move |_, key, _, _| {
+                if [gtk::gdk::Key::Return, gtk::gdk::Key::KP_Enter].contains(&key) { commit(); return adw::glib::Propagation::Stop; }
+                adw::glib::Propagation::Proceed
+            });
+            widget.add_controller(keys);
+        }
+        let color = self.color.downgrade(); let syncing = self.syncing.clone(); let choose = commit.clone();
+        self.color_picker.connect_rgba_notify(move |picker| {
+            if syncing.get() { return; }
+            let Some(color) = color.upgrade() else { return; };
+            let rgba = picker.rgba();
+            color.set_text(&format!("#{:02x}{:02x}{:02x}", (rgba.red()*255.0).round() as u8,
+                (rgba.green()*255.0).round() as u8, (rgba.blue()*255.0).round() as u8));
+            choose();
+        });
+        let picker = self.color_picker.downgrade(); let syncing = self.syncing.clone();
+        self.color.connect_changed(move |color| {
+            let Some(picker) = picker.upgrade() else { return; };
+            if !lectern::model::valid_color(&color.text()) { return; }
+            if let Ok(rgba) = gtk::gdk::RGBA::parse(color.text()) {
+                let old = syncing.replace(true); picker.set_rgba(&rgba); syncing.set(old);
+            }
+        });
+        let keys = gtk::EventControllerKey::new(); keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let buffer = self.text.buffer();
+        keys.connect_key_pressed(move |_, key, _, modifiers| {
+            if !modifiers.contains(gtk::gdk::ModifierType::CONTROL_MASK) { return adw::glib::Propagation::Proceed; }
+            let marker = if key == gtk::gdk::Key::b { "**" } else if key == gtk::gdk::Key::i { "*" } else { return adw::glib::Propagation::Proceed; };
+            let source = buffer.text(&buffer.start_iter(), &buffer.end_iter(), true);
+            let (start, end) = buffer.selection_bounds().map(|(a,b)| (a.offset(), b.offset()))
+                .unwrap_or((buffer.cursor_position(), buffer.cursor_position()));
+            let (text, a, b) = lectern::editor::toggle_format(&source, start as usize, end as usize, marker);
+            buffer.begin_user_action();
+            let mut first = buffer.start_iter(); let mut last = buffer.end_iter();
+            buffer.delete(&mut first, &mut last); buffer.insert(&mut first, &text);
+            buffer.select_range(&buffer.iter_at_offset(a as i32), &buffer.iter_at_offset(b as i32)); buffer.end_user_action();
+            adw::glib::Propagation::Stop
+        });
+        self.text.add_controller(keys);
     }
     pub fn show(&self, element: Option<&Element>) {
         self.syncing.set(true);
@@ -105,6 +139,7 @@ impl Inspector {
         self.text_fields.set_visible(matches!(element.content, Content::Text { .. }));
         if let Content::Text { text, style } = &element.content {
             self.text.buffer().set_text(text); self.font.set_value(style.font_size); self.color.set_text(&style.color);
+            if let Ok(rgba) = gtk::gdk::RGBA::parse(&style.color) { self.color_picker.set_rgba(&rgba); }
         }
     }
     pub fn update(&self, element: &mut Element) {

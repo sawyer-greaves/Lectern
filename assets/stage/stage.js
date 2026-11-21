@@ -67,7 +67,7 @@ window.editorRender = async (html, session) => {
   slide.replaceChildren(...paper.childNodes);
   slide.dataset.macros = paper.dataset.macros;
   slide.dataset.session = session;
-  editing = false;
+  editing = false; closeText = null;
   addHandles();
   window.editorSelect(selected);
   window.slideReady = renderSlide();
@@ -118,6 +118,25 @@ const finishGesture = cancel => {
 slide.addEventListener('pointerup', () => finishGesture(false));
 slide.addEventListener('pointercancel', () => finishGesture(true));
 slide.addEventListener('lostpointercapture', () => finishGesture(true));
+let closeText = null;
+window.editorPreview = (id, source, html) => {
+  const element = [...document.querySelectorAll('.element')].find(element => element.dataset.id === id);
+  const text = element?.querySelector('.text-element');
+  if (!text) return;
+  text.dataset.source = source; text.innerHTML = html;
+  const preview = document.querySelector('.live-preview');
+  if (preview) preview.innerHTML = html;
+};
+document.addEventListener('pointerdown', event => {
+  if (editing && !event.target.closest('.direct-editor')) {
+    event.preventDefault(); event.stopPropagation(); closeText(true);
+  }
+}, true);
+window.addEventListener('blur', () => {
+  // A queued blur from the previously focused native field can arrive after
+  // double-click opened the editor. Close only if focus is still outside.
+  setTimeout(() => { if (editing && !document.hasFocus()) closeText(true); }, 0);
+});
 slide.addEventListener('dblclick', event => {
   if (!window.editorEnabled || editing) return;
   const element = event.target.closest('.element');
@@ -129,27 +148,50 @@ slide.addEventListener('dblclick', event => {
   const panel = document.createElement('div'); panel.className = 'direct-editor';
   panel.style.fontSize = `${Math.max(24, Math.min(48, parseFloat(getComputedStyle(text).fontSize)))}px`;
   const [x, y, width, height] = rectangle(element);
-  const editWidth = Math.min(slide.offsetWidth, Math.max(480, width)), editHeight = Math.min(slide.offsetHeight, Math.max(200, height));
+  const editWidth = Math.min(slide.offsetWidth, Math.max(600, width)), editHeight = Math.min(slide.offsetHeight, Math.max(400, height));
   Object.assign(panel.style, {left: `${Math.min(x, slide.offsetWidth - editWidth)}px`,
     top: `${Math.min(y, slide.offsetHeight - editHeight)}px`, width: `${editWidth}px`, height: `${editHeight}px`});
   const input = document.createElement('textarea'); input.value = text.dataset.source;
-  input.setAttribute('aria-label', 'Text source: bold, italic and code supported');
-  const controls = document.createElement('nav');
-  const apply = document.createElement('button'); apply.textContent = 'Apply (Ctrl+Enter)';
-  const cancel = document.createElement('button'); cancel.textContent = 'Cancel (Esc)';
-  const close = accept => {
-    editing = false;
-    send({kind: 'editing', active: false});
-    if (accept) send({kind: 'text', id: element.dataset.id, text: input.value});
-    panel.remove();
+  input.setAttribute('aria-label', 'Text source');
+  const preview = document.createElement('div'); preview.className = 'live-preview text-element'; preview.innerHTML = text.innerHTML;
+  const error = document.createElement('span'); error.className = 'edit-error';
+  const valid = () => !input.value.includes('\0') && new TextEncoder().encode(input.value).length <= 100000;
+  const changed = () => {
+    error.textContent = valid() ? '' : 'Text is too long or contains invalid characters';
+    if (valid()) send({kind: 'text', id: element.dataset.id, text: input.value});
   };
-  apply.addEventListener('click', () => close(true)); cancel.addEventListener('click', () => close(false));
+  const controls = document.createElement('nav');
+  const done = document.createElement('button'); done.textContent = 'Done';
+  const cancel = document.createElement('button'); cancel.textContent = 'Cancel (Esc)';
+  closeText = accept => {
+    if (accept && !valid()) { changed(); return; }
+    if (accept) changed();
+    editing = false;
+    send(accept ? {kind: 'editing', active: false} : {kind:'cancel_editing'});
+    panel.remove(); closeText = null;
+  };
+  done.addEventListener('click', () => closeText(true)); cancel.addEventListener('click', () => closeText(false));
+  input.addEventListener('input', changed);
   input.addEventListener('keydown', event => {
+    if ((event.ctrlKey || event.metaKey) && ['b','i'].includes(event.key.toLowerCase())) {
+      event.preventDefault(); event.stopPropagation();
+      const marker = event.key.toLowerCase() === 'b' ? '**' : '*';
+      const a = input.selectionStart, b = input.selectionEnd;
+      const before = input.value.slice(0,a), after = input.value.slice(b);
+      const boldBoundary = marker === '*' && before.endsWith('**') && !before.endsWith('***');
+      if (!boldBoundary && before.endsWith(marker) && after.startsWith(marker)) {
+        input.setRangeText(input.value.slice(a,b), a-marker.length, b+marker.length, 'select');
+      } else {
+        input.setRangeText(marker + input.value.slice(a,b) + marker, a, b, 'select');
+        input.setSelectionRange(a+marker.length, b+marker.length);
+      }
+      changed(); return;
+    }
     if (event.key === 'Escape' || (event.key === 'Enter' && (event.ctrlKey || event.metaKey))) {
-      event.preventDefault(); event.stopPropagation(); close(event.key === 'Enter');
+      event.preventDefault(); event.stopPropagation(); closeText(event.key === 'Enter');
     }
   });
-  controls.append(apply, cancel); panel.append(input, controls); slide.append(panel); input.focus();
+  controls.append(done, cancel, error); panel.append(input, preview, controls); slide.append(panel); input.focus();
 });
 document.addEventListener('keydown', event => {
   if (!window.editorEnabled || editing) return;

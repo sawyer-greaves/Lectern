@@ -17,6 +17,7 @@ pub struct ProjectWindow {
     actions: RefCell<Vec<gio::SimpleAction>>,
     dirty: Cell<bool>,
     history: RefCell<History>,
+    text_session: RefCell<Option<Deck>>,
     saved: RefCell<Deck>,
     rename_folder: Cell<bool>,
     busy: Cell<bool>,
@@ -67,7 +68,7 @@ impl ProjectWindow {
         let keys = crate::navigation::install(&window, &workspace.slides, workspace.prepared.clone(), deck.borrow().slides.len());
         let this = Rc::new(Self { window, workspace: RefCell::new(workspace), deck, location: RefCell::new(location),
             title, content, keys: RefCell::new(keys), actions: RefCell::new(Vec::new()),
-            saved, history: RefCell::new(History::default()), dirty: Cell::new(false), rename_folder: Cell::new(false), busy: Cell::new(false), allow_close: Cell::new(false) });
+            saved, history: RefCell::new(History::default()), text_session: RefCell::new(None), dirty: Cell::new(false), rename_folder: Cell::new(false), busy: Cell::new(false), allow_close: Cell::new(false) });
         for (name, accelerator) in [("new", "<Control>n"), ("open", "<Control>o"), ("save", "<Control>s"),
             ("save-as", "<Control><Shift>s"), ("rename", "F2")] {
             let action = gio::SimpleAction::new(name, None);
@@ -147,14 +148,25 @@ impl ProjectWindow {
             }
         });
         let weak = Rc::downgrade(self);
-        workspace.inspector.apply.connect_clicked(move |_| {
-            if let Some(this) = weak.upgrade() { this.commit_inspector(true); }
+        workspace.inspector.connect_commits(move || {
+            if let Some(this) = weak.upgrade() { this.commit_inspector(false); }
         });
-        let weak = Rc::downgrade(self);
-        let leave = weak.clone();
-        workspace.inspector.connect_changed(move || {
-            if let Some(this) = weak.upgrade() { this.schedule_inspector(); }
-        }, move || { if let Some(this) = leave.upgrade() { this.commit_inspector(false); } });
+        for (button, forward) in [(workspace.move_up.clone(), false), (workspace.move_down.clone(), true)] {
+            let weak = Rc::downgrade(self);
+            button.connect_clicked(move |_| {
+                let Some(this) = weak.upgrade() else { return; };
+                this.commit_inspector(false);
+                if !this.can_edit() { return; }
+                let index = this.workspace.borrow().stage.index();
+                let count = this.deck.borrow().slides.len();
+                let target = if forward { (index+1).min(count-1) } else { index.saturating_sub(1) };
+                if index == target { return; }
+                let before = this.deck.borrow().clone();
+                let slide_id = before.slides[index].id.clone();
+                let result = this.history.borrow_mut().apply(&mut this.deck.borrow_mut(), Operation::ReorderSlide { slide_id, index: target });
+                match result { Ok(true) => this.sync_edited_slides(&before, Some(target)), Err(error) => this.workspace.borrow().stage.status().set_label(&error), _ => () }
+            });
+        }
         let weak = Rc::downgrade(self);
         workspace.inspector.delete.connect_clicked(move |_| {
             if let Some(this) = weak.upgrade() { this.editor_request(Request::Delete); }
@@ -171,25 +183,13 @@ impl ProjectWindow {
         });
     }
 
-    fn schedule_inspector(self: &Rc<Self>) {
-        let inspector = self.workspace.borrow().inspector.clone();
-        let revision = inspector.revision.get();
-        let id = self.selected().map(|(_, element)| element.id);
-        let weak = Rc::downgrade(self);
-        glib::timeout_add_local(std::time::Duration::from_millis(250), move || {
-            let Some(this) = weak.upgrade() else { return glib::ControlFlow::Break; };
-            if inspector.revision.get() != revision || !inspector.pending.get()
-                || this.selected().map(|(_, element)| element.id) != id { return glib::ControlFlow::Break; }
-            if !this.can_edit() { return glib::ControlFlow::Continue; }
-            this.commit_inspector(false);
-            glib::ControlFlow::Break
-        });
-    }
-
     fn commit_inspector(self: &Rc<Self>, explicit: bool) {
         let inspector = self.workspace.borrow().inspector.clone();
         if !self.can_edit() || (!explicit && !inspector.pending.get()) { return; }
         let Some((slide_id, mut element)) = self.selected() else { return; };
+        if matches!(element.content, Content::Text { .. }) && !lectern::model::valid_color(&inspector.color.text()) {
+            inspector.error.set_label("Invalid color code"); return;
+        }
         inspector.update(&mut element);
         let result = self.history.borrow_mut().apply(&mut self.deck.borrow_mut(), Operation::Replace { slide_id, element });
         match result {
@@ -211,10 +211,27 @@ impl ProjectWindow {
     fn editor_request(self: &Rc<Self>, request: Request) {
         if self.busy.get() || !self.workspace.borrow().prepared.get() { return; }
         if let Request::Editing { active } = request {
-            self.workspace.borrow().stage.editing.set(active);
-            self.workspace.borrow().stage.status().set_label(if active { "Editing text · Apply or Cancel to finish" } else { "Ready" });
-            if active { self.workspace.borrow().stage.focus_text(); }
+            if active && self.text_session.borrow().is_none() {
+                *self.text_session.borrow_mut() = Some(self.deck.borrow().clone());
+                self.workspace.borrow().stage.editing.set(true);
+                self.workspace.borrow().stage.status().set_label("Editing text · click outside to finish · Esc to cancel");
+                self.workspace.borrow().stage.focus_text();
+            } else if !active { self.finish_text(false); }
             self.refresh(); return;
+        }
+        if matches!(request, Request::CancelEditing) { self.finish_text(true); return; }
+        if self.workspace.borrow().stage.editing.get() {
+            if let Request::Text { id, text } = request {
+                if let Some((slide_id, element)) = self.selected().filter(|(_, element)| element.id == id) {
+                    let result = self.deck.borrow_mut().apply(Operation::SetText { slide_id, element_id: element.id, text: text.clone() });
+                    if result.is_ok() {
+                        self.workspace.borrow().stage.preview_text(&id, &text);
+                        self.dirty.set(*self.deck.borrow() != *self.saved.borrow());
+                        self.refresh();
+                    }
+                }
+            }
+            return;
         }
         if !self.can_edit() { return; }
         match request {
@@ -249,8 +266,16 @@ impl ProjectWindow {
                 let next = if matches!(request, Request::Next) { (index + 1).min(self.deck.borrow().slides.len() - 1) } else { index.saturating_sub(1) };
                 workspace.slides.select_row(workspace.slides.row_at_index(next as i32).as_ref());
             }
-            Request::Editing { .. } => (),
+            Request::Editing { .. } | Request::CancelEditing => (),
         }
+    }
+
+    fn finish_text(self: &Rc<Self>, cancel: bool) {
+        let Some(previous) = self.text_session.borrow_mut().take() else { return; };
+        self.workspace.borrow().stage.editing.set(false);
+        if cancel { *self.deck.borrow_mut() = previous; }
+        else { self.history.borrow_mut().record_session(previous, &self.deck.borrow()); }
+        self.after_edit(true);
     }
 
     fn apply_edit(self: &Rc<Self>, operation: Operation) {
@@ -303,8 +328,15 @@ impl ProjectWindow {
         let structural = before.slides.iter().map(|slide| &slide.id).ne(after.slides.iter().map(|slide| &slide.id));
         let changed = after.slides.iter().enumerate().find(|(_, slide)| before.slides.iter()
             .find(|old| old.id == slide.id).is_none_or(|old| old != *slide)).map(|(index, _)| index);
-        let index = target.or(changed).unwrap_or(current).min(after.slides.len() - 1);
+        let retained = before.slides.get(current).and_then(|slide| after.slides.iter().position(|item| item.id == slide.id));
+        let index = target.or(changed).or(retained).unwrap_or(current).min(after.slides.len() - 1);
         if structural {
+            {
+                let workspace = self.workspace.borrow();
+                if let Ok(texture) = workspace.stage.thumbnail() { workspace.frozen_picture.set_paintable(Some(&texture)); }
+                workspace.frozen.set_visible(true);
+                workspace.stage.selection.borrow_mut().take();
+            }
             self.workspace.borrow_mut().sync_rows(before, &after);
             self.window.remove_controller(&*self.keys.borrow());
             let workspace = self.workspace.borrow();
@@ -314,7 +346,19 @@ impl ProjectWindow {
         let list = self.workspace.borrow().slides.clone();
         list.select_row(list.row_at_index(index as i32).as_ref());
         self.workspace.borrow().counter.set_label(&format!("Slide {} of {}", index + 1, after.slides.len()));
-        self.after_edit(true);
+        if structural {
+            let workspace = self.workspace.borrow().clone();
+            crate::thumbnails::prepare(&workspace.stage, workspace.previews.clone(), &workspace.slides, &workspace.frozen, workspace.prepared.clone());
+            self.dirty.set(*self.deck.borrow() != *self.saved.borrow());
+            self.refresh();
+            let epoch = workspace.stage.epoch(); let weak = Rc::downgrade(self);
+            glib::timeout_add_local(std::time::Duration::from_millis(100), move || {
+                let Some(this) = weak.upgrade() else { return glib::ControlFlow::Break; };
+                if this.workspace.borrow().stage.epoch() != epoch { return glib::ControlFlow::Break; }
+                if !this.workspace.borrow().prepared.get() { return glib::ControlFlow::Continue; }
+                this.refresh(); glib::ControlFlow::Break
+            });
+        } else { self.after_edit(true); }
     }
 
     pub fn deck_snapshot(&self) -> Deck { self.deck.borrow().clone() }
@@ -330,6 +374,8 @@ impl ProjectWindow {
         workspace.root.set_sensitive(!self.busy.get());
         workspace.inspector.root.set_sensitive(!editing);
         workspace.slides.set_sensitive(!editing && workspace.prepared.get());
+        workspace.move_up.set_sensitive(!editing && !self.busy.get() && workspace.prepared.get() && workspace.stage.index() > 0);
+        workspace.move_down.set_sensitive(!editing && !self.busy.get() && workspace.prepared.get() && workspace.stage.index()+1 < self.deck.borrow().slides.len());
         workspace.stage.set_editing_enabled(!self.busy.get() && workspace.prepared.get());
 
         self.keys.borrow().set_propagation_phase(if self.busy.get() { gtk::PropagationPhase::None } else { gtk::PropagationPhase::Capture });
@@ -357,6 +403,7 @@ impl ProjectWindow {
         if let Some(overlay) = stage.view.parent().and_then(|parent| parent.downcast::<gtk::Overlay>().ok()) {
             overlay.set_child(None::<&gtk::Widget>);
         }
+        self.text_session.borrow_mut().take();
         *self.saved.borrow_mut() = deck.clone();
         *self.history.borrow_mut() = History::default();
         *self.deck.borrow_mut() = deck;

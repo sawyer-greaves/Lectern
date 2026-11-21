@@ -218,6 +218,19 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
             let original = controller.deck_snapshot();
             let root = controller.workspace.borrow().root.clone();
             script(&controller, "window.diagnosticDocument = 'same document'; return true;").await?;
+            let down = controller.workspace.borrow().move_down.clone(); down.emit_clicked();
+            wait(&controller).await?;
+            if controller.deck_snapshot().slides[1].id != original.slides[0].id || controller.workspace.borrow().stage.index() != 1 {
+                return Err("Move Down changed the selected slide identity".into());
+            }
+            script(&controller, "if (!document.querySelector('.slide-footer').textContent.includes('02 / 03')) throw new Error('Moved slide number is stale'); return true;").await?;
+            controller.window.lookup_action("undo").unwrap().activate(None); wait(&controller).await?;
+            if controller.deck_snapshot() != original || controller.workspace.borrow().stage.index() != 0 {
+                return Err("Undo reordering did not preserve selected identity".into());
+            }
+            // Structural preview regeneration reuses the view; object edits below
+            // must retain the resulting page without navigation.
+            script(&controller, "window.diagnosticDocument = 'same document'; return true;").await?;
             controller.workspace.borrow().inspector.add.emit_clicked();
             wait(&controller).await?;
             let created = controller.deck_snapshot();
@@ -226,9 +239,14 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
             eprintln!("EDITOR CHECK: native Add created a validated text object");
             {
                 let inspector = controller.workspace.borrow().inspector.clone();
+                inspector.font.grab_focus();
+                inspector.font.set_text("3");
+                glib::timeout_future(Duration::from_millis(600)).await;
+                if controller.deck_snapshot() != created { return Err("A partially typed property committed before focus loss".into()); }
                 inspector.text.buffer().set_text("**Milestone 3**\n*Visual editing* and `code`");
                 inspector.rect[0].set_value(91.125); inspector.rect[1].set_value(210.5);
                 inspector.font.set_text("30.0"); inspector.color.set_text("#205040");
+                inspector.text.grab_focus();
             }
             wait(&controller).await?;
             let inspected = controller.deck_snapshot();
@@ -248,14 +266,21 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
                 return Err("Automatic properties reverted after deselect/reselect".into());
             }
             let inspector = controller.workspace.borrow().inspector.clone();
-            inspector.color.set_text("red");
+            inspector.color.grab_focus(); inspector.color.set_text("red"); inspector.font.grab_focus();
             glib::timeout_future(Duration::from_millis(500)).await;
             if inspector.error.label().is_empty() || controller.deck_snapshot() != inspected {
                 return Err("Invalid live properties failed to preserve the model or show an error".into());
             }
-            inspector.color.set_text("#205040");
+            if inspector.error.label() != "Invalid color code" { return Err("Color error is not concise".into()); }
+            inspector.color.grab_focus(); inspector.color.set_text("#205040"); inspector.font.grab_focus();
             wait(&controller).await?;
             if !inspector.error.label().is_empty() { return Err("Corrected property did not clear its error".into()); }
+            inspector.color_picker.set_rgba(&gtk::gdk::RGBA::parse("#225588").unwrap());
+            wait(&controller).await?;
+            if !matches!(&controller.deck_snapshot().slides[0].elements.last().unwrap().content, Content::Text { style, .. } if style.color == "#225588") {
+                return Err("Color picker selection did not reach the model".into());
+            }
+            inspector.color_picker.set_rgba(&gtk::gdk::RGBA::parse("#205040").unwrap()); wait(&controller).await?;
             // Synthetic pointer events exercise scale conversion and the actual bridge.
             script(&controller, r#"
                 const element = [...document.querySelectorAll('.element')].at(-1);
@@ -336,16 +361,37 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
                 eprintln!("EDITOR CHECK: real X11 double-click and trusted keyboard input reached the canvas textarea");
             }
             script(&controller, r#"
+                const input = document.querySelector('.direct-editor textarea'); input.value = 'Heading'; input.setSelectionRange(0,7);
+                input.dispatchEvent(new KeyboardEvent('keydown', {key:'b',ctrlKey:true,bubbles:true}));
+                if (input.value !== '**Heading**') throw new Error('Ctrl+B failed');
+                input.dispatchEvent(new KeyboardEvent('keydown', {key:'i',ctrlKey:true,bubbles:true}));
+                if (input.value !== '***Heading***') throw new Error('Ctrl+I failed');
+                return true;
+            "#).await?;
+            script(&controller, "if (!document.querySelector('.live-preview strong em')) throw new Error('Combined live formatting failed'); return true;").await?;
+            script(&controller, r#"
+                const input = document.querySelector('.direct-editor textarea');
+                input.value = 'Tasks\n- A bullet\n- [ ] Pending\n- [x] Done';
+                input.dispatchEvent(new InputEvent('input', {bubbles:true})); return true;
+            "#).await?;
+            script(&controller, "if (document.querySelectorAll('.live-preview li').length !== 3 || document.querySelectorAll('.live-preview [role=checkbox]').length !== 2) throw new Error('Live lists/tasks failed'); return true;").await?;
+            snapshot(&controller.window, "milestone3-live")?;
+            script(&controller, r#"
                 const input = document.querySelector('.direct-editor textarea');
                 input.value = '**Direct edit** café <script>bad()</script>';
+                input.dispatchEvent(new InputEvent('input', {bubbles:true}));
                 input.dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true}));
                 return true;
             "#).await?;
+            if !matches!(&controller.deck_snapshot().slides[0].elements.last().unwrap().content, Content::Text { text, .. } if text.starts_with("**Direct edit**")) {
+                return Err("Live typing has not reached Rust before finishing".into());
+            }
+            script(&controller, "if (!document.querySelector('.live-preview strong')) throw new Error('Live Markdown preview missing'); return true;").await?;
             if !controller.workspace.borrow().stage.editing.get() || controller.workspace.borrow().stage.index() != 0 {
                 return Err("Text editing did not protect navigation".into());
             }
             if controller.window.lookup_action("save").unwrap().is_enabled() { return Err("Save enabled with an uncommitted direct draft".into()); }
-            script(&controller, "document.querySelector('.direct-editor textarea').dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', ctrlKey:true, bubbles:true})); return true;").await?;
+            script(&controller, "document.querySelector('.slide').dispatchEvent(new PointerEvent('pointerdown', {bubbles:true, button:0})); return true;").await?;
             wait(&controller).await?;
             let edited = controller.deck_snapshot();
             if !matches!(&edited.slides[0].elements.last().unwrap().content, Content::Text { text, .. } if text == "**Direct edit** café <script>bad()</script>") {
@@ -365,6 +411,11 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
                 return Err("Undo/redo rebuilt the workspace or showed the preparation cover".into());
             }
             script(&controller, "if (window.diagnosticDocument !== 'same document') throw new Error('Undo/redo navigated the WebView'); return true;").await?;
+            script(&controller, "[...document.querySelectorAll('.element')].at(-1).dispatchEvent(new MouseEvent('dblclick', {bubbles:true})); return true;").await?;
+            script(&controller, "const input = document.querySelector('.direct-editor textarea'); input.value = 'Cancelled session'; input.dispatchEvent(new InputEvent('input', {bubbles:true})); return true;").await?;
+            script(&controller, "document.querySelector('.direct-editor textarea').dispatchEvent(new KeyboardEvent('keydown', {key:'Escape',bubbles:true})); return true;").await?;
+            wait(&controller).await?;
+            if controller.deck_snapshot() != edited { return Err("Cancel did not restore the live-edit baseline".into()); }
             // Add-slide uses a rebuilt native list and the same renderer; undo it.
             let add_slide = controller.workspace.borrow().inspector.add_slide.clone();
             add_slide.emit_clicked();
@@ -390,9 +441,10 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
             "#).await?;
             {
                 let inspector = controller.workspace.borrow().inspector.clone();
+                inspector.color.grab_focus();
                 inspector.rect[0].set_value(80.0); inspector.rect[1].set_value(620.0);
                 inspector.rect[2].set_value(1100.0); inspector.rect[3].set_value(60.0);
-                inspector.font.set_value(24.0); inspector.apply.emit_clicked();
+                inspector.font.set_value(24.0); inspector.text.grab_focus();
             }
             wait(&controller).await?;
             eprintln!("EDITOR CHECK: add-slide selection, cross-slide undo and preview refresh passed");
