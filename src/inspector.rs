@@ -32,14 +32,10 @@ impl Inspector {
         let title = gtk::Label::new(Some("Inspector")); title.add_css_class("heading"); root.append(&title);
         let defaults_title = gtk::Label::new(Some("Defaults")); defaults_title.set_xalign(0.0);
         defaults_title.add_css_class("heading"); root.append(&defaults_title);
-        let defaults = gtk::Frame::new(Some("Default font"));
-        let default_body = gtk::Box::new(gtk::Orientation::Vertical, 6);
-        default_body.set_margin_start(10); default_body.set_margin_end(10); default_body.set_margin_top(8); default_body.set_margin_bottom(10);
         let presentation_font = gtk::FontDialogButton::new(Some(gtk::FontDialog::new()));
-        presentation_font.set_level(gtk::FontLevel::Family); default_body.append(&presentation_font);
-        let hint = gtk::Label::new(Some("Used by text boxes without a font override"));
-        hint.set_wrap(true); hint.set_xalign(0.0); hint.add_css_class("dim-label"); default_body.append(&hint);
-        defaults.set_child(Some(&default_body)); root.append(&defaults);
+        presentation_font.set_level(gtk::FontLevel::Family);
+        presentation_font.set_tooltip_text(Some("Default font for text boxes without a font override"));
+        root.append(&presentation_font);
         let create_title = gtk::Label::new(Some("Create")); create_title.set_xalign(0.0); create_title.add_css_class("heading"); root.append(&create_title);
         let add_slide = gtk::Button::with_label("Add blank slide"); root.append(&add_slide);
         let add = gtk::Button::with_label("Add text object"); root.append(&add);

@@ -280,3 +280,10 @@ Shared template decorations remain separate from slide objects.
 Milestone 3 is complete after this validated closeout. The user will open a new
 chat to begin Milestone 4. Do not start mathematics work in this chat. The future
 work recorded in section 18 remains deferred, including optional snapping.
+
+
+### Inspector simplification — 2026-11-21
+
+At the user's request, place the font chooser directly beneath Defaults. Remove
+its redundant Default font frame and visible inheritance helper; retain an
+explanatory tooltip. Defaults/Create/Edit and Arrange otherwise stay as accepted.

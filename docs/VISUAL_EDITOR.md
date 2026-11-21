@@ -100,7 +100,8 @@ The editor preserves input composition until it ends, then updates the source.
 
 ### Fonts
 
-The **Default font** group is always available at the top of the inspector. It changes
+The font button is directly under **Defaults**, without an extra frame or helper
+text. Its tooltip explains font inheritance. It changes
 all text boxes using the default. For a selected text box, uncheck Use default
 font and choose a family to override it; recheck to inherit again. The picker
 selects families, while font size and Markdown styles remain separate controls.

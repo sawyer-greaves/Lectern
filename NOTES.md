@@ -1353,3 +1353,17 @@ the inspector scrolls normally. The frame retry resolved the capture failure.
 `git diff --check` passed. Native checks use native controls plus synthetic DOM
 events; the user supplied the preceding physical-input acceptance results.
 Milestone 3 is complete under the user's stated acceptance, and work stops here.
+
+## 2026-11-21 — Simplify the Defaults font chooser
+
+At the user's request, removed the redundant Default font frame, padding box
+and visible inheritance helper. The font chooser now sits directly under the
+Defaults heading, with inheritance explained in its tooltip. Changed
+`src/inspector.rs`, `docs/VISUAL_EDITOR.md`, `SPEC.md` and this log.
+`bash dev/cargo.sh build --locked` completed without warnings in the existing
+offline container; `git diff --check` passed. This is a layout-only simplification:
+no new tests, desktop launch or visual inspection were performed. To spot-check,
+launch the rebuilt app and confirm the font button sits directly below Defaults
+and still opens its chooser. If the build fails on another machine, retain its
+output and diagnose before changing dependencies. Milestone 3 remains accepted;
+Milestone 4 was not started.
