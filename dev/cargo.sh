@@ -18,15 +18,16 @@ fi
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 rootless=$(podman info --format '{{.Host.Security.Rootless}}') || fail 'Cannot initialize Podman.'
 [[ $rootless == true ]] || fail 'Podman is not rootless.'
-image=localhost/lectern-dev:milestone5-pdf
+image=localhost/lectern-dev:video
 labels=$(podman image inspect --format '{{index .Labels "org.lectern.project"}}/{{index .Labels "org.lectern.role"}}' "$image") ||
     fail 'The development image is unavailable. Image installation requires manual approval.'
-[[ $labels == Lectern/development-pdf ]] || fail 'Unexpected development image labels.'
+[[ $labels == Lectern/development-media ]] || fail 'Unexpected development image labels.'
 
 options=(--pull=never --rm --http-proxy=false
     --userns=keep-id:uid=10001,gid=10001 --user=10001:10001
     --cap-drop=all --security-opt=no-new-privileges
     --env CARGO_BUILD_JOBS=2
+    --env LECTERN_REQUIRE_MP4=1
     --mount "type=bind,source=$repo_root,destination=/workspace"
     --mount "type=bind,source=$repo_root/.git,destination=/workspace/.git,ro")
 

@@ -7,7 +7,7 @@ fail() { printf 'Verification stopped: %s\n' "$*" >&2; exit 1; }
 (( EUID != 0 )) || fail 'Run as your ordinary user, without sudo.'
 command -v podman >/dev/null || fail 'Podman is not installed.'
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
-image=localhost/lectern-dev:milestone5-pdf
+image=localhost/lectern-dev:video
 
 rootless=$(podman info --format '{{.Host.Security.Rootless}}') ||
     fail 'Podman could not start. Run this from a normal Ubuntu terminal and retain the error.'
@@ -58,7 +58,7 @@ printf '\nCompiler and native library versions:\n'
 rustc --version
 cargo --version
 pkg-config --modversion gtk4 libadwaita-1 webkitgtk-6.0
-dpkg-query -W -f='${Package} ${Version}\n' libpoppler-glib8t64
+dpkg-query -W -f='${Package} ${Version}\n' libpoppler-glib8t64 gstreamer1.0-libav
 [[ -r /usr/lib/x86_64-linux-gnu/libpoppler-glib.so.8 ]] || fail 'Poppler GLib runtime is missing.'
 printf '\nContainer checks passed: user, capabilities, mounts, absent host paths, network, tools.\n'
 CHECKS

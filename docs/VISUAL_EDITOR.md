@@ -486,3 +486,9 @@ and MATH CHECK PASSED for the corresponding groups and exit zero. They use
 app-only captures and generated fixtures, and may replace clipboard contents.
 Synthetic callbacks supplement physical drag/menu/input testing. Retain failures
 and fixture paths; do not install tools or broaden desktop integration to recover.
+
+
+## Video objects
+
+Add Object now also offers Video / animated GIF. See [linked video objects](VIDEO.md)
+for supported formats, explicit preview, playback settings and manual acceptance.

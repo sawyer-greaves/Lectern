@@ -56,6 +56,8 @@ window.editorEnabled = false;
 let selected = null;
 let gesture = null;
 let editing = false;
+let playing = false;
+let closePlayback = null;
 window.editorSelect = id => {
   selected = id;
   document.querySelectorAll('.element').forEach(element => element.classList.toggle('selected', element.dataset.id === id));
@@ -142,8 +144,55 @@ window.editorRender = async (html, session) => {
   window.slideReady = renderSlide();
   return await window.slideReady;
 };
+// Playback is an explicit temporary preview, separate from editable slide objects.
+slide.addEventListener('click', event => {
+  const button = event.target.closest('.preview-video');
+  if (!button || !window.editorEnabled || editing || playing) return;
+  event.preventDefault(); event.stopPropagation(); finishGesture(true);
+  const object = button.closest('.video-element');
+  const overlay = document.createElement('section'); overlay.className = 'media-preview';
+  const header = document.createElement('nav');
+  const close = document.createElement('button'); close.textContent = 'Close preview (Esc)'; header.append(close);
+  const message = document.createElement('p'); message.setAttribute('role', 'status');
+  const gif = object.dataset.kind === 'gif';
+  const media = document.createElement(gif ? 'img' : 'video');
+  media.className = 'preview-player';
+  const download = new AbortController(); let mediaURL = null; let active = true;
+  if (gif) media.src = object.dataset.media;
+  if (gif) media.alt = 'Animated GIF preview';
+  else { media.controls = true; media.playsInline = true; media.muted = object.dataset.muted === 'true'; media.loop = object.dataset.loop === 'true'; }
+  media.addEventListener('error', () => { message.textContent = 'Cannot play this media. Its encoding may be unsupported or its file may have changed. Close preview to relink or restore it.'; });
+  overlay.append(header, media, message); document.body.append(overlay);
+  playing = true; document.body.classList.add('previewing'); send({kind:'playback', active:true});
+  closePlayback = () => {
+    if (!active) return; active = false;
+    download.abort();
+    if (!gif) { media.pause(); media.removeAttribute('src'); media.load(); } else media.removeAttribute('src');
+    if (mediaURL) URL.revokeObjectURL(mediaURL);
+    overlay.remove(); playing = false; document.body.classList.remove('previewing');
+    send({kind:'playback', active:false}); closePlayback = null;
+  };
+  close.addEventListener('click', closePlayback); close.focus();
+  if (!gif) {
+    message.textContent = 'Loading local video…';
+    // WebKit's GStreamer media source supports blob URLs, not app schemes.
+    // Fetch only our validated local asset route; release the active blob on close.
+    (async () => {
+      try {
+        const response = await fetch(object.dataset.media, {signal: download.signal});
+        if (!response.ok) throw new Error('The local video source is unavailable.');
+        const blob = await response.blob(); if (!active) return;
+        mediaURL = URL.createObjectURL(blob); media.src = mediaURL;
+        await media.play(); message.textContent = '';
+      } catch (error) {
+        if (error.name !== 'AbortError' && active) message.textContent = 'Cannot start preview. Press Play or close preview and check the source encoding.';
+      }
+    })();
+  }
+});
+window.closeMediaPreview = () => closePlayback?.();
 slide.addEventListener('pointerdown', event => {
-  if (!window.editorEnabled || editing || event.button !== 0) return;
+  if (!window.editorEnabled || editing || playing || event.button !== 0 || event.target.closest('.preview-video')) return;
   const element = event.target.closest('.element');
   if (!element) { select(null); return; }
   event.preventDefault();
@@ -267,6 +316,7 @@ slide.addEventListener('dblclick', event => {
   window.activeTextEditor.select(visible < 0 ? Math.max(0,initial.indexOf('$'+math.dataset.equation+'$')+1) : LecternInline.visibleOffset(initial,visible));
 });
 document.addEventListener('keydown', event => {
+  if (playing) { if (event.key === 'Escape') { event.preventDefault(); closePlayback?.(); } return; }
   if (!window.editorEnabled || editing) return;
   if (event.key === 'Escape') { finishGesture(true); select(null); return; }
   if (gesture) return;

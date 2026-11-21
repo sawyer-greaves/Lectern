@@ -33,6 +33,11 @@ pub struct Inspector {
     pub add: gtk::Button,
     pub add_equation: gtk::Button,
     pub add_figure: gtk::Button,
+    pub add_video: gtk::Button,
+    pub video_fields: gtk::Box,
+    pub video_loop: gtk::CheckButton,
+    pub video_muted: gtk::CheckButton,
+    pub video_hint: gtk::Label,
     pub figure_fields: gtk::Box,
     pub figure_source: gtk::Label,
     pub figure_status: gtk::Label,
@@ -67,8 +72,9 @@ impl Inspector {
         let add = gtk::Button::with_label("Text");
         let add_equation = gtk::Button::with_label("Equation");
         let add_figure = gtk::Button::with_label("Figure…");
+        let add_video = gtk::Button::with_label("Video / animated GIF…");
         let popover = gtk::Popover::new(); popover.set_child(Some(&choices)); chooser.set_popover(Some(&popover));
-        for button in [&add, &add_equation, &add_figure] {
+        for button in [&add, &add_equation, &add_figure, &add_video] {
             choices.append(button); let menu = popover.downgrade();
             button.connect_clicked(move |_| { if let Some(menu) = menu.upgrade() { menu.popdown(); } });
         }
@@ -119,6 +125,10 @@ impl Inspector {
         let relink = gtk::Button::with_label("Relink…"); figure_fields.append(&relink);
         let fit_figure = gtk::Button::with_label("Fit box to image"); fit_figure.set_visible(false); figure_fields.append(&fit_figure);
         fit_figure.set_tooltip_text(Some("Remove empty space around the image without moving its visible content"));
+        let video_fields=gtk::Box::new(gtk::Orientation::Vertical,8); fields.append(&video_fields);
+        let video_loop=gtk::CheckButton::with_label("Loop video");video_fields.append(&video_loop);
+        let video_muted=gtk::CheckButton::with_label("Muted");video_fields.append(&video_muted);
+        let video_hint=gtk::Label::new(None);video_hint.set_wrap(true);video_hint.set_xalign(0.0);video_fields.append(&video_hint);
         let appearance = gtk::Box::new(gtk::Orientation::Vertical, 8); fields.append(&appearance);
         let alignment_label = gtk::Label::new(Some("Alignment")); alignment_label.set_xalign(0.0); appearance.append(&alignment_label);
         let alignment = gtk::DropDown::from_strings(&["Left", "Center", "Right"]); appearance.append(&alignment);
@@ -146,7 +156,7 @@ impl Inspector {
             button.connect_clicked(move |_| { if let Some(view) = view.upgrade() { format_buffer(&view.buffer(), marker); view.grab_focus(); } });
         }
         fields.set_visible(false);
-        Self { alignment, dimensions, rect_values: Rc::new(Cell::new([0.0;4])), rect_display: Rc::new(RefCell::new(Default::default())), template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
+        Self { add_video, video_fields, video_loop, video_muted, video_hint, alignment, dimensions, rect_values: Rc::new(Cell::new([0.0;4])), rect_display: Rc::new(RefCell::new(Default::default())), template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
     }
     pub fn connect_commits(&self, commit: impl Fn() + 'static) {
         let commit: Rc<dyn Fn()> = Rc::new(commit);
@@ -168,6 +178,10 @@ impl Inspector {
         let changed = notify.clone(); self.latex.buffer().connect_changed(move |_| changed());
         let changed = notify.clone(); self.caption.connect_changed(move |_| changed());
         let changed = notify.clone(); let apply = commit.clone(); self.panel.connect_toggled(move |_| { changed(); apply(); });
+        for button in [&self.video_loop,&self.video_muted] {
+            let changed=notify.clone();let apply=commit.clone();let syncing=self.syncing.clone();
+            button.connect_toggled(move |_|{if !syncing.get(){changed();apply();}});
+        }
         let changed = notify.clone(); self.color.connect_changed(move |_| changed());
         for widget in self.rect.iter().chain(std::iter::once(&self.font)).map(|spin| spin.clone().upcast::<gtk::Widget>())
             .chain([self.color.clone().upcast(), self.text.clone().upcast(), self.latex.clone().upcast(), self.caption.clone().upcast()]) {
@@ -251,11 +265,15 @@ impl Inspector {
     fn populate(&self, element: Option<&Element>) {
         self.fields.set_visible(element.is_some());
         let Some(element) = element else { self.label.set_label("Select an object on the slide"); return; };
-        self.label.set_label(&format!("Selected: {}", match element.content { Content::Text { .. } => "Text object", Content::Math { .. } => "Equation", Content::Diagram { .. } => "Diagram", Content::Figure { .. } => "Figure" }));
+        self.label.set_label(&format!("Selected: {}", match element.content { Content::Text { .. } => "Text object", Content::Math { .. } => "Equation", Content::Diagram { .. } => "Diagram", Content::Figure { .. } => "Figure", Content::Video {..} => "Video" }));
         self.sync_rect(element.rect);
         self.text_fields.set_visible(matches!(element.content, Content::Text { .. }));
         self.math_fields.set_visible(matches!(element.content, Content::Math { .. }));
-        self.figure_fields.set_visible(matches!(element.content, Content::Figure { .. }));
+        self.figure_fields.set_visible(matches!(element.content, Content::Figure { .. } | Content::Video {..}));
+        self.video_fields.set_visible(matches!(element.content,Content::Video {..}));
+        if let Content::Video {playback,..}=&element.content {
+            self.video_loop.set_active(playback.looping); self.video_muted.set_active(playback.muted);
+        }
         self.appearance.set_visible(matches!(element.content, Content::Text { .. } | Content::Math { .. }));
         if let Content::Math { latex, caption, style } = &element.content {
             self.latex.buffer().set_text(latex); self.caption.set_text(caption); self.panel.set_active(style.panel);
@@ -293,6 +311,7 @@ impl Inspector {
             style.align = match self.alignment.selected() { 1 => lectern::model::Alignment::Center, 2 => lectern::model::Alignment::Right, _ => lectern::model::Alignment::Left };
             style.font_family = if self.inherit_font.is_active() { None } else { self.family.font_desc().and_then(|desc| desc.family()).map(|font| font.to_string()) };
         }
+        if let Content::Video {playback,..}=&mut element.content {playback.looping=self.video_loop.is_active();playback.muted=self.video_muted.is_active();}
         if let Content::Math { latex, caption, style } = &mut element.content {
             let buffer = self.latex.buffer(); *latex = buffer.text(&buffer.start_iter(), &buffer.end_iter(), true).to_string();
             *caption = self.caption.text().to_string(); style.panel = self.panel.is_active();

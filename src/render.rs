@@ -150,6 +150,15 @@ pub fn document_with_figures(deck: &Deck, index: usize, figures: &crate::figures
                     .replace("curve-title", &format!("curve-title-{}", element.id));
                 write!(body, "<figure class=\"illustration\">{svg}<figcaption>{}</figcaption></figure>", escape(caption)).ok()?;
             }
+            Content::Video {asset_id,playback} => {
+                if let Some(image)=figures.get(asset_id).and_then(|view|view.image.as_ref()) {
+                    let media=deck.assets.iter().find(|asset|&asset.id==asset_id)?.media_type;
+                    write!(body,"<section class=\"video-element\" data-media=\"lectern://app/media/asset-{}/{}.{}\" data-kind=\"{}\" data-loop=\"{}\" data-muted=\"{}\"><img class=\"linked-figure video-poster\" data-asset=\"{}\" src=\"lectern://app/figures/asset-{}/{}.png\" alt=\"Video poster\" draggable=\"false\"><button class=\"preview-video\" type=\"button\">Preview {}</button></section>",escape(asset_id),escape(&image.revision),media.extension(),media.extension(),playback.looping,playback.muted,escape(asset_id),escape(asset_id),escape(&image.revision),if media==crate::model::MediaType::Gif{"GIF"}else{"video"}).ok()?;
+                } else {
+                    let message=figures.get(asset_id).map(|view|view.message.as_str()).filter(|value|!value.is_empty()).unwrap_or("Loading video…");
+                    write!(body,"<div class=\"figure-placeholder\" data-asset=\"{}\">{}<br>Use Relink in the inspector.</div>",escape(asset_id),escape(message)).ok()?;
+                }
+            }
             Content::Figure { asset_id } => {
                 if let Some(image) = figures.get(asset_id).and_then(|view| view.image.as_ref()) {
                     write!(body,"<img class=\"linked-figure\" data-asset=\"{}\" src=\"lectern://app/figures/asset-{}/{}.png\" alt=\"Linked figure\" draggable=\"false\">",

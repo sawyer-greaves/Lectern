@@ -1,6 +1,6 @@
 # Academic Presentation App — AI Agent Handoff
 
-**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–6 and refinements accepted; video objects under discussion
+**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–6 and refinements accepted; video object implementation authorized
 
 > **AI agent:** Read this specification before acting. The user is an academic and a first-time app developer. Start with **Milestone 0 only**. Explain changes and request approval before installing software, writing code, or modifying the system. Stop after each milestone for user testing and approval.
 
@@ -498,3 +498,37 @@ yet finalize implementation details or authorize Milestone 7. Decide import/link
 storage, editor playback and settings, animated GIF behavior, poster selection,
 and future HTML/PDF representation before implementing. Preserve offline use,
 authoritative structured Rust state and existing approval/isolation requirements.
+
+
+## 27. Video object implementation authorization — 2026-11-21
+
+The user explicitly requested implementing video import without further design
+discussion, including MP4 and animated GIF, plus sensible additional formats.
+This supersedes section 26's discussion-only boundary and earlier video deferral.
+Implement linked local MP4/M4V, GIF and WebM through Add Object → Video, consistent
+with current figure source/relink/save-as semantics. Preserve geometry on source
+refresh, proportional canvas sizing, object history/clipboard/stacking, slide
+operations and offline save/reopen. Rust owns source links, geometry and playback
+settings; no rendered HTML, decoded frames or running playback state is saved.
+
+Editing/thumbnails use a bounded first-frame poster. Explicit Preview opens local
+playback with Close/Escape; stop it before returning to editing/navigation. MP4/
+WebM support native playback controls, mute and loop settings; GIF uses its source
+animation timing/repetition. No trimming, conversion UI or built-in slideshow in
+this pass. Keep video bytes on an ID/revision-only local route with range support;
+no arbitrary file/network endpoint, camera/microphone or imported scripts.
+
+Video files are capped at 512 MiB and 64 megapixels/32768 pixels per axis; GIF
+input is capped at 32 MiB, 16 megapixels/8192 pixels per axis and a 128 megapixel
+summed-frame budget/2048 frames. Decode/inspection waits are bounded. Codec errors
+must be useful. Future HTML export must freeze playable assets for offline use;
+PDF will require still posters, with detailed export behavior left to Milestone 7.
+Milestone 7 remains unauthorized. Installation/downloads and new desktop media
+checks still require manual approval under the existing workflow.
+
+The user subsequently approved the exact container-only Media.Containerfile build
+and muted native video diagnostic with generated media, app-only captures and
+test clipboard replacement. This does not authorize sound-output/camera/microphone
+testing or broader desktop integrations. The verified video image is the current
+offline development default. Playback fetches the validated internal route into
+a temporary blob URL because WebKit media does not support custom app schemes.

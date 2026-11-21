@@ -146,3 +146,14 @@ HTML is saved. Duplicate slide assigns new slide and object IDs, retains section
 and asset references, and copies source/styles/geometry. Numbering stays derived.
 Delete slide removes only the slide from the deck and supports undo; it does not
 remove source files or section definitions. The final slide cannot be deleted.
+
+## Video extension
+
+Schema 2 accepts content `video` with an asset_id and playback object containing
+boolean looping/muted settings. Playback defaults to not looping and muted if the
+playback object is absent. Asset media_type also accepts mp4, gif and webm. M4V
+uses mp4 metadata. Existing decks retain their format/behavior; older builds
+reject video types safely. Figure objects and logos remain static formats.
+Only linked metadata, geometry and settings persist. Posters, active playback,
+blob URLs and imported bytes do not. Relative/absolute link rules match figures,
+including Save As/history rebasing and rename behavior. See [video](VIDEO.md).

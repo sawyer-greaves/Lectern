@@ -479,3 +479,28 @@ this change and is excluded from host cleanup. Future packaging must declare
 that runtime. Cleanup preview lists the PDF image before its WebKit parent;
 its mocked safety tests cover the order. Never execute removal mode during
 development.
+
+## Video codec development image (approved 2026-11-21)
+
+The existing PDF image decodes GIF and VP8 WebM but lacks the libav decoder used
+by common H.264/AAC MP4 files. `dev/Media.Containerfile` adds only Ubuntu's
+`gstreamer1.0-libav` package and its packaged dependencies to that existing image.
+The observed APT simulation proposed 61 new container packages, zero upgrades or
+removals. No host package is installed; the host already has this decoder.
+
+The user approved and the following build succeeded from the narrow dev/ context:
+
+```bash
+podman build --pull=never --network=slirp4netns:allow_host_loopback=false --tag localhost/lectern-dev:video --file dev/Media.Containerfile dev
+```
+
+Observed: a labelled development-media image; all subsequent builds/tests stay offline.
+If it fails, retain the output and diagnose without adding host packages or
+broadening mounts. The PDF image is retained. The normal build/verification and
+future cleanup wrappers now use the approved media image; cleanup
+removal mode must never run during development.
+
+The build installed 61 container packages with zero upgrades/removals. Strict
+H.264 MP4 poster decoding passed in that image, alongside GIF/WebM. Isolation
+checks passed with the same narrow mounts, non-root identity and offline policy.
+No host packages or Rust dependencies were added.

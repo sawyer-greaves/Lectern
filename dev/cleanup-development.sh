@@ -101,9 +101,10 @@ if $remove_image && command -v podman >/dev/null; then
     rootless=$(podman info --format '{{.Host.Security.Rootless}}') ||
         fail 'Cannot inspect Podman. Use a normal Ubuntu terminal and retain the error.'
     [[ $rootless == true ]] || fail 'Image cleanup requires rootless Podman.'
-    # PDF descends from WebKit; WebKit and the optional agent share Milestone 0.
-    for role in development-pdf development-webkit development-agent development; do
+    # Media descends from PDF/WebKit; WebKit and the optional agent share Milestone 0.
+    for role in development-media development-pdf development-webkit development-agent development; do
         case "$role" in
+            development-media) image=localhost/lectern-dev:video ;;
             development-pdf) image=localhost/lectern-dev:milestone5-pdf ;;
             development-webkit) image=localhost/lectern-dev:milestone1 ;;
             development-agent) image=localhost/lectern-agent:milestone0 ;;

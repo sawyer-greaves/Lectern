@@ -72,7 +72,7 @@ impl ObjectCopy {
     pub fn capture(deck: &Deck, element: &Element, directory: Option<&Path>) -> Result<Self,String> {
         deck.validate()?;
         let assets = match &element.content {
-            Content::Figure { asset_id } => vec![deck.assets.iter().find(|asset| &asset.id == asset_id).ok_or("Figure link is missing.")?.clone()],
+            Content::Figure { asset_id } | Content::Video {asset_id,..} => vec![deck.assets.iter().find(|asset| &asset.id == asset_id).ok_or("Figure link is missing.")?.clone()],
             Content::Text { .. } | Content::Math { .. } | Content::Diagram { .. } => Vec::new(),
         };
         let copy = Self { version:1,source_deck:deck.id.clone(),source_directory:directory.map(|path| path.to_string_lossy().into_owned()),
@@ -102,7 +102,7 @@ impl ObjectCopy {
     pub fn plain_text(&self) -> String {
         match &self.element.content {
             Content::Text { text, .. } => text.clone(), Content::Math { latex, .. } => latex.clone(),
-            Content::Diagram { caption, .. } => caption.clone(), Content::Figure { .. } => "Linked figure".into(),
+            Content::Diagram { caption, .. } => caption.clone(), Content::Figure { .. } => "Linked figure".into(), Content::Video {..} => "Video".into(),
         }
     }
     pub fn prepare(&self, deck: &Deck, slide_id: &str, directory: Option<&Path>, serial: u32) -> Result<(Operation,String),String> {
@@ -120,7 +120,7 @@ impl ObjectCopy {
         if let Content::Text { style, .. } = &mut element.content {
             if style.font_family.is_none() && self.default_font != deck.default_font { style.font_family = Some(self.default_font.clone()); }
         }
-        if let Content::Figure { asset_id } = &mut element.content {
+        if let Content::Figure { asset_id } | Content::Video {asset_id,..} = &mut element.content {
             let original = self.assets.iter().find(|asset| &asset.id == asset_id).ok_or("Figure link is missing.")?;
             let same_folder = self.source_directory.as_deref().map(Path::new) == directory;
             let can_reuse = self.source_deck == deck.id && deck.assets.iter().any(|asset| asset == original)

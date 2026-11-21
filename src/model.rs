@@ -66,7 +66,13 @@ pub enum Content {
     Math { latex: String, caption: String, style: MathStyle },
     Diagram { diagram: Diagram, caption: String },
     Figure { asset_id: String },
+    Video { asset_id: String, #[serde(default)] playback: VideoPlayback },
 }
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VideoPlayback { pub looping: bool, pub muted: bool }
+impl Default for VideoPlayback { fn default() -> Self { Self {looping:false,muted:true} } }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -117,7 +123,12 @@ pub struct LinkedAsset {
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum MediaType { Png, Jpeg, Svg, Pdf }
+pub enum MediaType { Png, Jpeg, Svg, Pdf, Mp4, Gif, Webm }
+impl MediaType {
+    pub fn is_video(self) -> bool {matches!(self,Self::Mp4|Self::Gif|Self::Webm)}
+    pub fn extension(self) -> &'static str {match self {Self::Mp4=>"mp4",Self::Gif=>"gif",Self::Webm=>"webm",Self::Png=>"png",Self::Jpeg=>"jpg",Self::Svg=>"svg",Self::Pdf=>"pdf"}}
+    pub fn mime(self) -> &'static str {match self {Self::Mp4=>"video/mp4",Self::Gif=>"image/gif",Self::Webm=>"video/webm",Self::Png=>"image/png",Self::Jpeg=>"image/jpeg",Self::Svg=>"image/svg+xml",Self::Pdf=>"application/pdf"}}
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -132,6 +143,8 @@ pub enum Operation {
     SetSections { sections: Vec<Section> },
     AssignSection { slide_id: String, section_id: Option<String> },
     AddFigure { slide_id: String, element: Element, asset: LinkedAsset },
+    AddVideo { slide_id: String, element: Element, asset: LinkedAsset },
+    RelinkVideo { slide_id: String, element_id: String, asset: LinkedAsset },
     RelinkFigure { slide_id: String, element_id: String, asset: LinkedAsset },
     SetMathMacros { macros: BTreeMap<String, String> },
     SetDefaultFont { family: String },
@@ -244,6 +257,7 @@ impl Deck {
         if self.template.logo_asset_id.as_deref().is_some_and(|id| !asset_exists(id)) {
             return Err("The template references an unknown logo asset.".into());
         }
+        if self.template.logo_asset_id.as_ref().is_some_and(|id|self.assets.iter().any(|asset|&asset.id==id && asset.media_type.is_video())) {return Err("Template logos must be static figures.".into());}
         for (name, value) in &self.math_macros {
             text(name, 128, "Macro name")?; text(value, 8192, "Macro definition")?;
             if !name.starts_with('\\') || name.len() < 2 || !name[1..].bytes().all(|ch| ch.is_ascii_alphabetic()) {
@@ -284,7 +298,8 @@ impl Deck {
                     }
                     Content::Diagram { caption, .. } => text(caption, 4096, "Diagram caption")?,
                     Content::Figure { asset_id } if !asset_exists(asset_id) => return Err("Figure references an unknown asset.".into()),
-                    Content::Figure { .. } => (),
+                    Content::Figure {asset_id} => {if self.assets.iter().any(|asset|asset.id==*asset_id && asset.media_type.is_video()){return Err("Animated media must use a video object.".into());}}
+                    Content::Video {asset_id,..} => {if !self.assets.iter().any(|asset|asset.id==*asset_id && asset.media_type.is_video()){return Err("Video references an unknown or unsupported media asset.".into());}}
                 }
             }
         }
@@ -338,6 +353,17 @@ impl Deck {
             Operation::AssignSection { slide_id, section_id } => {
                 candidate.slides.iter_mut().find(|slide| slide.id == slide_id)
                     .ok_or("The slide no longer exists.")?.section_id = section_id;
+            }
+            Operation::AddVideo { slide_id, element, asset } => {
+                if !asset.media_type.is_video() || !matches!(&element.content,Content::Video {asset_id,..} if *asset_id==asset.id) {return Err("Video and media link do not match.".into());}
+                candidate.assets.push(asset);
+                candidate.slides.iter_mut().find(|slide|slide.id==slide_id).ok_or("The slide no longer exists.")?.elements.push(element);
+            }
+            Operation::RelinkVideo {slide_id,element_id,asset} => {
+                if !asset.media_type.is_video(){return Err("Choose a video file.".into());}
+                let element=candidate.slides.iter_mut().find(|slide|slide.id==slide_id).and_then(|slide|slide.elements.iter_mut().find(|element|element.id==element_id)).ok_or("The video no longer exists.")?;
+                let Content::Video {asset_id,..}=&mut element.content else{return Err("Select a video to relink.".into());};
+                *asset_id=asset.id.clone();candidate.assets.push(asset);
             }
             Operation::AddFigure { slide_id, element, asset } => {
                 if !matches!(&element.content, Content::Figure {asset_id} if *asset_id == asset.id) {

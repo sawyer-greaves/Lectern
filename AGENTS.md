@@ -6,11 +6,19 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 
 - Milestones 0–6 and all subsequent refinements are accepted as of 2026-11-21,
   including borderless rulers, thumbnail drag/menu actions and text/math alignment.
-  Video objects (at least MP4 and animated GIF) are under discussion; implementation
-  scope is not finalized. Milestone 7 is not authorized. A selectable position
+  Video objects with MP4 and animated GIF import (plus sensible formats such as
+  WebM) are authorized before Milestone 7. Use linked sources consistently with
+  figures, explicit editor preview and stable posters; preserve all accepted
+  editing behavior. Milestone 7 is not authorized. A selectable position
   anchor remains future work. Software installation, dependency downloads and
   desktop integration still require manual approval; the existing native
   template/editor/figure diagnostics and app-only captures are approved.
+- On 2026-11-21 the user explicitly approved building dev/Media.Containerfile
+  as localhost/lectern-dev:video with container-only codec downloads, and running
+  LECTERN_VERIFY_VIDEO muted native checks with generated media, app-only captures
+  and test clipboard replacement. No sound-output, camera or microphone test was
+  authorized. Other software installation and desktop integrations still require
+  manual approval. The verified media image is now the offline build default.
 - On 2026-11-20 the user approved the Milestone 0 file plan and rootless Podman
   approach. Software installation and desktop integration still require manual
   approval. Do not request the already granted file-plan approval again.

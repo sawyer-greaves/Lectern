@@ -1,7 +1,7 @@
 # Lectern development notes
 
 `SPEC.md` is authoritative. Status: **Milestones 0–6 and subsequent refinements
-accepted; video object scope under discussion before Milestone 7**.
+accepted; video object implementation authorized before Milestone 7**.
 Build-container isolation is verified; the desktop chat retains
 broader read access as recorded in `SPEC.md` section 10.
 Dates use the user's America/Denver timezone.
@@ -2497,3 +2497,183 @@ explicit agreed video design before implementation. Consulted official GStreamer
 playbin documentation on decoder discovery/playback; decoder/runtime support must
 be verified rather than inferred from a filename. No packages installed, native
 launch performed, files imported or tests rerun for this documentation-only update.
+
+
+## 2026-11-21 — Video implementation authorized
+
+The user immediately authorized implementing video import, ending the discussion
+boundary. The earlier acceptance-only docs checkpoint 2f5bc7c was pushed normally
+to origin/main. Implementing linked MP4/M4V, animated GIF and WebM before Milestone
+7, as explained in commentary; recorded scope in SPEC.md section 27/AGENTS.md.
+Files include src/video.rs, model/render/stage/editor/controller/inspector/link/
+clipboard code, stage assets, fixtures/tests, docs and optional dev image recipe.
+No software downloads or host changes have occurred.
+
+Read-only inspection of the existing rootless PDF image (no host data mounts,
+network disabled, cap-drop all/no-new-privileges/non-root) found GStreamer core,
+pbutils/app, playback, VP8/WebM, MP4 demuxing and GIF loaders, but no libav/H.264
+decoder or CLI ffmpeg/gst-launch tools. Host paths show pre-existing libav and
+OpenH264 plugins. These host runtime packages are excluded from future cleanup.
+APT simulation inside the image:
+`apt-get --simulate --no-install-recommends install gstreamer1.0-libav`
+proposed 61 new container packages, zero upgrades/removals. Prepared the reviewable
+optional dev/Media.Containerfile and exact build command in dev/README.md. Its
+package download/install still requires explicit manual approval. The current
+PDF build image is unchanged so GIF/WebM and other checks can continue offline.
+
+Implemented bounded native poster decoding using the already installed stable
+GStreamer GLib ABI, plus size/frame-budget-validated GIF decoding, source revision
+identity, media range parsing, native resource streaming and an explicit preview
+lifecycle. No new Rust dependencies. Generated tiny red/blue animated GIF, VP8
+WebM and H.264 MP4 fixtures using dev/tests/make_video_fixtures.py with existing
+host GStreamer encoders only: 89, 9520 and 9737 bytes respectively. No downloaded
+media/tools/scripts were used. Official native API references consulted:
+https://gstreamer.freedesktop.org/documentation/pbutils/gstdiscoverer.html
+https://gstreamer.freedesktop.org/documentation/app/appsink.html
+
+Observed checks so far:
+- Initial cargo check during wiring failed because the new previewing field had
+  not yet been added to Stage; completed that wiring.
+- `bash dev/cargo.sh test --locked` passed all existing 56 tests offline.
+- New video tests initially used the wrong clipboard test API signature; corrected
+  to the existing capture/prepare interface.
+- `bash dev/cargo.sh test --locked --test video -- --nocapture` passed four tests:
+  real GIF/WebM posters, useful corrupt/mismatched-file failures, MP4 decoding or
+  explicit missing-decoder feedback, bounded range parsing, and validated video
+  state/history/relink/clipboard/serialization. MP4 decoding is NOT yet claimed
+  in the PDF container: its allowed missing-decoder branch passed. The new image
+  will require a strict MP4 decoding run, not silently accept that branch.
+- Native preview/streaming, fresh-process reopen and codec image checks remain.
+The optional new image and muted native video diagnostic will be requested through
+manual approval; all unaffected implementation work continues meanwhile.
+
+## 2026-11-21 — Approved codec image and native video verification
+
+The user explicitly approved both pending requests: the exact container-only
+codec build below, and the muted native video diagnostic with generated local
+media, app-only captures and clipboard replacement. No sound-output, camera or
+microphone check was authorized or performed. AGENTS.md records those approvals.
+
+Executed:
+`podman build --pull=never --network=slirp4netns:allow_host_loopback=false --tag localhost/lectern-dev:video --file dev/Media.Containerfile dev`
+Succeeded: image a0181483db3709d501b5ab936b88a518c40440d0a5fa5ec20f7e80c27d54217f,
+61 new container packages, zero upgrades/removals, 57.1 MB downloaded/157 MB
+installed in the image only. gstreamer1.0-libav 1.28.2-1; retained Poppler
+26.01.0-2ubuntu0.3, GTK 4.22.4, Libadwaita 1.9.1 and WebKitGTK 2.52.6. The PDF
+image remains intact. No host package or Cargo dependency was added.
+
+`bash dev/verify-container.sh` passed for the media image. Reviewed full mount
+output: project /workspace rw and .git ro are the only host user-data mounts;
+UID/GID 10001, CapEff/CapBnd zero, NoNewPrivs 1, loopback only/no default route;
+host home/runtime and engine sockets absent. Overlay backing paths refer to
+Podman's storage, not a mounted home. This verifies the container, not this chat's
+read visibility. Updated cargo/verification defaults to the approved video image.
+Cleanup lists the labelled media image before PDF/WebKit parents and keeps host
+runtime packages excluded. No real cleanup removal was run.
+
+Observed automated checks:
+- `bash dev/cargo.sh test --locked`: 62 Rust tests passed offline, including all
+  six video tests. LECTERN_REQUIRE_MP4=1 in the wrapper requires actual H.264
+  decoding; the earlier missing-decoder allowance cannot silently pass here.
+- `bash dev/cargo.sh build --locked`: warning-free offline build passed.
+- `node --check assets/stage/stage.js`: passed.
+- `node --test dev/tests/inline-editor.test.cjs dev/tests/math.test.cjs`: passed
+  both file suites (10 individual assertions/tests).
+- `python3 dev/tests/test_cleanup.py`: all 17 mocked cleanup tests passed.
+- `git diff --check`: passed.
+
+Native diagnostic development exposed and corrected these failures:
+- Host launch could not resolve compile-time /workspace fixture paths: use the
+  current repository directory and unique disposable .cache source copies.
+- Drawing an animated GIF to canvas correctly draws its default/first frame
+  under the HTML standard, so this was an invalid animation test. Replaced it
+  with actual rendered snapshot pixel changes; GIF animation passed.
+- A fixed-delay MP4 seek assertion raced the seek completion. Wait for seeked
+  with a bounded timeout and assert the requested position instead.
+- Redo restores a pasted object without selecting it, as in the existing editor.
+  Explicitly select that restored video before testing Relink.
+- Full state/playback-time checks then passed, including rapid preview
+  cancellation, source refresh/missing recovery, clipboard/history, relink and
+  save/load. A fresh process reopened four retained video posters and advanced
+  muted MP4 playback from the saved project. Those initial checks did not yet
+  establish decoded visible video pixels; strengthened the diagnostic below.
+
+First successful final-state fixture:
+.cache/video-check-a7ece282-a278-4127-abf5-dee7e8f44feb/Video project
+Native command: `G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_VIDEO=1 ./target/debug/lectern`
+Fresh process: add `LECTERN_VERIFY_VIDEO_REOPEN=1` and
+`LECTERN_VERIFY_PROJECT='/home/sawyer-greaves/repos/Lectern/.cache/video-check-a7ece282-a278-4127-abf5-dee7e8f44feb/Video project'`.
+Both exited zero. Sources remain available in that disposable fixture directory.
+
+Image review found blank WebKit video pictures despite advancing playback time.
+Added real decoded-frame pixel assertions and a native app-widget capture, which
+correctly failed with transparent WebM frames. This was a real rendering failure,
+not accepted as a screenshot limitation. A process-local
+WEBKIT_DISABLE_DMABUF_RENDERER=1 run passed actual GIF/MP4/WebM pixels, seeking and
+all state checks; native capture video-native-preview.png showed the fixture's
+white moving ball. One GLib-GIO warning about an already-closed sandboxed WebProcess
+D-Bus connection appeared during teardown after exit-zero success. A narrower
+WEBKIT_GST_DMABUF_SINK_DISABLED=1 run passed WebM but still failed MP4 frame pixels;
+that narrower switch alone is insufficient. Continuing with video-sink-specific
+compatibility checks before finalizing, preserving stage acceleration if possible.
+Primary references consulted for these diagnostics:
+https://html.spec.whatwg.org/multipage/canvas.html
+https://docs.webkit.org/Ports/WebKitGTK%20and%20WPE%20WebKit/Graphics.html
+https://github.com/WebKit/WebKit/blob/main/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp
+https://github.com/WebKit/WebKit/blob/main/Source/WebCore/platform/graphics/gstreamer/WebKitWebSourceGStreamer.cpp
+
+Existing editor-only native regression passed with exit zero:
+`G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 LECTERN_VERIFY_EDITOR_ONLY=1 ./target/debug/lectern`.
+Observed clipboard/history, Add, all Arrange actions, center fractions/deferred
+properties/steppers, Shift resize at bounds/modifier switching/cancellation,
+scaled gesture commits, cross-slide undo, in-place text/literal HTML/stale bridge
+rejection and fresh-process reopen all passed. Fixture:
+.cache/milestone3-check-3b2e83f4-afe5-4d85-915a-f80fd00d1ebe.
+
+Final video rendering result: WEBKIT_GST_DISABLE_GL_SINK=1 plus the earlier
+DMA-BUF sink switch passed. Removed the insufficient DMA-BUF switch and kept
+only WEBKIT_GST_DISABLE_GL_SINK=1, set before GTK/WebKit initialization and only
+when the user has not supplied an explicit value. This disables the problematic
+GL video sink for this process; it does not disable the stage renderer or change
+system settings. The final plain diagnostic command (no environment workaround
+supplied by the caller) passed actual WebM/MP4 frame contrast, GIF rendered
+animation, MP4 seeking/loop/mute, rapid cancellation/reopen, refresh/missing
+recovery, clipboard/history/relink and save/load, exit zero without warnings.
+Final fixture: .cache/video-check-a0ed177f-46c5-461a-988c-4710e362d69a/Video project.
+Reviewed video-native-preview.png and video-webm-preview.png: real white ball
+fixture pictures, native controls and Close button are visible. Preview disables
+editing/navigation; the accepted inspector placement and native pane styling
+remain visible. Also reviewed the static poster/selection/ruler capture.
+
+Repeated `bash dev/cargo.sh test --locked`: all 62 tests passed, including strict
+MP4 decoding. Final offline build passed warning-free. `bash -n dev/cargo.sh
+dev/verify-container.sh dev/cleanup-development.sh` and `git diff --check` passed.
+
+Fresh process with the final default sink and final fixture passed (exit zero):
+`G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_VIDEO=1 LECTERN_VERIFY_VIDEO_REOPEN=1 LECTERN_VERIFY_PROJECT='/home/sawyer-greaves/repos/Lectern/.cache/video-check-a0ed177f-46c5-461a-988c-4710e362d69a/Video project' ./target/debug/lectern`.
+It verified four posters plus actual decoded MP4 pixels and muted advancing
+playback. No host network disconnection was performed; physical offline restart
+and sound-output testing remain explicit manual acceptance exercises in docs/VIDEO.md.
+
+Math regression command:
+`G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 LECTERN_VERIFY_MATH=1 ./target/debug/lectern`.
+Observed MATH CHECK PASSED and EDITOR CHECK PASSED: equation insertion/editing,
+inline active spans, errors/recovery, macros, clipboard, history and save/reopen.
+Fixtures .cache/milestone4-check-fc4c4a12-feff-44a1-8e97-b8b7f83fa6bd and
+.cache/milestone4-invalid-dd06cd36-70a2-41fe-ba8a-23edb24b4d54.
+
+Final native figure regression:
+`G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_FIGURES=1 ./target/debug/lectern`
+passed with exit zero. Observed 16:9 slide, two preserved object rectangles,
+nine internal resource requests, eight native watch events, FIGURES CHECK PASSED.
+Fixture .cache/milestone5-check-7fd40145-6c53-45f5-823f-198046551265/Linked figure project.
+Manual video acceptance remains pending. docs/VIDEO.md has six specific exercises
+covering local format imports/geometry, playback/settings, preview lifecycle,
+refresh/relink/errors, history/save/offline reopen, and accepted editor regressions.
+Milestone 7/export implementation has not begun; stop for user testing/approval.
+
+Figure cold reopen command also passed exit zero:
+`G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_FIGURES_REOPEN=1 LECTERN_VERIFY_PROJECT='/home/sawyer-greaves/repos/Lectern/.cache/milestone5-check-7fd40145-6c53-45f5-823f-198046551265/Linked figure project' ./target/debug/lectern`.
+Observed FIGURES CHECK PASSED, preserved two rectangles and internal-only resource
+requests. Final code/docs checkpoint is ready for normal commit/push and user
+manual testing; no release publishing or Milestone 7 work is authorized.

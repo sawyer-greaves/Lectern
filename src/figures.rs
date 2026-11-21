@@ -21,13 +21,16 @@ pub type Views = std::collections::BTreeMap<String, View>;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Stamp { len: u64, modified: i64, nanos: i64, changed: i64, changed_nanos: i64, inode: u64 }
 pub fn stamp(path: &Path) -> Result<Stamp, String> {
+    stamp_with_limit(path,MAX_SOURCE_BYTES)
+}
+pub(crate) fn stamp_with_limit(path: &Path, limit: usize) -> Result<Stamp,String> {
     let meta = fs::symlink_metadata(path).map_err(|error| -> String { match error.kind() {
         std::io::ErrorKind::NotFound => "Figure missing — relink or restore its file.".into(),
         std::io::ErrorKind::PermissionDenied => "Cannot read figure — check file permissions.".into(),
         _ => "Cannot inspect figure file.".into(),
     } })?;
     if !meta.is_file() { return Err("Choose a regular image file, not a folder or symbolic link.".into()); }
-    if meta.len() > MAX_SOURCE_BYTES as u64 { return Err("Figure exceeds the 32 MiB file limit.".into()); }
+    if meta.len() > limit as u64 { return Err("Figure exceeds the 32 MiB file limit.".into()); }
     Ok(Stamp { len:meta.len(), modified:meta.mtime(), nanos:meta.mtime_nsec(), changed:meta.ctime(), changed_nanos:meta.ctime_nsec(), inode:meta.ino() })
 }
 
@@ -86,7 +89,7 @@ pub fn load(path: &Path, media: MediaType) -> Result<Image, String> {
 pub fn decode(data: &[u8], media: MediaType) -> Result<Image, String> {
     if data.len() > MAX_SOURCE_BYTES { return Err("Figure exceeds the 32 MiB file limit.".into()); }
     if media == MediaType::Pdf { return crate::pdf_figure::decode(data); }
-    let kind = match media { MediaType::Png => "png", MediaType::Jpeg => "jpeg", MediaType::Svg => "svg", MediaType::Pdf => unreachable!() };
+    let kind = match media { MediaType::Png => "png", MediaType::Jpeg => "jpeg", MediaType::Svg => "svg", MediaType::Pdf => unreachable!(), _ => return Err("Use Add Object → Video for animated media.".into()) };
     // No filename/base URI is supplied. The SVG decoder cannot resolve external
     // files; scripts/markup never enter the slide DOM. Embedded images may render.
     let loader = gdk_pixbuf::PixbufLoader::with_type(kind).map_err(|_| format!("The {kind} image decoder is unavailable."))?;

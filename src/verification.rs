@@ -30,7 +30,7 @@ fn snapshot(window: &adw::ApplicationWindow, filename: &str) -> Result<(), Strin
 
 // GTK may invalidate the widget snapshot before the next frame is drawn.
 // Retry only that transient state; keep missing renderers and I/O failures fatal.
-async fn snapshot_after_frame(window: &adw::ApplicationWindow, filename: &str) -> Result<(),String> {
+pub(crate) async fn snapshot_after_frame(window: &adw::ApplicationWindow, filename: &str) -> Result<(),String> {
     for attempt in 0..50 {
         match snapshot(window,filename) {
             Err(error) if error=="The window has no rendered content" => {

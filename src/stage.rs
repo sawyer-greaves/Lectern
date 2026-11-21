@@ -1,4 +1,4 @@
-use std::{cell::{Cell, RefCell}, collections::BTreeSet, rc::Rc};
+use std::{cell::{Cell, RefCell}, collections::{BTreeSet,BTreeMap}, path::PathBuf, rc::Rc};
 use adw::{gdk, gio, glib, gtk};
 use webkit6::prelude::*;
 use lectern::{model::Deck, render};
@@ -9,11 +9,16 @@ const ORIGIN: &str = "lectern://app/";
 enum Route<'a> {
     Slide(usize),
     Figure(&'a str, &'a str),
+    Media(&'a str,&'a str,&'a str),
     Asset(&'a str, &'static str),
 }
 
 fn route(uri: &str, count: usize) -> Option<Route<'_>> {
     let path = uri.strip_prefix(ORIGIN)?;
+    if let Some(media)=path.strip_prefix("media/") {
+        let (id,file)=media.split_once('/')?;let id=id.strip_prefix("asset-")?;let (revision,extension)=file.rsplit_once('.')?;
+        return (!id.is_empty()&&id.len()<=128&&id.bytes().all(|ch|ch.is_ascii_alphanumeric()||b"-_.".contains(&ch))&&revision.len()==64&&revision.bytes().all(|ch|ch.is_ascii_hexdigit())&&["mp4","gif","webm"].contains(&extension)).then_some(Route::Media(id,revision,extension));
+    }
     if let Some(figure) = path.strip_prefix("figures/") {
         let (id, revision) = figure.split_once('/')?;
         let id = id.strip_prefix("asset-")?;
@@ -43,8 +48,17 @@ fn route(uri: &str, count: usize) -> Option<Route<'_>> {
     Some(Route::Asset(path, mime))
 }
 
-fn respond(request: &webkit6::URISchemeRequest, deck: &Deck, session: &str, figures: &lectern::figures::Views) {
+fn respond(request: &webkit6::URISchemeRequest, deck: &Deck, session: &str, figures: &lectern::figures::Views, media_sources:&BTreeMap<String,PathBuf>) {
     let uri = request.uri().unwrap_or_default();
+    if let Some(Route::Media(id,revision,extension))=route(&uri,deck.slides.len()) {
+        let asset=deck.assets.iter().find(|asset|asset.id==id&&asset.media_type.is_video()&&asset.media_type.extension()==extension&&deck.slides.iter().flat_map(|slide|&slide.elements).any(|element|matches!(&element.content,lectern::model::Content::Video{asset_id,..} if asset_id==id)));
+        if let (Some(asset),Some(path))=(asset,media_sources.get(id)) {
+            if figures.get(id).and_then(|view|view.image.as_ref()).is_some_and(|image|image.revision==revision) {
+                respond_media(request,path.clone(),asset.media_type,revision.to_string());return;
+            }
+        }
+        request.finish_error(&mut glib::Error::new(gio::IOErrorEnum::NotFound,"Video source is unavailable or changed."));return;
+    }
     let result = match route(&uri, deck.slides.len()) {
         Some(Route::Slide(index)) => render::document_with_figures(deck, index, figures)
             .map(|html| (glib::Bytes::from_owned(html.replace("class=\"slide\"", &format!("class=\"slide\" data-session=\"{session}\"")).into_bytes()), "text/html")),
@@ -53,7 +67,7 @@ fn respond(request: &webkit6::URISchemeRequest, deck: &Deck, session: &str, figu
         ).ok().map(|bytes| (bytes, mime)),
         Some(Route::Figure(id,revision)) => figures.get(id).and_then(|view| view.image.as_ref())
             .filter(|image| image.revision == revision).map(|image| (glib::Bytes::from_owned(image.png.clone()),"image/png")),
-        None => None,
+        None | Some(Route::Media(..)) => None,
     };
     if let Some((bytes, mime)) = result {
         let stream = gio::MemoryInputStream::from_bytes(&bytes);
@@ -66,6 +80,8 @@ fn respond(request: &webkit6::URISchemeRequest, deck: &Deck, session: &str, figu
 #[derive(Clone)]
 pub struct Stage {
     pub figures: Rc<RefCell<lectern::figures::Views>>,
+    pub media_sources:Rc<RefCell<BTreeMap<String,PathBuf>>>,
+    pub previewing:Rc<Cell<bool>>,
     pub view: webkit6::WebView,
     pub editing: Rc<Cell<bool>>,
     pub selection: Rc<RefCell<Option<String>>>,
@@ -82,6 +98,31 @@ pub struct Stage {
     deck: Rc<RefCell<Deck>>,
 }
 
+#[link(name="libgio-2.0.so.0",kind="dylib",modifiers="+verbatim")]
+unsafe extern "C" {fn g_unix_input_stream_new(fd:i32,close_fd:i32)->*mut gio::ffi::GInputStream;}
+fn respond_media(request:&webkit6::URISchemeRequest,path:PathBuf,media:lectern::model::MediaType,revision:String) {
+    use std::os::fd::IntoRawFd;use glib::translate::from_glib_full;
+    enum Body { File(std::fs::File,u64), Range(Vec<u8>,u64,u64,u64,bool) }
+    let range=request.http_headers().and_then(|headers|headers.one("Range")).map(|value|value.to_string());let request=request.clone();
+    glib::spawn_future_local(async move {
+        let result=gio::spawn_blocking(move ||->Result<Body,String>{
+            if lectern::video::revision(&lectern::video::stamp(&path)?)?!=revision{return Err("Video changed — refresh its preview.".into());}
+            if let Some(range)=range {let (bytes,start,end,total,partial)=lectern::video::read_range(&path,Some(&range))?;Ok(Body::Range(bytes,start,end,total,partial))}
+            else{let file=lectern::video::open(&path)?;let length=file.metadata().map_err(|_|"Cannot inspect video.")?.len();Ok(Body::File(file,length))}
+        }).await;
+        let result=match result{Ok(value)=>value,Err(_)=>Err("Video reading task stopped.".into())};
+        let body=match result{Ok(body)=>body,Err(error)=>{request.finish_error(&mut glib::Error::new(gio::IOErrorEnum::NotFound,&error));return;}};
+        let headers=webkit6::soup::MessageHeaders::new(webkit6::soup::MessageHeadersType::Response);
+        headers.append("Accept-Ranges","bytes");headers.append("Cache-Control","no-store");
+        let (stream,length,partial)=match body {
+            Body::File(file,length)=>{let stream:gio::InputStream=unsafe{from_glib_full(g_unix_input_stream_new(file.into_raw_fd(),1))};(stream,length,false)},
+            Body::Range(bytes,start,end,total,partial)=>{let length=bytes.len() as u64;headers.append("Content-Range",&format!("bytes {start}-{end}/{total}"));(gio::MemoryInputStream::from_bytes(&glib::Bytes::from_owned(bytes)).upcast(),length,partial)},
+        };
+        headers.append("Content-Length",&length.to_string());
+        let response=webkit6::URISchemeResponse::new(&stream,length as i64);response.set_content_type(media.mime());response.set_status(if partial{206}else{200},None);response.set_http_headers(headers);request.finish_with_response(&response);
+    });
+}
+
 fn sync_appearance(view: &webkit6::WebView) {
     let mode = if adw::StyleManager::default().is_dark() { "dark" } else { "light" };
     view.evaluate_javascript(&format!("document.documentElement.dataset.editorAppearance = '{mode}'"),None,None,gio::Cancellable::NONE, |_| {});
@@ -95,7 +136,8 @@ impl Stage {
         let resource_session = session.clone();
         let figures = Rc::new(RefCell::new(lectern::figures::Views::new()));
         let resource_figures = figures.clone();
-        context.register_uri_scheme("lectern", move |request| respond(request, &content.borrow(), &resource_session.borrow(), &resource_figures.borrow()));
+        let media_sources=Rc::new(RefCell::new(BTreeMap::new()));let resource_media=media_sources.clone();
+        context.register_uri_scheme("lectern", move |request| respond(request, &content.borrow(), &resource_session.borrow(), &resource_figures.borrow(),&resource_media.borrow()));
         if let Some(security) = context.security_manager() {
             security.register_uri_scheme_as_secure("lectern");
             security.register_uri_scheme_as_cors_enabled("lectern");
@@ -110,7 +152,8 @@ impl Stage {
             .allow_modal_dialogs(false)
             .enable_html5_local_storage(false)
             .enable_dns_prefetching(false)
-            .enable_media(false)
+            .enable_media(true)
+            .media_playback_requires_user_gesture(false)
             .enable_media_stream(false)
             .enable_webaudio(false)
             .enable_webgl(false)
@@ -152,7 +195,7 @@ impl Stage {
         view.connect_resource_load_started(move |_, _, request| {
             if let Some(uri) = request.uri() { observed.borrow_mut().insert(uri.to_string()); }
         });
-        let stage = Self { figures, view, editing: Rc::new(Cell::new(false)), selection: Rc::new(RefCell::new(None)),
+        let stage = Self { figures, media_sources, previewing:Rc::new(Cell::new(false)), view, editing: Rc::new(Cell::new(false)), selection: Rc::new(RefCell::new(None)),
             enabled: Rc::new(Cell::new(false)), session, handler: Rc::new(RefCell::new(None)), selected, ready, navigating: Rc::new(Cell::new(false)), failed, epoch: Rc::new(Cell::new(0)), requests, status: status.clone(), deck };
         let weak_view = stage.view.downgrade();
         let session = stage.session.clone();
@@ -284,7 +327,7 @@ impl Stage {
 
     pub fn begin_document(&self) {
         self.selection.borrow_mut().take();
-        self.editing.set(false);
+        self.editing.set(false);self.previewing.set(false);self.media_sources.borrow_mut().clear();
         self.epoch.set(self.epoch.get().wrapping_add(1));
         self.view.stop_loading();
         self.ready.set(false);
@@ -294,7 +337,7 @@ impl Stage {
     pub fn show(&self, index: usize) -> bool {
         if index >= self.deck.borrow().slides.len() { return false; }
         if self.selected.get() != index { self.selection.borrow_mut().take(); }
-        self.editing.set(false);
+        self.editing.set(false);self.previewing.set(false);
         *self.session.borrow_mut() = lectern::model::new_id();
         self.selected.set(index);
         self.navigating.set(true);
@@ -448,6 +491,9 @@ mod tests {
         assert_eq!(route("lectern://app/stage/verify.js", 3), None);
         let uri = format!("lectern://app/figures/asset-figure-id/{}.png","a".repeat(64));
         assert!(matches!(route(&uri,3),Some(Route::Figure("figure-id",_))));
+        let media=format!("lectern://app/media/asset-video-id/{}.mp4","b".repeat(64));
+        assert!(matches!(route(&media,3),Some(Route::Media("video-id",_,"mp4"))));
+        for path in ["asset-id/bad.mp4","asset-id/file:///etc/passwd","asset-id/../secret.mp4","asset-id/abc.mp4?path=/etc/passwd"] {assert_eq!(route(&format!("lectern://app/media/{path}"),3),None);}
         for path in ["../secret/a.png","id/file:///etc/passwd","id/bad.png","/bad.png"] {
             assert_eq!(route(&format!("lectern://app/figures/{path}"),3),None);
         }

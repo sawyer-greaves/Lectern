@@ -63,6 +63,7 @@ pub enum Request {
     Rect { id: String, rect: crate::model::Rect },
     Text { id: String, text: String },
     Editing { active: bool },
+    Playback { active: bool },
     CancelEditing,
     Undo, Redo, Delete, Previous, Next,
 }

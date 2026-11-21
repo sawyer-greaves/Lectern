@@ -37,7 +37,9 @@ elif name == "podman":
     elif args[:2] == ["container", "ls"]:
         print(os.environ.get("MOCK_CONTAINERS", ""), end="")
     elif args[:2] == ["image", "exists"]:
-        if "lectern-dev:milestone5-pdf" in args[-1]:
+        if "lectern-dev:video" in args[-1]:
+            variable, default = "MOCK_MEDIA_IMAGE_EXISTS", "1"
+        elif "lectern-dev:milestone5-pdf" in args[-1]:
             variable, default = "MOCK_PDF_IMAGE_EXISTS", "1"
         elif "lectern-dev:milestone1" in args[-1]:
             variable, default = "MOCK_WEBKIT_IMAGE_EXISTS", "1"
@@ -48,7 +50,9 @@ elif name == "podman":
         sys.exit(int(os.environ.get(variable, default)))
     elif args[:2] == ["image", "inspect"]:
         if "Labels" in args[3]:
-            if "lectern-dev:milestone5-pdf" in args[-1]:
+            if "lectern-dev:video" in args[-1]:
+                role = "development-media"
+            elif "lectern-dev:milestone5-pdf" in args[-1]:
                 role = "development-pdf"
             elif "lectern-dev:milestone1" in args[-1]:
                 role = "development-webkit"
@@ -217,6 +221,15 @@ class CleanupSafetyTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         removals = [call[-1] for call in self.calls() if call[:3] == ["podman", "image", "rm"]]
         self.assertEqual(removals, ["localhost/lectern-dev:milestone5-pdf", "localhost/lectern-dev:milestone1",
+                                   "localhost/lectern-agent:milestone0", "localhost/lectern-dev:milestone0"])
+
+    def test_media_image_precedes_pdf_parent_and_preserves_shared_base(self):
+        result = self.run_script("--apply", "--remove-image", MOCK_MEDIA_IMAGE_EXISTS="0", MOCK_PDF_IMAGE_EXISTS="0",
+                                 MOCK_WEBKIT_IMAGE_EXISTS="0", MOCK_AGENT_IMAGE_EXISTS="0",
+                                 confirmation="REMOVE LECTERN DEVELOPMENT TOOLS")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        removals = [call[-1] for call in self.calls() if call[:3] == ["podman", "image", "rm"]]
+        self.assertEqual(removals, ["localhost/lectern-dev:video", "localhost/lectern-dev:milestone5-pdf", "localhost/lectern-dev:milestone1",
                                    "localhost/lectern-agent:milestone0", "localhost/lectern-dev:milestone0"])
 
 

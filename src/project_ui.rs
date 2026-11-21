@@ -3,6 +3,7 @@ use std::{cell::{Cell, RefCell}, path::PathBuf, rc::Rc};
 use adw::{gio, glib, gtk, prelude::*};
 use lectern::{object_clipboard::{self, ObjectCopy}, editor::{History, Request}, model::{AssetSource, Content, Deck, Element, Operation, Rect, Slide, new_id}, project::{self, Loaded, Location}};
 use crate::workspace::Workspace;
+use webkit6::prelude::WebViewExt;
 
 enum Command { New, Open, Save, SaveAs, Rename, Close, OpenPath(PathBuf) }
 
@@ -42,7 +43,7 @@ impl ProjectWindow {
         let saved = RefCell::new(data.clone());
         let deck = Rc::new(RefCell::new(data));
         let workspace = Workspace::new(deck.clone());
-        let figure_links = crate::figure_links::Links::new(workspace.stage.figures.clone());
+        let figure_links = crate::figure_links::Links::new(workspace.stage.figures.clone(),workspace.stage.media_sources.clone());
         let title = adw::WindowTitle::new("", "");
         let headers = std::array::from_fn(|_| adw::HeaderBar::new());
         let app_heading = gtk::Label::new(Some("Lectern")); app_heading.add_css_class("heading");
@@ -270,14 +271,18 @@ impl ProjectWindow {
         });
         for (button,relink) in [(workspace.inspector.add_figure.clone(),false),(workspace.inspector.relink.clone(),true)] {
             let weak = Rc::downgrade(self);
-            button.connect_clicked(move |_| { if let Some(this) = weak.upgrade() { this.choose_figure(relink); } });
+            button.connect_clicked(move |_| { if let Some(this) = weak.upgrade() {
+                if relink && this.selected().is_some_and(|(_,element)|matches!(element.content,Content::Video {..})){this.choose_video(true);}else{this.choose_figure(relink);}
+            } });
         }
+        let weak = Rc::downgrade(self);
+        workspace.inspector.add_video.connect_clicked(move |_| {if let Some(this)=weak.upgrade(){this.choose_video(false);}});
         let weak = Rc::downgrade(self);
         workspace.inspector.fit_figure.connect_clicked(move |_| {
             let Some(this) = weak.upgrade() else { return; };
             if !this.can_edit() { return; }
             let Some((slide_id,element)) = this.selected() else { return; };
-            let Content::Figure {asset_id} = &element.content else { return; };
+            let (Content::Figure {asset_id} | Content::Video {asset_id,..}) = &element.content else { return; };
             let rect = this.figure_links.views.borrow().get(asset_id).and_then(|view|view.image.as_ref())
                 .map(|image|lectern::figures::fitted_rect(image.width,image.height,element.rect));
             if let Some(rect) = rect { this.apply_edit(Operation::SetRect {slide_id,element_id:element.id,rect}); }
@@ -389,7 +394,8 @@ impl ProjectWindow {
 
     fn refresh_figure_inspector(&self) {
         let Some((_,element)) = self.selected() else { return; };
-        let Content::Figure {asset_id} = element.content else { return; };
+        let is_video=matches!(element.content,Content::Video {..});
+        let (Content::Figure {asset_id} | Content::Video {asset_id,..}) = element.content else { return; };
         let data = self.deck.borrow();
         let Some(asset) = data.assets.iter().find(|asset| asset.id == asset_id) else { return; };
         let source = match &asset.source { AssetSource::External {path} => path.clone(), AssetSource::Project {path} => format!("Project: {path}") };
@@ -397,8 +403,13 @@ impl ProjectWindow {
         let view = views.get(&asset_id);
         let message = view.filter(|view| view.image.is_none()).map(|view| view.message.as_str()).unwrap_or("Linked figure · updates automatically");
         let inspector = self.workspace.borrow().inspector.clone();
+        if is_video {
+            let gif=asset.media_type==lectern::model::MediaType::Gif;
+            inspector.video_loop.set_visible(!gif);inspector.video_muted.set_visible(!gif);
+            inspector.video_hint.set_label(if gif {"GIF preview uses the file's original timing and repeat settings. Thumbnails show its first frame."}else{"Select Preview video on the canvas to play. Thumbnails show the first frame; editing and navigation resume after closing preview."});
+        }
         inspector.figure_source.set_label(&source); inspector.figure_source.set_tooltip_text(Some(&source));
-        inspector.figure_status.set_label(message);
+        inspector.figure_status.set_label(if is_video && view.is_some_and(|view|view.image.is_some()) {"Linked video · first-frame poster · updates automatically"}else{message});
         let padded = view.and_then(|view|view.image.as_ref()).is_some_and(|image| {
             let fitted = lectern::figures::fitted_rect(image.width,image.height,element.rect);
             (fitted.width-element.rect.width).abs() > 0.01 || (fitted.height-element.rect.height).abs() > 0.01
@@ -409,27 +420,29 @@ impl ProjectWindow {
     pub fn figures_busy(&self) -> bool { self.figure_links.is_busy() }
     pub fn figure_event_count(&self) -> u64 { self.figure_links.event_count() }
 
-    pub async fn set_figure_path(self: &Rc<Self>, path: PathBuf, relink: bool) -> Result<(),String> {
+    pub async fn set_figure_path(self: &Rc<Self>, path: PathBuf, relink: bool) -> Result<(),String> {self.set_linked_path(path,relink,false).await}
+    pub async fn set_video_path(self: &Rc<Self>, path: PathBuf, relink: bool) -> Result<(),String> {self.set_linked_path(path,relink,true).await}
+    async fn set_linked_path(self: &Rc<Self>, path: PathBuf, relink: bool, video:bool) -> Result<(),String> {
         self.commit_inspector(false);
         if !self.can_edit() || self.workspace.borrow().inspector.pending.get() { return Err("Finish the current edit before linking a figure.".into()); }
         let index = self.workspace.borrow().stage.index();
         let slide_id = self.deck.borrow().slides[index].id.clone();
         let target = if relink {
-            Some(self.selected().filter(|(_,element)| matches!(element.content,Content::Figure {..})).ok_or("Select a figure to relink.")?.1)
+            Some(self.selected().filter(|(_,element)| matches!(element.content,Content::Figure {..}) && !video || matches!(element.content,Content::Video {..}) && video).ok_or(if video {"Select a video to relink."}else{"Select a figure to relink."})?.1)
         } else { None };
         let directory = self.location.borrow().as_ref().map(|location| location.directory.clone());
-        let asset = lectern::figures::asset_for_path(&path,directory.as_deref())?;
+        let asset = if video {lectern::video::asset_for_path(&path,directory.as_deref())?} else {lectern::figures::asset_for_path(&path,directory.as_deref())?};
         let resolved = lectern::figures::resolve(&asset,directory.as_deref())?;
         self.busy.set(true); self.refresh();
         let media = asset.media_type;
-        let loaded = io(move || lectern::figures::load(&resolved,media)).await;
+        let loaded = io(move || if video {lectern::video::load(&resolved,media)} else {lectern::figures::load(&resolved,media)}).await;
         self.busy.set(false); self.refresh();
         let image = loaded?;
         let (operation,id) = if let Some(element) = target {
-            (Operation::RelinkFigure {slide_id,element_id:element.id.clone(),asset:asset.clone()},element.id)
+            (if video {Operation::RelinkVideo {slide_id,element_id:element.id.clone(),asset:asset.clone()}}else{Operation::RelinkFigure {slide_id,element_id:element.id.clone(),asset:asset.clone()}},element.id)
         } else {
-            let element = Element {id:new_id(),rect:lectern::figures::initial_rect(&image,&self.deck.borrow()),content:Content::Figure {asset_id:asset.id.clone()}};
-            let id = element.id.clone(); (Operation::AddFigure {slide_id,element,asset:asset.clone()},id)
+            let element = Element {id:new_id(),rect:lectern::figures::initial_rect(&image,&self.deck.borrow()),content:if video {Content::Video {asset_id:asset.id.clone(),playback:Default::default()}}else{Content::Figure {asset_id:asset.id.clone()}}};
+            let id = element.id.clone(); (if video {Operation::AddVideo {slide_id,element,asset:asset.clone()}}else{Operation::AddFigure {slide_id,element,asset:asset.clone()}},id)
         };
         let changed = self.history.borrow_mut().apply(&mut self.deck.borrow_mut(),operation)?;
         if changed {
@@ -465,6 +478,22 @@ impl ProjectWindow {
                 Err(error) => Err(format!("Could not choose a figure: {error}")),
             };
             if let Err(error) = result { this.message("Figure was not linked",&error).await; }
+        });
+    }
+
+    fn choose_video(self:&Rc<Self>, relink:bool) {
+        self.commit_inspector(false);if !self.can_edit()||self.workspace.borrow().inspector.pending.get(){return;}
+        self.busy.set(true);self.refresh();let this=self.clone();
+        glib::spawn_future_local(async move {
+            let filter=gtk::FileFilter::new();filter.set_name(Some("Video · MP4, GIF, WebM"));for suffix in ["mp4","m4v","gif","webm"]{filter.add_suffix(suffix);}
+            let filters=gio::ListStore::new::<gtk::FileFilter>();filters.append(&filter);
+            let dialog=gtk::FileDialog::builder().title(if relink{"Relink video"}else{"Link video / animated GIF"}).modal(true).filters(&filters).build();
+            let result=dialog.open_future(Some(&this.window)).await;this.busy.set(false);this.refresh();
+            match result {
+                Ok(file)=>{let result=match file.path(){Some(path)=>this.set_video_path(path,relink).await,None=>Err("Choose a local video file.".into())};if let Err(error)=result{this.message("Video was not linked",&error).await;}},
+                Err(error) if error.matches(gtk::DialogError::Dismissed)||error.matches(gtk::DialogError::Cancelled)=>(),
+                Err(error)=>this.message("Cannot choose video",&error.to_string()).await,
+            }
         });
     }
 
@@ -535,7 +564,7 @@ impl ProjectWindow {
     fn commit_inspector(self: &Rc<Self>, explicit: bool) {
         let inspector = self.workspace.borrow().inspector.clone();
         let stage = self.workspace.borrow().stage.clone();
-        if self.busy.get() || stage.editing.get() || stage.is_navigating()
+        if self.busy.get() || stage.editing.get() || stage.previewing.get() || stage.is_navigating()
             || self.workspace.borrow().frozen.is_visible() || self.workspace.borrow().cover.is_visible()
             || (!explicit && !inspector.pending.get()) { return; }
         let Some((slide_id, mut element)) = self.selected() else { return; };
@@ -562,11 +591,13 @@ impl ProjectWindow {
 
     fn can_edit(&self) -> bool {
         let workspace = self.workspace.borrow();
-        !self.busy.get() && workspace.prepared.get() && workspace.stage.is_ready() && !workspace.stage.editing.get()
+        !self.busy.get() && workspace.prepared.get() && workspace.stage.is_ready() && !workspace.stage.editing.get() && !workspace.stage.previewing.get()
     }
 
     fn editor_request(self: &Rc<Self>, request: Request) {
         if self.busy.get() || !self.workspace.borrow().prepared.get() { return; }
+        if let Request::Playback {active}=request {self.workspace.borrow().stage.previewing.set(active);self.refresh();return;}
+        if self.workspace.borrow().stage.previewing.get(){return;}
         if let Request::Editing { active } = request {
             if active && self.text_session.borrow().is_none() {
                 *self.text_session.borrow_mut() = Some(self.deck.borrow().clone());
@@ -639,7 +670,7 @@ impl ProjectWindow {
                 let next = if matches!(request, Request::Next) { (index + 1).min(self.deck.borrow().slides.len() - 1) } else { index.saturating_sub(1) };
                 workspace.slides.select_row(workspace.slides.row_at_index(next as i32).as_ref());
             }
-            Request::Editing { .. } | Request::CancelEditing => (),
+            Request::Editing { .. } | Request::CancelEditing | Request::Playback {..} => (),
         }
     }
 
@@ -755,7 +786,7 @@ impl ProjectWindow {
     fn refresh(&self) {
         self.refresh_figure_inspector();
         let workspace = self.workspace.borrow();
-        let editing = workspace.stage.editing.get();
+        let editing = workspace.stage.editing.get() || workspace.stage.previewing.get();
         workspace.root.set_sensitive(!self.busy.get());
         workspace.inspector.root.set_sensitive(!editing && !workspace.frozen.is_visible());
         workspace.slides.set_sensitive(!editing && workspace.prepared.get());
@@ -819,6 +850,13 @@ impl ProjectWindow {
     }
 
     fn start(self: &Rc<Self>, command: Command) {
+        let stage=self.workspace.borrow().stage.clone();
+        if stage.previewing.get(){
+            let this=self.clone();
+            stage.view.evaluate_javascript("window.closeMediaPreview?.()",None,None,gio::Cancellable::NONE,move |_|{
+                this.workspace.borrow().stage.previewing.set(false);this.start(command);
+            });return;
+        }
         self.commit_inspector(false);
         if self.workspace.borrow().stage.editing.get() {
             self.workspace.borrow().stage.status().set_label("Finish or cancel text editing before continuing.");

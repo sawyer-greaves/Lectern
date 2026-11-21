@@ -8,6 +8,7 @@ struct Seen { asset: LinkedAsset, path: Result<PathBuf,String>, stamp: Result<St
 
 pub struct Links {
     pub views: Rc<RefCell<Views>>,
+    media_sources: Rc<RefCell<BTreeMap<String,PathBuf>>>,
     desired: RefCell<(Vec<LinkedAsset>, Option<PathBuf>)>,
     seen: RefCell<BTreeMap<String,Seen>>,
     monitors: RefCell<Vec<gio::FileMonitor>>,
@@ -18,8 +19,8 @@ pub struct Links {
     events: Rc<Cell<u64>>,
 }
 impl Links {
-    pub fn new(views: Rc<RefCell<Views>>) -> Rc<Self> {
-        Rc::new(Self { views, desired:RefCell::new((Vec::new(),None)), seen:RefCell::new(BTreeMap::new()),
+    pub fn new(views: Rc<RefCell<Views>>, media_sources:Rc<RefCell<BTreeMap<String,PathBuf>>>) -> Rc<Self> {
+        Rc::new(Self { views, media_sources, desired:RefCell::new((Vec::new(),None)), seen:RefCell::new(BTreeMap::new()),
             monitors:RefCell::new(Vec::new()), invalidated:Rc::new(Cell::new(true)), busy:Cell::new(false),generation:Cell::new(0),changed:Cell::new(false),events:Rc::new(Cell::new(0)) })
     }
     pub fn is_loading(&self) -> bool { self.busy.get() }
@@ -55,9 +56,10 @@ impl Links {
     /// missing/replaced parent directories and filesystems with limited watches.
     pub fn poll(self: &Rc<Self>, deck: &Deck, directory: Option<PathBuf>) {
         let mut used: BTreeSet<&str> = deck.slides.iter().flat_map(|slide| &slide.elements)
-            .filter_map(|element| if let Content::Figure {asset_id} = &element.content {Some(asset_id.as_str())} else {None}).collect();
+            .filter_map(|element| if let Content::Figure {asset_id} | Content::Video {asset_id,..} = &element.content {Some(asset_id.as_str())} else {None}).collect();
         if let Some(id) = deck.template.logo_asset_id.as_deref() { used.insert(id); }
         let assets: Vec<_> = deck.assets.iter().filter(|asset| used.contains(asset.id.as_str())).cloned().collect();
+        *self.media_sources.borrow_mut()=assets.iter().filter(|asset|asset.media_type.is_video()).filter_map(|asset|figures::resolve(asset,directory.as_deref()).ok().map(|path|(asset.id.clone(),path))).collect();
         let desired = (assets.clone(),directory.clone());
         if *self.desired.borrow() != desired {
             self.generation.set(self.generation.get().wrapping_add(1));
@@ -87,11 +89,11 @@ impl Links {
                 let mut budget: usize = sizes.values().sum();
                 for asset in assets {
                     let path = figures::resolve(&asset,directory.as_deref());
-                    let stamp = path.as_ref().map_err(Clone::clone).and_then(|path| figures::stamp(path));
+                    let stamp = path.as_ref().map_err(Clone::clone).and_then(|path| if asset.media_type.is_video(){lectern::video::stamp(path)}else{figures::stamp(path)});
                     let seen = Seen {asset:asset.clone(),path:path.clone(),stamp:stamp.clone()};
                     if !force && previous.get(&asset.id) == Some(&seen) { continue; }
                     budget = budget.saturating_sub(sizes.remove(&asset.id).unwrap_or(0));
-                    let loaded = stamp.and_then(|_| path.and_then(|path| figures::load(&path,asset.media_type)));
+                    let loaded = stamp.and_then(|_| path.and_then(|path| if asset.media_type.is_video(){lectern::video::load(&path,asset.media_type)}else{figures::load(&path,asset.media_type)}));
                     let view = match loaded {
                         Ok(image) if budget + image.png.len() <= figures::MAX_CACHE_BYTES => {
                             budget += image.png.len(); View { image:Some(image),message:String::new() }
