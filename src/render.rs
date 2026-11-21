@@ -7,17 +7,48 @@ pub fn escape(text: &str) -> String {
         .replace('"', "&quot;").replace('\'', "&#39;")
 }
 
-/// Deliberately small syntax: **bold**, *italic*, `code`, and newlines.
+/// Deliberately small syntax: **bold**, *italic*, `code`, $math$, and newlines.
 /// Raw HTML and links stay literal. Unmatched delimiters stay literal too.
 fn inline_markdown(source: &str) -> String { inline_at_depth(source, 0) }
+fn math_end(source: &str) -> Option<usize> {
+    source.char_indices().find(|(i, ch)| *ch == '$'
+        && source[..*i].bytes().rev().take_while(|ch| *ch == b'\\').count() % 2 == 0)
+        .map(|(i, _)| i).filter(|end| *end > 0 && !source[..*end].contains('\n') && !source[*end..].starts_with("$$"))
+}
+fn closing_marker(source: &str, marker: &str) -> Option<usize> {
+    if marker == "`" { return source.find(marker); }
+    let mut offset = 0;
+    while offset < source.len() {
+        let rest = &source[offset..];
+        if rest.starts_with(marker) { return Some(offset); }
+        let skip = if rest.starts_with("\\$") || rest.starts_with("$$") { Some(2) }
+            else if let Some(after) = rest.strip_prefix('$') { math_end(after).map(|end| end+2) }
+            else if let Some(after) = rest.strip_prefix('`') { after.find('`').map(|end| end+2) }
+            else { None };
+        offset += skip.unwrap_or_else(|| rest.chars().next().unwrap().len_utf8());
+    }
+    None
+}
 fn inline_at_depth(source: &str, depth: usize) -> String {
     if depth > 8 { return escape(source); }
     let mut result = String::new();
     let mut rest = source;
     while !rest.is_empty() {
+        if rest.starts_with("\\$") {
+            result.push('$'); rest = &rest[2..]; continue;
+        }
+        if rest.starts_with("$$") {
+            result.push_str("$$"); rest = &rest[2..]; continue;
+        }
+        if let Some(after) = rest.strip_prefix('$') {
+            if let Some(end) = math_end(after) {
+                result.push_str(&format!("<span class=\"inline-math\" data-equation=\"{}\" data-display=\"false\"></span>", escape(&after[..end])));
+                rest = &after[end+1..]; continue;
+            }
+        }
         let marker = ["***", "**", "*", "`"].into_iter().find(|marker| rest.starts_with(marker));
         if let Some(marker) = marker {
-            if let Some(end) = rest[marker.len()..].find(marker).filter(|end| *end > 0) {
+            if let Some(end) = closing_marker(&rest[marker.len()..], marker).filter(|end| *end > 0) {
                 let content = &rest[marker.len()..marker.len() + end];
                 let tag = match marker { "**" | "***" => "strong", "*" => "em", _ => "code" };
                 let content = if marker == "`" { escape(content) } else { inline_at_depth(content, depth+1) };

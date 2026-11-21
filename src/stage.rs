@@ -20,7 +20,7 @@ fn route(uri: &str, count: usize) -> Option<Route<'_>> {
     }
     let mime = match path {
         "stage/stage.css" | "vendor/katex/katex.min.css" => "text/css",
-        "stage/stage.js" | "stage/inline-editor.js" | "vendor/katex/katex.min.js" => "application/javascript",
+        "stage/stage.js" | "stage/math.js" | "stage/inline-editor.js" | "vendor/katex/katex.min.js" => "application/javascript",
         _ => {
             let name = path.strip_prefix("vendor/katex/fonts/KaTeX_")?;
             if name.contains("..") || !name.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)) {

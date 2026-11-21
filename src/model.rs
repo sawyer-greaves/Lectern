@@ -119,6 +119,7 @@ pub enum AssetSource { Project { path: String }, External { path: String } }
 
 #[derive(Clone, Debug)]
 pub enum Operation {
+    SetMathMacros { macros: BTreeMap<String, String> },
     SetDefaultFont { family: String },
     Paste { slide_id: String, element: Element, assets: Vec<LinkedAsset>, macros: BTreeMap<String,String> },
     Replace { slide_id: String, element: Element },
@@ -148,6 +149,21 @@ pub fn valid_color(value: &str) -> bool {
 }
 
 pub fn default_font() -> String { "Adwaita Sans".into() }
+/// One definition per line; split only at the first equals sign (LaTeX may use =).
+pub fn parse_math_macros(source: &str) -> Result<BTreeMap<String, String>, String> {
+    if source.len() > 256 * 8322 { return Err("Macro definitions are too long.".into()); }
+    let mut macros = BTreeMap::new();
+    for (index, line) in source.lines().enumerate() {
+        if line.trim().is_empty() { continue; }
+        let (name, value) = line.split_once('=').ok_or_else(|| format!("Line {}: use \\name = definition.", index+1))?;
+        let name = name.trim(); let value = value.trim();
+        if macros.insert(name.to_string(), value.to_string()).is_some() {
+            return Err(format!("Line {}: duplicate macro {name}.", index+1));
+        }
+    }
+    let mut deck = Deck::blank(); deck.math_macros = macros.clone(); deck.validate()?;
+    Ok(macros)
+}
 pub fn valid_font(family: &str) -> bool {
     !family.is_empty() && family.len() <= 128 && family.trim() == family
         && family.chars().all(|ch| ch.is_alphanumeric() || " -_.".contains(ch))
@@ -214,7 +230,12 @@ impl Deck {
         if self.template.logo_asset_id.as_deref().is_some_and(|id| !asset_exists(id)) {
             return Err("The template references an unknown logo asset.".into());
         }
-        for (name, value) in &self.math_macros { text(name, 128, "Macro name")?; text(value, 8192, "Macro definition")?; }
+        for (name, value) in &self.math_macros {
+            text(name, 128, "Macro name")?; text(value, 8192, "Macro definition")?;
+            if !name.starts_with('\\') || name.len() < 2 || !name[1..].bytes().all(|ch| ch.is_ascii_alphabetic()) {
+                return Err("Macro names must be a backslash followed by letters, such as \\R.".into());
+            }
+        }
         let mut elements = 0;
         for slide in &self.slides {
             add_id(&slide.id)?;
@@ -259,6 +280,7 @@ impl Deck {
     pub fn apply(&mut self, operation: Operation) -> Result<(), String> {
         let mut candidate = self.clone();
         match operation {
+            Operation::SetMathMacros { macros } => candidate.math_macros = macros,
             Operation::SetDefaultFont { family } => candidate.default_font = family,
             Operation::Paste { slide_id, element, assets, macros } => {
                 for (name,value) in macros {

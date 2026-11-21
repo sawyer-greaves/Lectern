@@ -129,7 +129,7 @@ pub fn run(window: &adw::ApplicationWindow, workspace: Workspace, failed: Rc<Cel
                         gtk::gdk::ModifierType::empty(), count);
                 }
                 2 => {
-                    crate::navigation::select(&slides, gtk::gdk::Key::Right,
+                    crate::navigation::select(&slides, gtk::gdk::Key::End,
                         gtk::gdk::ModifierType::empty(), count);
                 }
                 _ => {
@@ -222,6 +222,15 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
         // Let ordered bridge messages reach the GTK main loop before inspecting state.
         glib::timeout_future(Duration::from_millis(200)).await;
         Ok(())
+    }
+    fn find_widget<T: IsA<gtk::Widget> + glib::object::ObjectType>(widget: &gtk::Widget) -> Option<T> {
+        if let Ok(found) = widget.clone().downcast::<T>() { return Some(found); }
+        let mut child = widget.first_child();
+        while let Some(widget) = child {
+            if let Some(found) = find_widget::<T>(&widget) { return Some(found); }
+            child = widget.next_sibling();
+        }
+        None
     }
     let controller = controller.clone();
     glib::spawn_future_local(async move {
@@ -612,6 +621,107 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
             }
             if !verified { return Err("Geometry verification timed out".into()); }
             snapshot_after_frame(&controller.window, "milestone3").await?;
+
+            // Milestone 4: real native creation/property controls and bundled renderer.
+            let add_slide = controller.workspace.borrow().inspector.add_slide.clone(); add_slide.emit_clicked(); wait(&controller).await?;
+            let add_equation = controller.workspace.borrow().inspector.add_equation.clone(); add_equation.emit_clicked(); wait(&controller).await?;
+            let equation_id = controller.workspace.borrow().stage.selection.borrow().clone();
+            let macros_button = controller.workspace.borrow().inspector.macros.clone(); macros_button.emit_clicked();
+            glib::timeout_future(Duration::from_millis(300)).await;
+            let dialog = controller.window.visible_dialog().and_then(|dialog| dialog.downcast::<adw::AlertDialog>().ok()).ok_or("Macro dialog did not open")?;
+            let fields = dialog.extra_child().ok_or("Macro fields missing")?;
+            let source = find_widget::<gtk::TextView>(&fields).ok_or("Macro editor missing")?;
+            let baseline = controller.deck_snapshot();
+            source.buffer().set_text("R = broken");
+            if dialog.is_response_enabled("apply") || controller.deck_snapshot() != baseline { return Err("Malformed macro draft changed the model or allowed Apply".into()); }
+            source.buffer().set_text("\\R = \\mathbb{R}\n\\vect = \\mathbf{#1}");
+            if !dialog.is_response_enabled("apply") { return Err("Corrected macro draft did not recover".into()); }
+            dialog.emit_by_name::<()>("response", &[&"apply"]); dialog.close(); wait(&controller).await?;
+            if *controller.workspace.borrow().stage.selection.borrow() != equation_id {
+                return Err("Macro preview refresh lost equation selection".into());
+            }
+            {
+                let inspector = controller.workspace.borrow().inspector.clone();
+                if !inspector.math_fields.is_visible() || inspector.text_fields.is_visible() { return Err("Equation inspector fields missing".into()); }
+                inspector.latex.grab_focus(); inspector.latex.buffer().set_text(r"\vect{x} \in \R^n");
+                inspector.caption.grab_focus();
+            }
+            wait(&controller).await?;
+            script(&controller, "if (!document.querySelector('[data-equation] .katex-mathml math') || document.querySelector('.math-error')) throw new Error('Custom macro did not render'); return true;").await?;
+            let valid = controller.deck_snapshot();
+            {
+                let inspector = controller.workspace.borrow().inspector.clone();
+                inspector.latex.grab_focus(); inspector.latex.buffer().set_text(""); inspector.caption.grab_focus();
+            }
+            wait(&controller).await?;
+            script(&controller,"if (document.documentElement.dataset.renderState !== 'ready' || document.querySelector('.math-error')) throw new Error('Empty equation blocked editing'); return true;").await?;
+            controller.window.lookup_action("undo").unwrap().activate(None); wait(&controller).await?;
+            if controller.deck_snapshot() != valid { return Err("Undo empty source did not restore equation".into()); }
+            {
+                let inspector = controller.workspace.borrow().inspector.clone();
+                inspector.latex.grab_focus(); inspector.latex.buffer().set_text(r"\frac{"); inspector.caption.grab_focus();
+            }
+            wait(&controller).await?;
+            script(&controller, "if (!/expected/i.test(document.querySelector('.math-error')?.textContent || '') || document.documentElement.dataset.renderState !== 'ready') throw new Error('Bad math blocked editing or lacked useful feedback'); return true;").await?;
+            let mut broken = controller.deck_snapshot(); broken.title = format!("milestone4-invalid-{}",lectern::model::new_id());
+            let broken_saved = lectern::project::create_named(parent,&broken)?;
+            if lectern::project::load(&broken_saved.location.directory)?.deck != broken { return Err("Invalid equation source was lost on reopen".into()); }
+            controller.window.lookup_action("undo").unwrap().activate(None); wait(&controller).await?;
+            if controller.deck_snapshot() != valid { return Err("Undo did not recover valid equation".into()); }
+            controller.window.lookup_action("redo").unwrap().activate(None); wait(&controller).await?;
+            script(&controller,"if (!document.querySelector('.math-error')) throw new Error('Redo lost invalid equation feedback'); return true;").await?;
+            controller.window.lookup_action("undo").unwrap().activate(None); wait(&controller).await?;
+            controller.window.lookup_action("copy-object").unwrap().activate(None);
+            controller.window.lookup_action("paste-object").unwrap().activate(None); wait(&controller).await?;
+            if controller.deck_snapshot().slides.last().unwrap().elements.len() != 2 { return Err("Equation clipboard failed".into()); }
+            controller.window.lookup_action("undo").unwrap().activate(None); wait(&controller).await?;
+            let add_text = controller.workspace.borrow().inspector.add.clone(); add_text.emit_clicked(); wait(&controller).await?;
+            {
+                let inspector = controller.workspace.borrow().inspector.clone();
+                inspector.text.grab_focus(); inspector.text.buffer().set_text(r"**Space** $\R^n$ and $\vect{x}$; `literal $code$`");
+                inspector.rect[1].grab_focus();
+            }
+            wait(&controller).await?;
+            {
+                let inspector = controller.workspace.borrow().inspector.clone();
+                inspector.rect[1].set_text("410"); inspector.color.grab_focus();
+            }
+            wait(&controller).await?;
+            script(&controller, r#"
+                const text = document.querySelector('.text-element');
+                if (text.querySelectorAll('.inline-math .katex').length !== 2 || text.querySelector('code').textContent !== 'literal $code$') throw new Error('Inline macro rendering/code protection failed');
+                text.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,clientX:250,clientY:250}));
+                return true;
+            "#).await?;
+            script(&controller, r#"
+                const editor = window.activeTextEditor, source = editor.value, start = source.indexOf('$')+1;
+                editor.select(start);
+                if (!editor.root.textContent.includes(source.slice(start-1,source.indexOf('$',start)+1))) throw new Error('Active math source did not appear');
+                editor.select(source.length);
+                if (editor.root.querySelectorAll('.math-preview .katex').length !== 2 || editor.root.querySelector('.md-syntax')) throw new Error('Inactive math/Markdown markers did not hide');
+                editor.select(start);
+                editor.root.dispatchEvent(new InputEvent('beforeinput',{bubbles:true,cancelable:true,inputType:'insertText',data:'x+'}));
+                window.finishTextEditing(); return true;
+            "#).await?;
+            wait(&controller).await?;
+            let inline_edited = controller.deck_snapshot();
+            controller.window.lookup_action("undo").unwrap().activate(None); wait(&controller).await?;
+            if controller.deck_snapshot() == inline_edited { return Err("Inline math edit lacked undo".into()); }
+            controller.window.lookup_action("redo").unwrap().activate(None); wait(&controller).await?;
+            if controller.deck_snapshot() != inline_edited { return Err("Inline math redo differed".into()); }
+            let before_macros = controller.deck_snapshot();
+            controller.apply_math_macros("\\R = \\mathbb{C}\n\\vect = \\mathbf{#1}")?; wait(&controller).await?;
+            controller.window.lookup_action("undo").unwrap().activate(None); wait(&controller).await?;
+            if controller.deck_snapshot() != before_macros { return Err("Macro change was not one undo step".into()); }
+            let mut deck = controller.deck_snapshot(); deck.title = format!("milestone4-check-{}",lectern::model::new_id());
+            let saved = lectern::project::create_named(parent,&deck)?;
+            if lectern::project::load(&saved.location.directory)?.deck != deck { return Err("Math save/reopen differed".into()); }
+            let checked = std::process::Command::new(std::env::current_exe().map_err(|error| error.to_string())?)
+                .arg("--check-project").arg(&saved.location.directory).output().map_err(|error| error.to_string())?;
+            if !checked.status.success() { return Err("Math fresh-process validation failed".into()); }
+            script(&controller,"if (document.querySelector('.math-error') || document.querySelectorAll('[data-equation] .katex').length !== 3) throw new Error('Recovered math not rendered'); return true;").await?;
+            snapshot_after_frame(&controller.window,"milestone4").await?;
+            eprintln!("MATH CHECK PASSED: equation insertion/editing, inline active spans, errors/recovery, macros, clipboard, history and save/reopen; valid fixture {}; invalid fixture {}",saved.location.directory.display(),broken_saved.location.directory.display());
             Ok(())
         }.await;
         match result {

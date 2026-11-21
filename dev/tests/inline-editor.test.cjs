@@ -20,3 +20,19 @@ test('visible offsets map back to Markdown and bounded recursion stays literal',
   assert.equal(visibleOffset('- [ ] task',1),6);
   assert.equal(tokens('unclosed **marker').map(part=>part.text).join(''),'unclosed **marker');
 });
+test('math tokens retain source positions and treat code, escapes and double dollars literally',()=>{
+  const parts=tokens('a $x*y$ and `cost $5$`');
+  assert.equal(parts[1].type,'$'); assert.equal(parts[1].start,2); assert.equal(parts[1].end,7);
+  assert.equal(parts[1].children[0].text,'x*y'); assert.equal(parts.at(-1).type,'`');
+  assert.equal(tokens('$$x$$').length,1); assert.equal(tokens('$line\nbreak$').length,1);
+  assert.ok(!tokens('cost \\$10').some(part=>part.type==='$'));
+  assert.equal(tokens('cost \\$10').map(part=>part.text).join(''),'cost $10');
+  assert.equal(tokens('$x \\$ y$')[0].children[0].text,'x \\$ y');
+});
+
+test('emphasis delimiters inside math do not close the surrounding Markdown span',()=>{
+  const parts=tokens('*Value $x*y$ here*');
+  assert.equal(parts[0].type,'*'); assert.equal(parts[0].end,'*Value $x*y$ here*'.length);
+  assert.equal(parts[0].children[1].type,'$');
+  assert.equal(tokens('**Value $x**y$ here**')[0].children[1].children[0].text,'x**y');
+});

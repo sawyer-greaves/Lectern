@@ -18,17 +18,15 @@ const renderSlide = async () => {
   document.getElementById("render-error").hidden = true;
   try {
     const macros = JSON.parse(slide.dataset.macros);
-    const equations = [...document.querySelectorAll("[data-equation]")];
-    for (const equation of equations) {
-      katex.render(equation.dataset.equation, equation, {
-        displayMode: true, throwOnError: true, trust: false, strict: "error", output: "htmlAndMathml", macros: {...macros},
-        maxExpand: 1000, maxSize: 100
-      });
-      equation.getBoundingClientRect();
+    const errors = LecternMath.renderAll(slide, macros);
+    if (errors) {
+      const message = document.getElementById('render-error');
+      message.hidden = false;
+      message.textContent = `${errors} equation${errors === 1 ? ' needs' : 's need'} attention. Select the object to edit its source.`;
     }
     await document.fonts.ready;
-    if (equations.length && ![...document.fonts].some(font => font.family.startsWith("KaTeX_") && font.status === "loaded")) {
-      throw new Error("The bundled mathematics fonts did not load.");
+    if ([...document.fonts].some(font => font.family.startsWith('KaTeX_') && font.status === 'error')) {
+      throw new Error('The bundled mathematics fonts did not load.');
     }
     document.documentElement.dataset.renderState = "ready";
     return true;
@@ -143,6 +141,7 @@ window.editorPreview = (id, source, html) => {
   const text = element?.querySelector('.text-element');
   if (!text) return;
   text.dataset.source = source; text.innerHTML = html;
+  LecternMath.renderAll(text, JSON.parse(slide.dataset.macros));
 
 };
 document.addEventListener('pointerdown', event => {
@@ -159,13 +158,14 @@ slide.addEventListener('dblclick', event => {
   let visible = 0;
   const caret = document.caretRangeFromPoint(event.clientX,event.clientY);
   if (caret && text.contains(caret.startContainer)) {
-    const walker = document.createTreeWalker(text,NodeFilter.SHOW_TEXT);
-    while (walker.nextNode()) {
-      if (walker.currentNode === caret.startContainer) { visible += caret.startOffset; break; }
-      visible += walker.currentNode.length;
-    }
+    const range = document.createRange(); range.setStart(text,0); range.setEnd(caret.startContainer,caret.startOffset);
+    const before = range.cloneContents();
+    for (const equation of before.querySelectorAll('[data-equation]')) equation.textContent = equation.dataset.equation;
+    visible = before.textContent.length;
   }
   const initial = text.dataset.source;
+  const math = event.target.closest('[data-equation]');
+  if (math) visible = -1;
   select(element.dataset.id); editing = true;
   send({kind:'editing',active:true});
   const panel = document.createElement('div'); panel.className = 'direct-editor';
@@ -187,7 +187,7 @@ slide.addEventListener('dblclick', event => {
   };
   window.activeTextEditor = LecternInline.create(root,initial,source => send({kind:'text',id:element.dataset.id,text:source}),accept=>closeText(accept));
   done.addEventListener('click',()=>closeText(true)); cancel.addEventListener('click',()=>closeText(false));
-  window.activeTextEditor.select(LecternInline.visibleOffset(initial,visible));
+  window.activeTextEditor.select(visible < 0 ? Math.max(0,initial.indexOf('$'+math.dataset.equation+'$')+1) : LecternInline.visibleOffset(initial,visible));
 });
 document.addEventListener('keydown', event => {
   if (!window.editorEnabled || editing) return;

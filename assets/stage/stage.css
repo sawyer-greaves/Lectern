@@ -63,3 +63,8 @@ body.capturing .resize-handle { display: none; }
 
 /* Keep each object and its handles in its own saved stacking position. */
 .element { isolation: isolate; }
+
+.inline-math { white-space: nowrap; }
+.math-error { color: #a51d2d; font: 16px sans-serif !important; white-space: normal; overflow-wrap: anywhere; }
+.inline-editor .math-preview { cursor: text; }
+.math-element:has(p:empty) p { display: none; }

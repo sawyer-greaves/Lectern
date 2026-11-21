@@ -1,6 +1,6 @@
 # Academic Presentation App — AI Agent Handoff
 
-**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–3 accepted; awaiting a new chat for Milestone 4
+**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–3 accepted; Milestone 4 implemented, user acceptance pending
 
 > **AI agent:** Read this specification before acting. The user is an academic and a first-time app developer. Start with **Milestone 0 only**. Explain changes and request approval before installing software, writing code, or modifying the system. Stop after each milestone for user testing and approval.
 
@@ -312,3 +312,37 @@ release Shift for free resizing. Explain the shortcut on the resize handle.
 This applies to all object types, changes geometry only (not text font size),
 and retains one undo step/cancellation. Inspector Width/Height remain independent;
 a persistent lock affecting numeric edits may follow later. No schema change.
+
+
+## 20. Milestone 4 authorization and mathematics — 2026-11-21
+
+The user accepted Milestones 0–3 and authorized Milestone 4 in this desktop chat,
+superseding earlier instructions to wait. Continue focused commits and normal
+pushes to the existing origin. Stop for user testing and approval before
+Milestone 5. Software installation, dependency downloads and desktop integration
+still require manual approval; use the existing offline rootless build image.
+
+Implement single-dollar inline math in text and dedicated display equations,
+presentation-wide macros, and concise recoverable errors using bundled KaTeX.
+Add Object offers Text and Equation; no nonfunctional image entry. Defaults keeps
+its font directly beneath the heading and adds Math macros. Equation properties
+include source, optional caption, panel, size and color. Arrange stays below all
+object properties, directly above Delete. Preserve accepted Markdown editing,
+fonts, property commits, selections, thumbnails, stacking, clipboard and history,
+including Shift-resize proportions at slide bounds.
+
+Persist LaTeX source and macro definitions in the existing schema 2 fields, never
+rendered HTML. Rust validates edits, bounds and metadata atomically. KaTeX syntax
+errors remain editable/savable source and show local feedback without blocking
+slide readiness or other objects. Macros are backslash-letter names, one
+`\name = definition` per line in the editor; parameter definitions use `#1`,
+etc. An Apply macros operation is one undo step and refreshes every preview.
+Renderer macro scopes are isolated per expression, with trust disabled and bounded
+expansion. Inline math skips code spans, accepts escaped dollars and stays on one
+line; use a dedicated equation for display math. `$$...$$` stays literal.
+
+Acceptance: define a macro, use it in an equation, save, restart/reopen and render
+offline; invalid syntax must give useful feedback while correction and other
+editing remain available. Manual tests are in docs/VISUAL_EDITOR.md. Off-slide
+positioning/recovery, snapping, code/task styling, linked figures, templates and
+export remain outside this milestone.

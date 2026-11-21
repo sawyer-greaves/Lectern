@@ -219,18 +219,26 @@ impl ProjectWindow {
         workspace.stage.set_handler(move |request| {
             if let Some(this) = weak.upgrade() { this.editor_request(request); }
         });
+        for (button, equation) in [(workspace.inspector.add.clone(), false), (workspace.inspector.add_equation.clone(), true)] {
+            let weak = Rc::downgrade(self);
+            button.connect_clicked(move |_| {
+                let Some(this) = weak.upgrade() else { return; };
+                if !this.can_edit() { return; }
+                let index = this.workspace.borrow().stage.index();
+                let slide_id = this.deck.borrow().slides[index].id.clone();
+                let size = this.deck.borrow().dimensions;
+                let element = Element { id: new_id(), rect: Rect { x: size.width as f64 / 16.0, y: size.height as f64 / 4.0,
+                    width: 480.0_f64.min(size.width as f64 * 0.6), height: 160.0_f64.min(size.height as f64 / 3.0) },
+                    content: if equation { Content::Math { latex: "E = mc^2".into(), caption: String::new(),
+                        style: lectern::model::MathStyle { font_size: 32.0, color: "#223a3c".into(), panel: false } } }
+                        else { Content::Text { text: "Your text".into(), style: Default::default() } } };
+                this.workspace.borrow().stage.selection.replace(Some(element.id.clone()));
+                this.apply_edit(Operation::Add { slide_id, element });
+            });
+        }
         let weak = Rc::downgrade(self);
-        workspace.inspector.add.connect_clicked(move |_| {
-            let Some(this) = weak.upgrade() else { return; };
-            if !this.can_edit() { return; }
-            let index = this.workspace.borrow().stage.index();
-            let slide_id = this.deck.borrow().slides[index].id.clone();
-            let size = this.deck.borrow().dimensions;
-            let element = Element { id: new_id(), rect: Rect { x: size.width as f64 / 16.0, y: size.height as f64 / 4.0,
-                width: 480.0_f64.min(size.width as f64 * 0.6), height: 160.0_f64.min(size.height as f64 / 3.0) },
-                content: Content::Text { text: "Your text".into(), style: Default::default() } };
-            this.workspace.borrow().stage.selection.replace(Some(element.id.clone()));
-            this.apply_edit(Operation::Add { slide_id, element });
+        workspace.inspector.macros.connect_clicked(move |_| {
+            if let Some(this) = weak.upgrade() { this.edit_math_macros(); }
         });
         let weak = Rc::downgrade(self);
         workspace.inspector.add_slide.connect_clicked(move |_| {
@@ -314,6 +322,48 @@ impl ProjectWindow {
         });
     }
 
+    pub fn apply_math_macros(self: &Rc<Self>, source: &str) -> Result<(), String> {
+        let macros = lectern::model::parse_math_macros(source)?;
+        if !self.can_edit() { return Err("Wait for the current edit to finish.".into()); }
+        let before = self.deck.borrow().clone();
+        let changed = self.history.borrow_mut().apply(&mut self.deck.borrow_mut(), Operation::SetMathMacros { macros })?;
+        if changed { self.sync_edited_slides(&before, None); }
+        Ok(())
+    }
+
+    fn edit_math_macros(self: &Rc<Self>) {
+        self.commit_inspector(false);
+        if !self.can_edit() { return; }
+        let this = self.clone();
+        glib::spawn_future_local(async move {
+            let dialog = adw::AlertDialog::new(Some("Presentation math macros"), Some("One definition per line, for example \\R = \\mathbb{R} or \\vect = \\mathbf{#1}. Used by inline math and equations on every slide."));
+            let fields = gtk::Box::new(gtk::Orientation::Vertical, 8);
+            let source = gtk::TextView::new(); source.set_monospace(true); source.set_wrap_mode(gtk::WrapMode::WordChar);
+            source.buffer().set_text(&this.deck.borrow().math_macros.iter().map(|(key,value)| format!("{key} = {value}")).collect::<Vec<_>>().join("\n"));
+            let scroll = gtk::ScrolledWindow::builder().has_frame(true).min_content_height(180).min_content_width(350).child(&source).build();
+            fields.append(&scroll);
+            let error = gtk::Label::new(None); error.set_wrap(true); error.add_css_class("error"); fields.append(&error);
+            dialog.set_extra_child(Some(&fields));
+            dialog.add_responses(&[("cancel", "Cancel"), ("apply", "Apply macros")]);
+            dialog.set_default_response(Some("cancel")); dialog.set_close_response("cancel");
+            let weak_dialog = dialog.downgrade(); let weak_error = error.downgrade();
+            source.buffer().connect_changed(move |buffer| {
+                let Some(dialog) = weak_dialog.upgrade() else { return; };
+                let text = buffer.text(&buffer.start_iter(), &buffer.end_iter(), true);
+                let result = lectern::model::parse_math_macros(&text);
+                dialog.set_response_enabled("apply", result.is_ok());
+                if let Some(error) = weak_error.upgrade() { error.set_label(&result.err().unwrap_or_default()); }
+            });
+            this.busy.set(true); this.refresh();
+            let response = dialog.choose_future(Some(&this.window)).await;
+            this.busy.set(false); this.refresh();
+            if response == "apply" {
+                let buffer = source.buffer(); let text = buffer.text(&buffer.start_iter(), &buffer.end_iter(), true);
+                if let Err(message) = this.apply_math_macros(&text) { this.workspace.borrow().stage.status().set_label(&message); }
+            }
+        });
+    }
+
     fn commit_inspector(self: &Rc<Self>, explicit: bool) {
         let inspector = self.workspace.borrow().inspector.clone();
         let stage = self.workspace.borrow().stage.clone();
@@ -321,7 +371,7 @@ impl ProjectWindow {
             || self.workspace.borrow().frozen.is_visible() || self.workspace.borrow().cover.is_visible()
             || (!explicit && !inspector.pending.get()) { return; }
         let Some((slide_id, mut element)) = self.selected() else { return; };
-        if matches!(element.content, Content::Text { .. }) && !lectern::model::valid_color(&inspector.color.text()) {
+        if matches!(element.content, Content::Text { .. } | Content::Math { .. }) && !lectern::model::valid_color(&inspector.color.text()) {
             inspector.error.set_label("Invalid color code"); return;
         }
         inspector.update(&mut element);
@@ -460,7 +510,7 @@ impl ProjectWindow {
     fn sync_edited_slides(self: &Rc<Self>, before: &Deck, target: Option<usize>) {
         let after = self.deck.borrow().clone();
         let current = self.workspace.borrow().stage.index();
-        let structural = before.default_font != after.default_font || before.slides.iter().map(|slide| &slide.id).ne(after.slides.iter().map(|slide| &slide.id));
+        let structural = before.math_macros != after.math_macros || before.default_font != after.default_font || before.slides.iter().map(|slide| &slide.id).ne(after.slides.iter().map(|slide| &slide.id));
         let changed = after.slides.iter().enumerate().find(|(_, slide)| before.slides.iter()
             .find(|old| old.id == slide.id).is_none_or(|old| old != *slide)).map(|(index, _)| index);
         let retained = before.slides.get(current).and_then(|slide| after.slides.iter().position(|item| item.id == slide.id));

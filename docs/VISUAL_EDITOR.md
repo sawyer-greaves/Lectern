@@ -1,6 +1,7 @@
-# Milestone 3 visual editor
+# Visual editor and mathematics
 
-Accepted by the user on 2026-11-21. Milestone 4 starts in a new chat.
+Milestone 3 accepted on 2026-11-21. Milestone 4 mathematics is authorized;
+user testing and approval are required before Milestone 5.
 
 Build/test in the existing offline rootless development image:
 
@@ -39,7 +40,7 @@ Geometry remains inside the paper. Invalid placement shows
 recorded as future canvas work. Each completed gesture is one undo step;
 Escape or pointer cancellation restores its starting rectangle. Optional guides
 and snapping remain future work. Delete object or canvas Delete/Backspace removes
-the selection. Add text object inserts a new text box.
+the selection. Add Object offers Text and Equation.
 
 ## Object clipboard
 
@@ -134,7 +135,7 @@ Ctrl+B and Ctrl+I toggle formatting in both text editors. Supported source:
 
 Lists are flat. Task boxes are rendered markers: change [ ]/[x] in the source
 to toggle them. Nested lists, numbered lists, headings and links are future work;
-raw HTML stays literal. Inline/display math editing belongs to Milestone 4.
+raw HTML stays literal. Inline math uses `$...$`; see Mathematics below.
 Existing source is interpreted using this syntax without changing saved strings.
 
 ## History and projects
@@ -246,8 +247,9 @@ Pure source/token tests run with `node --test dev/tests/inline-editor.test.cjs`.
    keep that same box selected. Inheriting boxes should change; boxes with a font
    override should retain their chosen family. Undo/redo, then save/reopen.
 
-The Add Object chooser, updated code/task styling, and optional visual alignment
-snapping/guides are recorded future work in SPEC.md section 18.
+Add Object now offers Text and Equation. Linked figures arrive in Milestone 5.
+Updated code/task styling and optional visual alignment snapping/guides remain
+future work in SPEC.md section 18.
 
 
 ## Optional closeout spot check
@@ -259,3 +261,90 @@ Undo/redo and save/reopen should preserve that order. Check Defaults/Create/Edit
 separate presentation defaults, creation actions and selected-object editing.
 The automated closeout check covers all four buttons, disabled limits, model/DOM
 order, preserved selection, undo/redo and persistent object order.
+
+
+## Mathematics (Milestone 4)
+
+Use **Create → Add Object → Equation** for a display equation. Its selection card
+reads Equation. Enter LaTeX **without dollar delimiters** in Equation · LaTeX
+source, then leave the field to commit (Enter adds a newline). Caption commits on
+Enter/focus loss. Equation panel, font size, color and geometry use the same
+controls/commit rules as text. KaTeX uses its own bundled mathematical fonts;
+presentation text font overrides apply to text boxes.
+
+In text use `A vector $\vect{x} \in \R^n$ has n entries.` Inline math renders
+in both the stage and thumbnails. While editing in place, move the caret into
+the equation to expose its source; move outside to typeset it. Markdown markers
+still appear only for the active span. Code spans keep dollars literal. Use
+`\$` for a literal dollar and balanced single-dollar spans on one line for math.
+Unclosed delimiters and `$$...$$` stay literal; use Equation for display math.
+
+Under **Defaults → Math macros…**, enter one definition per line:
+
+```text
+\R = \mathbb{R}
+\vect = \mathbf{#1}
+```
+
+Apply macros updates every slide and thumbnail in one undo step. Blank lines
+are ignored; macro names use a backslash followed by letters. Duplicate names
+and missing `=` show a concise error without changing the presentation. Remove
+a line to remove that definition. Cancel discards the dialog draft. Definitions
+are presentation-wide, and travel with copied text/equations; conflicts reject
+the entire object paste. Per-expression LaTeX definitions do not change other
+objects or saved macros.
+
+Invalid LaTeX displays a local red `Equation: …` message plus a brief stage
+notice. Selection, correction, other objects, navigation and save remain usable.
+The original source survives save/reopen and undo/redo. Fix the source or macro
+to clear its error. KaTeX supports a subset of LaTeX, with bounded macro expansion
+and trusted HTML/URL commands disabled. All scripts, styles and math fonts load
+from embedded resources; no network renderer is used.
+
+### Milestone 4 manual acceptance tests
+
+After the separately approved desktop launch (close older app instances first):
+
+```bash
+./target/debug/lectern
+```
+
+1. Create a blank slide, define the two macros above, insert Equation and enter
+   `\vect{x} \in \R^n`. Leave the source field: expect a bold vector and
+   blackboard R. Try a caption, panel, size and color; Undo/Redo should restore
+   each change. The selection card and Arrange/Delete ordering should remain.
+2. Add Text with `**Space** $\R^n$ and $\vect{x}$; ` followed by a code span
+   containing `$literal$`. Double-click and move into/out of each math span:
+   source should appear only while active, other math should stay typeset. Type,
+   copy/paste text, finish, undo/redo, and cancel a second editing session.
+3. Change `\R` to `\mathbb{C}` in Math macros. Check equations, inline math
+   and thumbnails across slides update. Undo/redo the single macro change. Try
+   a missing `=` and duplicate name; correct it or Cancel without losing work.
+4. Enter `\frac{` or `\unknown` into an equation and leave the field. Expect
+   a useful local error; select/create/edit another object and switch slides.
+   Save/reopen with the error, then correct it to `\frac{1}{2}`. Also try a
+   recursive `\loop = \loop` macro: errors should be bounded and recoverable.
+5. Copy/paste the custom-macro equation onto another slide and into another
+   Lectern project. Expect preserved source/style and imported macros. A
+   conflicting destination macro must reject the whole paste. Undo/redo a paste.
+6. Save the valid macro deck, close Lectern, disconnect networking, reopen the
+   saved project folder in a fresh Lectern process. Both dedicated and inline
+   math and thumbnails must render. Reconnect afterward. This is the explicit
+   offline acceptance test; native diagnostics do not disconnect the host.
+7. Spot-check accepted text font inheritance/overrides, active Markdown spans,
+   typed numeric Enter/focus-loss commits and immediate +/- steps, slide order,
+   stacking and Shift-resize at the bounds.
+
+The expanded native editor diagnostic also exercises math controls, local error
+recovery, inline active spans, macro changes, clipboard/history and save/reopen.
+It writes ignored `.cache/milestone4-check-*` and `milestone4-invalid-*` fixtures
+and an app-only `.cache/screenshots/milestone4.png`; it replaces the clipboard
+with diagnostic objects. These synthetic input checks supplement manual testing.
+Headless JavaScript checks:
+
+```bash
+node --test dev/tests/inline-editor.test.cjs dev/tests/math.test.cjs
+```
+
+Expected: passing tests. Retain any failure output and fixture for diagnosis;
+do not install tools or change sandbox settings to work around failures.

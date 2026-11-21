@@ -14,6 +14,11 @@ pub struct Inspector {
     pub rect: [gtk::SpinButton; 4],
     pub text: gtk::TextView,
     pub text_fields: gtk::Box,
+    pub math_fields: gtk::Box,
+    pub latex: gtk::TextView,
+    pub caption: gtk::Entry,
+    pub panel: gtk::CheckButton,
+    pub appearance: gtk::Box,
     pub font: gtk::SpinButton,
     pub presentation_font: gtk::FontDialogButton,
     pub family: gtk::FontDialogButton,
@@ -22,6 +27,8 @@ pub struct Inspector {
     pub color_picker: gtk::ColorDialogButton,
     pub delete: gtk::Button,
     pub add: gtk::Button,
+    pub add_equation: gtk::Button,
+    pub macros: gtk::Button,
     pub add_slide: gtk::Button,
     pub layers: [gtk::Button; 4],
 }
@@ -36,9 +43,19 @@ impl Inspector {
         presentation_font.set_level(gtk::FontLevel::Family);
         presentation_font.set_tooltip_text(Some("Default font for text boxes without a font override"));
         root.append(&presentation_font);
+        let macros = gtk::Button::with_label("Math macros…"); root.append(&macros);
         let create_title = gtk::Label::new(Some("Create")); create_title.set_xalign(0.0); create_title.add_css_class("heading"); root.append(&create_title);
         let add_slide = gtk::Button::with_label("Add blank slide"); root.append(&add_slide);
-        let add = gtk::Button::with_label("Add text object"); root.append(&add);
+        let chooser = gtk::MenuButton::builder().label("Add Object").build();
+        let choices = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        let add = gtk::Button::with_label("Text");
+        let add_equation = gtk::Button::with_label("Equation");
+        let popover = gtk::Popover::new(); popover.set_child(Some(&choices)); chooser.set_popover(Some(&popover));
+        for button in [&add, &add_equation] {
+            choices.append(button); let menu = popover.downgrade();
+            button.connect_clicked(move |_| { if let Some(menu) = menu.upgrade() { menu.popdown(); } });
+        }
+        root.append(&chooser);
         let edit_title = gtk::Label::new(Some("Edit")); edit_title.set_xalign(0.0); edit_title.add_css_class("heading"); root.append(&edit_title);
         let selection = gtk::Box::new(gtk::Orientation::Vertical, 0); selection.add_css_class("card");
         let label = gtk::Label::new(Some("Select an object on the slide"));
@@ -68,14 +85,22 @@ impl Inspector {
         let inherit_font = gtk::CheckButton::with_label("Use default font"); inherit_font.set_active(true); text_fields.append(&inherit_font);
         let family = gtk::FontDialogButton::new(Some(gtk::FontDialog::new())); family.set_level(gtk::FontLevel::Family);
         family.set_sensitive(false); text_fields.append(&family);
-        let font_label = gtk::Label::new(Some("Font size")); font_label.set_xalign(0.0); text_fields.append(&font_label);
-        let font = gtk::SpinButton::with_range(4.0, 512.0, 1.0); font.set_digits(1); text_fields.append(&font);
+        let math_fields = gtk::Box::new(gtk::Orientation::Vertical, 8); fields.append(&math_fields);
+        let source_label = gtk::Label::new(Some("Equation · LaTeX source")); source_label.set_xalign(0.0); math_fields.append(&source_label);
+        let latex = gtk::TextView::new(); latex.set_monospace(true); latex.set_wrap_mode(gtk::WrapMode::WordChar);
+        latex.set_tooltip_text(Some("Enter LaTeX without $ delimiters. Changes commit when you leave this field."));
+        let source_scroll = gtk::ScrolledWindow::builder().has_frame(true).min_content_height(110).child(&latex).build(); math_fields.append(&source_scroll);
+        let caption = gtk::Entry::builder().placeholder_text("Optional caption").build(); math_fields.append(&caption);
+        let panel = gtk::CheckButton::with_label("Equation panel"); math_fields.append(&panel);
+        let appearance = gtk::Box::new(gtk::Orientation::Vertical, 8); fields.append(&appearance);
+        let font_label = gtk::Label::new(Some("Font size")); font_label.set_xalign(0.0); appearance.append(&font_label);
+        let font = gtk::SpinButton::with_range(4.0, 512.0, 1.0); font.set_digits(1); appearance.append(&font);
         let color = gtk::Entry::builder().placeholder_text("Color · #223a3c").hexpand(true).build();
         let dialog = gtk::ColorDialog::new(); dialog.set_with_alpha(false);
         let color_picker = gtk::ColorDialogButton::new(Some(dialog));
         color_picker.set_tooltip_text(Some("Choose text color"));
         let color_row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-        color_row.append(&color_picker); color_row.append(&color); text_fields.append(&color_row);
+        color_row.append(&color_picker); color_row.append(&color); appearance.append(&color_row);
         let error = gtk::Label::new(None); error.set_wrap(true); error.set_xalign(0.0); error.add_css_class("error"); fields.append(&error);
         let arrange = gtk::Label::new(Some("Arrange")); arrange.set_xalign(0.0); arrange.add_css_class("heading"); fields.append(&arrange);
         let layers = ["Backward", "Forward", "To Back", "To Front"].map(gtk::Button::with_label);
@@ -92,7 +117,7 @@ impl Inspector {
             button.connect_clicked(move |_| { if let Some(view) = view.upgrade() { format_buffer(&view.buffer(), marker); view.grab_focus(); } });
         }
         fields.set_visible(false);
-        Self { root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_slide, layers }
+        Self { root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, macros, add_slide, layers }
     }
     pub fn connect_commits(&self, commit: impl Fn() + 'static) {
         let commit: Rc<dyn Fn()> = Rc::new(commit);
@@ -109,16 +134,19 @@ impl Inspector {
             });
         }
         let changed = notify.clone(); self.text.buffer().connect_changed(move |_| changed());
+        let changed = notify.clone(); self.latex.buffer().connect_changed(move |_| changed());
+        let changed = notify.clone(); self.caption.connect_changed(move |_| changed());
+        let changed = notify.clone(); let apply = commit.clone(); self.panel.connect_toggled(move |_| { changed(); apply(); });
         let changed = notify.clone(); self.color.connect_changed(move |_| changed());
         for widget in self.rect.iter().chain(std::iter::once(&self.font)).map(|spin| spin.clone().upcast::<gtk::Widget>())
-            .chain([self.color.clone().upcast(), self.text.clone().upcast()]) {
+            .chain([self.color.clone().upcast(), self.text.clone().upcast(), self.latex.clone().upcast(), self.caption.clone().upcast()]) {
             let focus = gtk::EventControllerFocus::new();
             let commit = commit.clone();
             focus.connect_leave(move |_| commit());
             widget.add_controller(focus);
         }
         for widget in self.rect.iter().chain(std::iter::once(&self.font)).map(|spin| spin.clone().upcast::<gtk::Widget>())
-            .chain([self.color.clone().upcast()]) {
+            .chain([self.color.clone().upcast(), self.caption.clone().upcast()]) {
             let keys = gtk::EventControllerKey::new(); keys.set_propagation_phase(gtk::PropagationPhase::Capture);
             let commit = commit.clone();
             keys.connect_key_pressed(move |_, key, _, _| {
@@ -196,6 +224,13 @@ impl Inspector {
         let r = element.rect;
         for (input, value) in self.rect.iter().zip([r.x, r.y, r.width, r.height]) { input.set_value(value); }
         self.text_fields.set_visible(matches!(element.content, Content::Text { .. }));
+        self.math_fields.set_visible(matches!(element.content, Content::Math { .. }));
+        self.appearance.set_visible(matches!(element.content, Content::Text { .. } | Content::Math { .. }));
+        if let Content::Math { latex, caption, style } = &element.content {
+            self.latex.buffer().set_text(latex); self.caption.set_text(caption); self.panel.set_active(style.panel);
+            self.font.set_value(style.font_size); self.color.set_text(&style.color);
+            if let Ok(rgba) = gtk::gdk::RGBA::parse(&style.color) { self.color_picker.set_rgba(&rgba); }
+        }
         if let Content::Text { text, style } = &element.content {
             self.text.buffer().set_text(text); self.font.set_value(style.font_size); self.color.set_text(&style.color);
             self.inherit_font.set_active(style.font_family.is_none()); self.family.set_sensitive(style.font_family.is_some());
@@ -213,6 +248,11 @@ impl Inspector {
             let buffer = self.text.buffer(); *text = buffer.text(&buffer.start_iter(), &buffer.end_iter(), true).to_string();
             style.font_size = self.font.value(); style.color = self.color.text().to_string();
             style.font_family = if self.inherit_font.is_active() { None } else { self.family.font_desc().and_then(|desc| desc.family()).map(|font| font.to_string()) };
+        }
+        if let Content::Math { latex, caption, style } = &mut element.content {
+            let buffer = self.latex.buffer(); *latex = buffer.text(&buffer.start_iter(), &buffer.end_iter(), true).to_string();
+            *caption = self.caption.text().to_string(); style.panel = self.panel.is_active();
+            style.font_size = self.font.value(); style.color = self.color.text().to_string();
         }
     }
 }

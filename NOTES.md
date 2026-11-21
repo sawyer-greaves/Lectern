@@ -1,7 +1,7 @@
 # Lectern development notes
 
-`SPEC.md` is authoritative. Status: **Milestones 0, 1 and 2 accepted;
-Milestone 3 implemented, user acceptance pending**.
+`SPEC.md` is authoritative. Status: **Milestones 0–3 accepted;
+Milestone 4 mathematics authorized, user acceptance pending**.
 Build-container isolation is verified; the desktop chat retains
 broader read access as recorded in `SPEC.md` section 10.
 Dates use the user's America/Denver timezone.
@@ -1461,3 +1461,177 @@ Release Shift and drag to resize freely. Undo should restore the exact starting
 size in one step. Text reflows within its box; its font size stays unchanged.
 Milestone 3 remains accepted, and the Milestone 4 handoff remains valid with this
 additional accepted-editor behavior to preserve.
+
+
+## 2026-11-21 — Milestone 4 mathematics authorized and implemented
+
+The user explicitly authorized Milestone 4 from checkpoint `3004bbe` on main
+and superseded the older wait-for-new-chat restriction. Initial working tree
+was clean. Updated AGENTS.md and SPEC.md current authorization. Stop for user
+testing/approval before Milestone 5; focused commits and normal pushes remain
+authorized. Installation, dependency downloads and desktop integration still
+require manual approval.
+
+Intended files were explained before editing. Changes cover authorization/spec
+and editor documentation; src/model.rs, render.rs, inspector.rs, project_ui.rs,
+stage.rs and verification.rs; stage HTML/JS/CSS and inline-editor.js; new bundled
+assets/stage/math.js; tests/mathematics.rs, dev/tests/math.test.cjs and inline
+editor tests. No Cargo/schema/vendor/dependency changes or software installation.
+No cleanup-list change is needed because no host tool was introduced.
+
+Add Object now offers functional Text and Equation choices. Equation inspector
+controls edit LaTeX source, caption, panel, font size/color and geometry; shared
+font inheritance and Markdown controls remain text-specific. Defaults retains
+the font directly under its heading and adds a macro dialog. Macro drafts
+validate while typing; malformed/duplicate definitions disable Apply and show
+a concise error. Apply is one validated Rust SetMathMacros/history operation
+that regenerates every slide preview and retains selection. Existing validated
+Replace/Add operations handle equation properties/insertion atomically.
+
+The existing schema-2 LaTeX/macro fields remain authoritative and persist through
+save/reopen and clipboard; no HTML is saved. Inline math supports single-dollar
+spans on one line, literal escaped dollars, code protection and Markdown nesting.
+The mapped inline editor exposes only active math source and typesets inactive
+spans. Dedicated equations use display mode without dollar delimiters. The
+bundled renderer isolates macros per expression, disables trust and bounds
+expansion/size. A syntax error is retained source with local feedback, not a
+structurally invalid deck or failed renderer. Other equations and editor actions
+remain usable. KaTeX syntax messages omit the verbose underlined source excerpt.
+
+Observed interim validation:
+- Default-sandbox container attempts encountered the known read-only Podman
+  runtime restriction. Retried through the narrow manual execution mechanism;
+  containers continued offline with existing mounts/capabilities/network policy.
+- First compile found a moved AlertDialog in a retry loop. Replaced the retry
+  flow with live validation and a single dialog response. Subsequent Rust suite
+  passed all 40 tests (37 previous plus three mathematics tests).
+- `node --test dev/tests/inline-editor.test.cjs dev/tests/math.test.cjs` passed.
+  The files contain five token/format tests and three bundled-KaTeX tests. A new
+  token test initially had the wrong expected string length; corrected it.
+- Offline `bash dev/cargo.sh build --locked` completed without warnings.
+- JavaScript syntax checks and `git diff --check` passed.
+
+Native checks received separate manual desktop execution approval. The first
+run passed the prior Milestone 3 checks then exposed a borrow held by the new
+diagnostic across Add Slide. Cloned the test button before emitting its signal;
+this was diagnostic setup, not a normal UI failure. The next run again passed
+Milestone 3 and rendered the intended invalid equation with Ready status, but
+its error assertion expected uppercase “Expected”; KaTeX returned lowercase.
+Corrected the case-insensitive assertion and inspected the app-only failure
+capture. Shortened error excerpts and fixed the equation error font so it fits
+better inside the selected box. No critical/warning suppression or desktop
+settings change was used. Final native results follow below.
+
+Commands and expected success:
+
+```bash
+bash dev/cargo.sh test --locked
+bash dev/cargo.sh build --locked
+node --test dev/tests/inline-editor.test.cjs dev/tests/math.test.cjs
+node --check assets/stage/math.js
+node --check assets/stage/inline-editor.js
+node --check assets/stage/stage.js
+git diff --check
+```
+
+Tests should pass, build should finish without warnings, syntax/whitespace
+checks should exit zero. Retain output/fixtures on failure and diagnose before
+rerunning; do not fetch dependencies, weaken isolation or change host settings.
+The approved native editor command uses diagnostic clipboard objects and writes
+only unique ignored test fixtures plus app-only screenshots:
+
+```bash
+G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 ./target/debug/lectern
+```
+
+Expected: MATH CHECK PASSED, EDITOR CHECK PASSED, exit zero. These native-control
+and synthetic-DOM checks supplement physical user input and do not disconnect
+host networking. The explicit disconnect/save/restart/reopen acceptance test
+and other manual exercises are in docs/VISUAL_EDITOR.md.
+
+
+### Native mathematics and fresh-process rendering verification
+
+After correcting a JavaScript source assertion that had an unescaped backslash,
+the combined native run exited zero with MATH CHECK PASSED and EDITOR CHECK
+PASSED, without GTK criticals or preview warnings. It exercised the actual macro
+dialog, malformed-draft rejection/recovery, equation insertion/source editing,
+local syntax errors with Ready status, recovery through undo/redo, native object
+clipboard transport, active/inactive inline math spans, live source editing and
+exact history, macro updates, atomic save/load and fresh-process data validation.
+The original Milestone 3 diagnostic checks also passed, including Shift-resize
+at bounds, defaults/overrides, selection, inspector commits, stacking and ordering.
+
+Retained valid fixture:
+`.cache/milestone4-check-d7a9b3ae-220f-4438-aebf-831627ab7998`.
+Retained invalid-source fixture:
+`.cache/milestone4-invalid-4df7323e-1d0b-4349-8db8-9fb42505ab73`.
+Reviewed `.cache/screenshots/milestone4.png` with the image tool: dedicated macro
+equation, inline math beside bold text/literal code, selected-object card and
+updated thumbnail render correctly. The inspector scrolls as expected.
+
+Extended the renderer diagnostic to visit the final slide after the second
+slide (the original three-slide samples keep the same coverage), so it verifies
+the new custom-macro slide in a fresh process. Separately approved command:
+
+```bash
+G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_PROJECT=.cache/milestone4-check-d7a9b3ae-220f-4438-aebf-831627ab7998 ./target/debug/lectern
+```
+
+Exited zero with WORKSPACE CHECK PASSED: four distinct populated thumbnails,
+model geometry, divider resizing and 16:9 fit; last slide had two saved objects,
+three typeset equations (one display, two inline), four loaded KaTeX fonts and
+seven internal-only resource requests. No host network disconnection was made.
+
+Final review retained detection of actual requested-font failures while
+permitting empty, spacing-only and invalid-equation slides to remain editable;
+forced font-use layout precedes the font wait. Requiring at least one loaded
+font would incorrectly fail an otherwise valid empty/spacing-only equation. Macro dialogs now suspend document
+actions while their draft is open. The final 40-test suite passed before those
+small renderer/dialog guards; the guards are covered by the final build/native
+rerun recorded below. Eight JavaScript checks and whitespace checks also passed.
+Manual testing remains pending; Milestone 4 is not marked accepted.
+
+
+One subsequent final native attempt stopped in the pre-existing Milestone 3
+app-only snapshot helper with “The window has no rendered content after waiting
+for frames”, before reaching math. Retained the failure; no capture guards were
+weakened. Added an explicit empty-equation editing/undo check during the final
+math readiness review. The final offline build completed without warnings;
+JavaScript tests/syntax and whitespace checks passed again. Final native rerun
+results are recorded below.
+
+
+### Final Milestone 4 checkpoint verification
+
+The final separately approved combined native command (editor diagnostic followed
+by the fresh-process renderer command above) exited zero. Observed MATH CHECK
+PASSED, EDITOR CHECK PASSED and WORKSPACE CHECK PASSED, with no GTK criticals,
+preview or D-Bus warnings. This final run includes empty-source editing and
+undo, the actual requested-font failure guard and modal macro-draft protection.
+The fresh reopened custom-macro slide again rendered all three equations using
+four bundled fonts with seven internal-only requests. All four thumbnails were
+populated/distinct, and model geometry, navigation and resizing passed.
+
+Final native fixtures:
+- `.cache/milestone4-check-991ef760-0719-4b14-967f-dc24d715c750`
+- `.cache/milestone4-invalid-44b12c16-3e65-4cfb-8443-54263c62edf6`
+
+The full Rust suite passed 40 tests, eight JavaScript tests passed, the final
+offline build completed without warnings and JS syntax/`git diff --check` passed.
+Checked all 18 changed/new files for final newlines, trailing whitespace and
+unexpected control characters. No dependencies, vendor assets, schema, software,
+system settings or desktop integrations were installed/changed. Native testing
+used separately approved host launches, preserving WebKit's sandbox; container
+build isolation does not narrow this desktop chat's read visibility.
+
+Ready for user testing, not milestone acceptance. See the seven concrete tests
+in docs/VISUAL_EDITOR.md, particularly disconnected fresh reopen with a custom
+macro and error/correction behavior. Launch from the repository with
+`./target/debug/lectern` after closing older instances; expected success is the
+normal editor with Defaults → Math macros and Create → Add Object. If a manual
+test fails, retain source/example, observed behavior and terminal warnings;
+correct the cause within Milestone 4 before rerunning. Do not begin Milestone 5.
+
+Prepared a focused checkpoint covering mathematics, tests and documentation for
+the existing authorized normal push to origin/main.

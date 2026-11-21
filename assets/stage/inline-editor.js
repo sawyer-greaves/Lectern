@@ -2,18 +2,40 @@
 // Source offsets are UTF-16, matching DOM Selection and beforeinput. DOM nodes
 // are views only: every mutation edits source and sends a bounded Rust request.
 (() => {
+  function mathEnd(source, start) {
+    let end = source.indexOf('$', start);
+    while (end >= 0 && (source.slice(0,end).match(/\\+$/)?.[0].length || 0) % 2) end = source.indexOf('$',end+1);
+    return end > start && !source.slice(start,end).includes('\n') && !source.startsWith('$$',end) ? end : -1;
+  }
+  function closingMarker(source, start, marker) {
+    if (marker === '$') return mathEnd(source,start);
+    if (marker === '`') return source.indexOf(marker,start);
+    for (let i = start; i < source.length; i++) {
+      if (source.startsWith(marker,i)) return i;
+      if (source.startsWith('\\$',i) || source.startsWith('$$',i)) { i++; continue; }
+      if (source[i] === '$') { const end = mathEnd(source,i+1); if (end >= 0) i = end; }
+      else if (source[i] === '`') { const end = source.indexOf('`',i+1); if (end >= 0) i = end; }
+    }
+    return -1;
+  }
   function tokens(source, base = 0, depth = 0) {
     if (depth > 8) return [{type:'text', text:source, start:base, end:base+source.length}];
     const output = [];
     let i = 0, plain = 0;
     while (i < source.length) {
-      const marker = ['***','**','*','`'].find(marker => source.startsWith(marker, i));
-      const end = marker ? source.indexOf(marker, i+marker.length) : -1;
+      if (source.startsWith('\\$',i)) {
+        if (i > plain) output.push({type:'text',text:source.slice(plain,i),start:base+plain,end:base+i});
+        output.push({type:'text',text:'$',start:base+i,end:base+i+2});
+        i += 2; plain = i; continue;
+      }
+      if (source.startsWith('$$',i)) { i += 2; continue; }
+      const marker = ['***','**','*','`','$'].find(marker => source.startsWith(marker, i));
+      const end = marker ? closingMarker(source,i+marker.length,marker) : -1;
       if (marker && end > i+marker.length) {
         if (i > plain) output.push({type:'text', text:source.slice(plain,i), start:base+plain, end:base+i});
         const inner = source.slice(i+marker.length,end);
         output.push({type:marker, start:base+i, end:base+end+marker.length,
-          children:marker === '`' ? [{type:'text',text:inner,start:base+i+1,end:base+end}] : tokens(inner,base+i+marker.length,depth+1)});
+          children:['`','$'].includes(marker) ? [{type:'text',text:inner,start:base+i+1,end:base+end}] : tokens(inner,base+i+marker.length,depth+1)});
         i = end+marker.length; plain = i;
       } else i++;
     }
@@ -69,6 +91,23 @@
       for (const token of parts) {
         if (token.type === 'text') { leaf(parent,token.text,token.start,token.end); continue; }
         const marker = token.type;
+        if (marker === '$') {
+          if (active(token)) {
+            syntax(parent,'$',token.start); leaf(parent,token.children[0].text,token.start+1,token.end-1); syntax(parent,'$',token.end-1);
+          } else {
+            leaf(parent,'\u200b',token.start,token.start);
+            const preview = document.createElement('span'); preview.className = 'math-preview'; preview.contentEditable = 'false'; parent.append(preview);
+            LecternMath.render(preview,token.children[0].text,JSON.parse(document.querySelector('.slide').dataset.macros),false);
+            const walker = document.createTreeWalker(preview,NodeFilter.SHOW_TEXT);
+            while (walker.nextNode()) {
+              const node = walker.currentNode;
+              maps.set(node,Array.from({length:node.length+1},()=>token.start+1)); nodes.push(node);
+            }
+            // Boundary anchors let arrows enter/leave an atomic rendered equation.
+            leaf(parent,'\u200b',token.end,token.end);
+          }
+          continue;
+        }
         if (active(token)) syntax(parent,marker,token.start);
         let tag = marker === '`' ? 'code' : marker === '*' ? 'em' : 'strong';
         let element = document.createElement(tag); parent.append(element);
