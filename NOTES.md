@@ -2103,3 +2103,87 @@ Git checkpoint observed: `git add` of the 15 intended files, staged
 succeeded as 99929ee. `git push origin main` succeeded normally, advancing origin
 from d88685b to 99929ee. `git status --short` was empty afterward. Native launch
 approval remains pending; no GUI diagnostic or appearance result is asserted.
+
+## 2026-11-21 — Approved native Milestone 6 verification
+
+The user explicitly approved the native template diagnostic and existing editor/
+figure regressions, including desktop access, app-only captures and clipboard
+replacement. This resolves the preceding native-launch approval rejection; no
+container mounts or host settings were changed. Initial working tree was clean.
+Only NOTES.md is intended to change for this verification record unless a test
+reveals a defect requiring a focused fix.
+
+### Templates and roadmap
+
+Executed through the approved desktop command exception:
+
+```bash
+G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_TEMPLATES=1 ./target/debug/lectern
+```
+
+Observed exit zero and `TEMPLATES CHECK PASSED`, with no warnings or GTK criticals.
+The diagnostic exercises real native dialogs: Apply branding without changing
+slide objects, saved values prefilled, Cancel discards a draft, section add/rename/
+reorder with row rebuilding, assignment and rendered current-section highlight,
+assignment undo/redo, and thumbnail presence. Reviewed app-stage capture
+.cache/screenshots/milestone6-stage.png: institution and department are readable,
+all five section labels appear in reordered sequence, Six first is highlighted,
+and sample text, diagram and equation remain intact. This diagnostic uses the
+default mark, not a chosen shared-logo file; physical file-chooser/shared-logo
+acceptance and the full manual guide remain user checks.
+
+### Editor and mathematics regressions
+
+Executed:
+
+```bash
+G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 ./target/debug/lectern
+```
+
+Observed exit zero, `EDITOR CHECK PASSED` and `MATH CHECK PASSED`, without
+warnings/GTK criticals. Reported checks passed for clipboard atomicity/history,
+all four Arrange controls and boundaries, constrained resizing at slide bounds,
+modifier changes/cancellation, inspector/scaled drag/resize, slide selection and
+preview refresh, direct text, literal HTML, stale-message rejection, math errors/
+recovery, inline active spans, prefilled macros and fresh-process validation.
+Reviewed milestone3-live.png and milestone4.png: native pane/header surfaces and
+bold Lectern remain intact; active task source, rendered text/math and roadmap
+are visible. Inspector is intentionally scrolled in these captures.
+Retained generated fixtures:
+- .cache/milestone3-check-07b5be12-5b08-4d9e-97c8-23ea71ac8bcb
+- .cache/milestone4-check-35853fec-a731-4817-8f3d-68a2af396906
+- .cache/milestone4-invalid-b53c03ca-733e-4691-8575-ca79de0b9d71
+
+### Linked figures and fresh-process reopen regressions
+
+Executed:
+
+```bash
+G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_FIGURES=1 ./target/debug/lectern
+G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_FIGURES_REOPEN=1 LECTERN_VERIFY_PROJECT='/home/sawyer-greaves/repos/Lectern/.cache/milestone5-check-4cf2b54f-d2ab-4c78-afcf-e38445c55dd8/Linked figure project' ./target/debug/lectern
+```
+
+Both exited zero with `FIGURES CHECK PASSED`, no warnings or GTK criticals.
+The initial run observed eight native watch events. Existing checks cover source
+in-place overwrite and atomic replacement, refresh of off-slide thumbnails,
+missing/corrupt source recovery, PNG/JPEG/SVG linking, relink identity/geometry,
+clipboard/history, proportional portrait canvas resize, Fit box and exact undo,
+single-page PDF rendering and atomic multipage rejection, save/load and a fresh
+headless project validation. The second native process reopened the generated
+PDF-containing project and rendered its saved images. Both renderer checks
+reported 16:9, two preserved object rectangles and nine internal resource requests.
+Reviewed milestone5.png and milestone5-reopened.png: the PDF chart is readable,
+its selection frame is tight, both images render, thumbnails are populated, and
+Defaults/Create/Edit plus the new template controls retain the GNOME pane layout.
+Retained fixture:
+.cache/milestone5-check-4cf2b54f-d2ab-4c78-afcf-e38445c55dd8/Linked figure project
+
+All requested native diagnostics passed; no app code changed and no rebuild was
+needed after the previously passing 52-test/offline build checkpoint. These
+native controls/synthetic DOM tests and captures supplement physical input and
+file-dialog testing. Host networking was not disconnected; the stage used its
+internal resources. Milestone 6 still awaits user manual acceptance from
+[docs/TEMPLATES.md](docs/TEMPLATES.md); do not begin Milestone 7.
+
+`git diff --check` passed before committing this verification record. Commit and
+normal push use the standing authorization; no release or force push.
