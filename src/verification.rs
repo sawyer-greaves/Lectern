@@ -650,6 +650,12 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
             if *controller.workspace.borrow().stage.selection.borrow() != equation_id {
                 return Err("Macro preview refresh lost equation selection".into());
             }
+            macros_button.emit_clicked();glib::timeout_future(Duration::from_millis(250)).await;
+            let saved_dialog=controller.window.visible_dialog().and_then(|dialog|dialog.downcast::<adw::AlertDialog>().ok()).ok_or("Saved macro dialog missing")?;
+            let saved_source=find_widget::<gtk::TextView>(&saved_dialog.extra_child().ok_or("Saved macro fields missing")?).ok_or("Saved macro editor missing")?;
+            let buffer=saved_source.buffer();let definitions=buffer.text(&buffer.start_iter(),&buffer.end_iter(),true);
+            if !definitions.contains("\\R = \\mathbb{R}") || !definitions.contains("\\vect = \\mathbf{#1}") {return Err("Saved deck macros were not displayed".into());}
+            saved_dialog.emit_by_name::<()>("response", &[&"cancel"]);saved_dialog.close();wait(&controller).await?;
             {
                 let inspector = controller.workspace.borrow().inspector.clone();
                 if !inspector.math_fields.is_visible() || inspector.text_fields.is_visible() { return Err("Equation inspector fields missing".into()); }
@@ -759,6 +765,7 @@ pub fn many_deck() -> lectern::model::Deck {
 }
 
 pub fn run_many(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<Cell<bool>>) {
+    use webkit6::prelude::*;
     let controller = controller.clone();
     glib::spawn_future_local(async move {
         let result: Result<(), String> = async {
@@ -769,6 +776,12 @@ pub fn run_many(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<Ce
             glib::timeout_future(Duration::from_millis(300)).await;
             let workspace = controller.workspace.borrow().clone();
             if !workspace.prepared.get() { return Err("Many-slide preview preparation timed out".into()); }
+            for pane in &workspace.panes {
+                let bounds=pane.compute_bounds(&controller.window).ok_or("Pane bounds missing")?;
+                if bounds.y().abs()>2.0 || (bounds.height()-controller.window.height() as f32).abs()>4.0 || pane.top_bar_height()<30 {
+                    return Err("Sidebar/header surface does not extend to the top of the window".into());
+                }
+            }
             let mut heights = Vec::new(); let mut images = HashSet::new();
             for picture in &workspace.previews {
                 let frame = picture.parent().ok_or("No thumbnail frame")?;
@@ -787,7 +800,13 @@ pub fn run_many(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<Ce
             adjustment.set_value(adjustment.upper()-adjustment.page_size());
             glib::timeout_future(Duration::from_millis(200)).await;
             let mode = std::env::var("LECTERN_VERIFY_APPEARANCE").unwrap_or_else(|_| "system".into());
-            snapshot(&controller.window,&format!("milestone3-many-{mode}"))?;
+            // Request a web-process snapshot to flush current slide painting even
+            // when the compositor throttles this diagnostic's background window.
+            let stage_image=workspace.stage.view.snapshot_future(webkit6::SnapshotRegion::Visible,webkit6::SnapshotOptions::NONE).await.map_err(|error|error.to_string())?;
+            stage_image.save_to_png(format!(".cache/screenshots/milestone3-stage-{mode}.png")).map_err(|error|error.to_string())?;
+            workspace.stage.view.queue_draw();controller.window.queue_draw();
+            glib::timeout_future(Duration::from_millis(300)).await;
+            snapshot_after_frame(&controller.window,&format!("milestone3-many-{mode}")).await?;
             eprintln!("MANY SLIDES CHECK PASSED: {} equal-size thumbnails, height {}, scroll range {}",heights.len(),heights[0],adjustment.upper());
             Ok(())
         }.await;
@@ -883,6 +902,31 @@ pub fn run_figures(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc
             if controller.deck_snapshot()!=before { return Err("Figure insertion was not one undo step".into()); }
             controller.window.lookup_action("redo").unwrap().activate(None);wait(&controller).await?;
             if controller.deck_snapshot()!=added { return Err("Figure insertion redo differed".into()); }
+            // Portrait figure canvas resizing is proportional without Shift.
+            script(&controller,r#"
+                const element=[...document.querySelectorAll('.element')].at(-1), paper=document.querySelector('.slide');
+                const image=element.querySelector('img'), before=element.getBoundingClientRect();
+                element.querySelector('.resize-handle').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerId:93,clientX:before.right,clientY:before.bottom}));
+                paper.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerId:93,clientX:before.right+100,clientY:before.bottom+5}));
+                if (Math.abs(parseFloat(element.style.width)/parseFloat(element.style.height)-image.naturalWidth/image.naturalHeight)>0.00001) throw new Error('Figure canvas resize introduced padding');
+                paper.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:93}));return true;
+            "#).await?;wait(&controller).await?;
+            controller.window.lookup_action("undo").unwrap().activate(None);wait(&controller).await?;
+            if controller.deck_snapshot()!=added { return Err("Portrait resize undo differed".into()); }
+            {
+                let inspector=controller.workspace.borrow().inspector.clone();
+                inspector.rect[2].grab_focus();inspector.rect[2].set_text("400");inspector.rect[3].set_text("400");inspector.relink.grab_focus();
+            }
+            wait(&controller).await?;let padded=controller.deck_snapshot();
+            let fit=controller.workspace.borrow().inspector.fit_figure.clone();
+            if !fit.is_visible() {return Err("Padded figure lacks Fit box recovery".into());}
+            fit.emit_clicked();wait(&controller).await?;
+            let fitted=controller.deck_snapshot();let fit_rect=fitted.slides[0].elements.last().unwrap().rect;
+            if (fit_rect.width/fit_rect.height-0.5).abs()>0.00001 {return Err("Fit box did not tighten portrait bounds".into());}
+            controller.window.lookup_action("undo").unwrap().activate(None);wait(&controller).await?;
+            if controller.deck_snapshot()!=padded {return Err("Fit box undo differed".into());}
+            controller.window.lookup_action("undo").unwrap().activate(None);wait(&controller).await?;
+            if controller.deck_snapshot()!=added {return Err("Independent inspector geometry undo differed".into());}
             // Relink the original figure to SVG, retaining identity and exact bounds.
             let list=controller.workspace.borrow().slides.clone();list.select_row(list.row_at_index(last as i32).as_ref());wait(&controller).await?;
             let select=format!("const element=document.querySelector('[data-id=\\\"{}\\\"]'); element.dispatchEvent(new PointerEvent('pointerdown',{{bubbles:true,button:0,pointerId:91}})); document.querySelector('.slide').dispatchEvent(new PointerEvent('pointerup',{{bubbles:true,pointerId:91}})); return true;",original_id);
@@ -896,6 +940,12 @@ pub fn run_figures(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc
             if controller.deck_snapshot()!=relinked { return Err("Relink history differed".into()); }
             let bad=parent.join("bad.png");std::fs::write(&bad,b"not an image").map_err(|error|error.to_string())?;
             if controller.set_figure_path(bad,false).await.is_ok() || controller.deck_snapshot()!=relinked { return Err("Invalid figure insertion changed the deck".into()); }
+            let pdf=parent.join("portrait.pdf");std::fs::write(&pdf,include_bytes!("../tests/fixtures/figure.pdf")).map_err(|error|error.to_string())?;
+            controller.set_figure_path(pdf,false).await?;wait(&controller).await?;
+            script(&controller,"if ([...document.querySelectorAll('img.linked-figure')].at(-1).naturalHeight !== 2048) throw new Error('PDF did not render');return true;").await?;
+            let before_rejected=controller.deck_snapshot();let multi=parent.join("multipage.pdf");std::fs::write(&multi,include_bytes!("../tests/fixtures/multipage.pdf")).map_err(|error|error.to_string())?;
+            let error=controller.set_figure_path(multi,false).await.unwrap_err();
+            if !error.contains("2 pages") || controller.deck_snapshot()!=before_rejected {return Err("Multipage PDF was not rejected atomically".into());}
             let mut deck=controller.deck_snapshot();deck.title="Linked figure project".into();
             let saved=lectern::project::create_named(&parent,&deck)?;
             if lectern::project::load(&saved.location.directory)?.deck!=deck { return Err("Figure save/reopen differed".into()); }

@@ -5,6 +5,57 @@ use crate::model::*;
 pub const MIME: &str = "application/x-lectern-object+json";
 pub const MAX_BYTES: usize = 1024 * 1024;
 
+fn commands(source: &str) -> Vec<String> {
+    let bytes = source.as_bytes(); let mut names = Vec::new(); let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] != b'\\' { i += 1; continue; }
+        let start = i; i += 1;
+        while i < bytes.len() && bytes[i].is_ascii_alphabetic() { i += 1; }
+        if i > start+1 { names.push(source[start..i].into()); } else { i = (i+1).min(bytes.len()); }
+    }
+    names
+}
+
+/// A paste carries only definitions used by its mathematics, including aliases.
+/// Ordinary text/code must not import another presentation's whole macro table.
+fn macro_dependencies(content: &Content, definitions: &BTreeMap<String,String>) -> BTreeMap<String,String> {
+    let mut pending = match content {
+        Content::Math {latex,..} => commands(latex),
+        Content::Text {text,..} => {
+            let bytes = text.as_bytes(); let mut pending = Vec::new(); let mut i = 0;
+            while i < bytes.len() {
+                if bytes[i] == b'`' {
+                    if let Some(end) = text[i+1..].find('`') { i += end+2; continue; }
+                }
+                if bytes[i] == b'\\' && bytes.get(i+1) == Some(&b'$') { i += 2; continue; }
+                if bytes[i] == b'$' && bytes.get(i+1) == Some(&b'$') { i += 2; continue; }
+                if bytes[i] == b'$' {
+                    let start = i+1; let mut end = start;
+                    while end < bytes.len() && bytes[end] != b'\n' {
+                        if bytes[end] == b'\\' { end = (end+2).min(bytes.len()); continue; }
+                        if bytes[end] == b'$' { break; }
+                        end += 1;
+                    }
+                    if end > start && bytes.get(end) == Some(&b'$') && bytes.get(end+1) != Some(&b'$') {
+                        pending.extend(commands(&text[start..end])); i = end+1; continue;
+                    }
+                }
+                i += 1;
+            }
+            pending
+        }
+        _ => Vec::new(),
+    };
+    let mut used = BTreeMap::new();
+    while let Some(name) = pending.pop() {
+        if used.contains_key(&name) { continue; }
+        if let Some(value) = definitions.get(&name) {
+            used.insert(name,value.clone()); pending.extend(commands(value));
+        }
+    }
+    used
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ObjectCopy {
@@ -25,7 +76,7 @@ impl ObjectCopy {
             Content::Text { .. } | Content::Math { .. } | Content::Diagram { .. } => Vec::new(),
         };
         let copy = Self { version:1,source_deck:deck.id.clone(),source_directory:directory.map(|path| path.to_string_lossy().into_owned()),
-            dimensions:deck.dimensions,default_font:deck.default_font.clone(),element:element.clone(),assets,macros:if matches!(element.content,Content::Text { .. } | Content::Math { .. }) { deck.math_macros.clone() } else { BTreeMap::new() } };
+            dimensions:deck.dimensions,default_font:deck.default_font.clone(),element:element.clone(),assets,macros:macro_dependencies(&element.content,&deck.math_macros) };
         copy.validate()?; Ok(copy)
     }
     fn validate(&self) -> Result<(),String> {

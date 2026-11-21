@@ -46,7 +46,7 @@ not implemented in Milestone 2.
 - `theme_id`: currently `lectern-default`; `template`: `blank` or `academic`,
   plus institution, department, and optional logo asset reference.
 - `sections`: stable IDs and titles; each slide may reference a section ID.
-- `assets`: stable ID, media type (`png`, `jpeg`, `svg`), and source. A
+- `assets`: stable ID, media type (`png`, `jpeg`, `svg`, `pdf`), and source. A
   `project` source uses a relative path beneath `assets/`; an `external` source
   records an absolute path. Asset paths do not determine element geometry.
 - `math_macros`: a map of deck-wide macro definitions.
@@ -120,3 +120,12 @@ files. The stage and inline editor share the resolved family and exact text
 styling. Missing fonts use the browser's sans-serif fallback. Portable font
 embedding/licensing and frozen export fonts belong to later export work. KaTeX's
 bundled mathematics fonts remain unchanged.
+
+
+## PDF figure extension
+
+Schema 2 assets now also accept media_type `pdf` for linked single-page PDFs.
+No page selection field is stored because multipage input is rejected. As with
+other figures, only link metadata and geometry are saved, never rasterized PNG
+previews. Older builds that do not recognize `pdf` reject such decks safely;
+existing PNG/JPEG/SVG projects retain their format and behavior.

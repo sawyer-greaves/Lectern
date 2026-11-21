@@ -61,13 +61,20 @@ window.editorSelect = id => {
 };
 const select = id => { window.editorSelect(id); send({kind: 'select', id}); };
 const rectangle = element => ['left', 'top', 'width', 'height'].map(key => parseFloat(element.style[key]));
+const figureRectangle = element => {
+  const rect = rectangle(element), image = element.querySelector('img.linked-figure');
+  if (!image?.naturalWidth || !image.naturalHeight) return rect;
+  const scale = Math.min(rect[2]/image.naturalWidth,rect[3]/image.naturalHeight);
+  const width = Math.min(rect[2],Math.max(1,image.naturalWidth*scale)), height = Math.min(rect[3],Math.max(1,image.naturalHeight*scale));
+  return [rect[0]+(rect[2]-width)/2,rect[1]+(rect[3]-height)/2,width,height];
+};
 const place = (element, rect) => ['left', 'top', 'width', 'height'].forEach((key, i) => { element.style[key] = `${rect[i]}px`; });
 const addHandles = () => {
 for (const element of document.querySelectorAll('.element')) {
   const handle = document.createElement('span');
   handle.className = 'resize-handle';
-  handle.setAttribute('aria-label', 'Resize object · hold Shift to preserve proportions');
-  handle.title = 'Resize object · hold Shift to preserve proportions';
+  handle.title = element.querySelector('img.linked-figure') ? 'Resize figure · keeps image proportions' : 'Resize object · hold Shift to preserve proportions';
+  handle.setAttribute('aria-label', handle.title);
   element.append(handle);
 }
 };
@@ -97,19 +104,21 @@ slide.addEventListener('pointerdown', event => {
   const scale = slide.getBoundingClientRect().width / slide.offsetWidth;
   gesture = {element, rect: rectangle(element), x: event.clientX, y: event.clientY, scale,
     resize: event.target.classList.contains('resize-handle'), pointer: event.pointerId, moved: false};
+  gesture.figure = gesture.resize && !!element.querySelector('img.linked-figure')?.naturalWidth;
+  gesture.startRect = gesture.figure ? figureRectangle(element) : gesture.rect;
   if (event.isTrusted) element.setPointerCapture(event.pointerId);
   document.body.classList.add('dragging');
 });
 slide.addEventListener('pointermove', event => {
   if (!gesture || gesture.pointer !== event.pointerId) return;
-  const {element, rect, x, y, scale, resize} = gesture;
+  const {element, startRect: rect, x, y, scale, resize} = gesture;
   // Ignore click jitter so a real double-click can reliably enter text editing.
   if (!gesture.moved && Math.hypot(event.clientX - x, event.clientY - y) < 3) return;
   gesture.moved = true;
   const dx = (event.clientX - x) / scale, dy = (event.clientY - y) / scale;
   const next = [...rect];
   if (resize) {
-    if (event.shiftKey) {
+    if (event.shiftKey || gesture.figure) {
       // Use the gesture's starting ratio; constrain a single scale at both edges.
       const change = Math.abs(dx / rect[2]) >= Math.abs(dy / rect[3]) ? dx / rect[2] : dy / rect[3];
       const maximum = Math.min((slide.offsetWidth - rect[0]) / rect[2], (slide.offsetHeight - rect[1]) / rect[3]);

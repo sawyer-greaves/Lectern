@@ -1,7 +1,7 @@
 # Lectern development notes
 
-`SPEC.md` is authoritative. Status: **Milestones 0–4 accepted;
-Milestone 5 linked figures implemented, user acceptance pending**.
+`SPEC.md` is authoritative. Status: **Milestones 0–5 accepted;
+requested pre-Milestone 6 refinements implemented, user retest pending**.
 Build-container isolation is verified; the desktop chat retains
 broader read access as recorded in `SPEC.md` section 10.
 Dates use the user's America/Denver timezone.
@@ -1843,3 +1843,184 @@ Stop for user approval before Milestone 6.
 
 Preparing the focused Milestone 5 code/tests/documentation checkpoint for the
 existing authorized normal push to origin/main; no release publishing.
+
+
+## 2026-11-21 — Milestone 5 accepted; PDF/macros/sidebar/bounds refinements
+
+The user reported all manual figure tests passed, including refresh, relink and
+offline save/reopen. They requested linked PDF figures, deck-specific macros
+with saved definitions visible, GNOME sidebar colors continuing through the
+header, and accurate figure bounds after canvas resizing. They explicitly chose
+single-page PDFs only. Milestone 6 remains unauthorized.
+
+Explained intended code, tests, documentation and container recipe before
+editing. Inspection reproduced \R with an empty macro table: KaTeX has this
+standard command built in. Custom deck definitions already live in Deck data
+and the dialog preloads that map. Found a separate overbroad clipboard behavior:
+ordinary copied text carried every source macro. Now capture only macros used
+by the object's math, recursively including aliases, skipping code/literal text.
+The first suite after this refinement failed its obsolete assertion requiring
+an unused macro to travel; updated it to assert only used definitions transfer.
+New regressions cover unrelated text, aliases and a unique custom command.
+
+Implemented pane-specific ToolbarViews/HeaderBars using Libadwaita's named
+sidebar surfaces and backdrop colors. Retained GtkPaned dividers and editor
+control groupings. References:
+https://gnome.pages.gitlab.gnome.org/libadwaita/doc/1.9/css-variables.html#sidebar-colors
+https://gnome.pages.gitlab.gnome.org/libadwaita/doc/main/class.OverlaySplitView.html
+
+The figure issue was confirmed by the user as canvas resizing. The old free
+frame resize with contain fitting introduced empty space. Canvas figure resize
+now follows visible image proportions by default; text/equation Shift behavior
+stays intact. Added a conditional Fit box to image action to remove existing
+padding without moving the visible pixels, as one validated geometry/history
+operation. File refresh/relink still preserves saved geometry.
+
+PDF dependency preparation (read-only observations, no installation yet):
+- Host has /usr/bin/pdfinfo, pdftoppm and pdftocairo and the existing
+  libpoppler-glib.so.8 runtime owned by libpoppler-glib8t64:amd64. Do not add
+  that pre-existing finished-app runtime to the host cleanup removal list.
+- The offline development image has neither Poppler GLib nor PDF CLI tools.
+  Its inspection shell lacked rg; used the file/tool absence results and APT
+  simulations instead.
+- Simulating libpoppler-glib-dev proposed 55 new container packages. A smaller
+  runtime-only libpoppler-glib8t64 plan proposes 18 new packages, zero upgrades
+  or removals. The wrapper uses the stable GLib/Cairo ABI and installed SONAME,
+  avoiding extra Rust downloads or development-header dependencies.
+- Prepared dev/Pdf.Containerfile based on the existing local Milestone 1 image,
+  with only that runtime package as its explicit install. New image tag:
+  localhost/lectern-dev:milestone5-pdf, role development-pdf. Updated build/verify
+  wrappers and future cleanup image ordering. Host package removal list is
+  unchanged. Focused cleanup tests use mocked package/sudo/Podman commands only.
+- Prepared src/pdf_figure.rs with owned GLib document/page references, bounded
+  Cairo rasterization and exact one-page validation, plus MediaType::Pdf and
+  the native file filter. Generated reproducible ReportLab PDF fixtures for
+  single-page portrait rendering and multipage rejection, using bundled tools.
+  No scripts, URLs or raw PDF enter WebKit. API reference:
+  https://poppler.freedesktop.org/api/glib/PopplerDocument.html
+
+Proposed manually approved container build (downloads/install stay in the new
+image, no host installation; only dev/ is the build context):
+
+```bash
+podman build --pull=never --network=slirp4netns:allow_host_loopback=false --tag localhost/lectern-dev:milestone5-pdf --file dev/Pdf.Containerfile dev
+```
+
+Expected: successful labelled image build; then existing cargo test/build
+commands run with --network=none. On failure, retain output and diagnose; do not
+weaken permissions, mount personal data or add host packages. This installation
+still needs manual approval under AGENTS.md and the user's standing requirement.
+
+
+### Approved PDF image, verification and first native refinement checks
+
+Through the manual software command-approval mechanism, the prepared PDF image
+build completed successfully. It fetched 2.019 MB of package-index updates and
+5.762 MB of archives, installing 18 packages inside the new image (15.9 MB
+reported additional image space), zero upgrades/removals. No host package or
+Rust dependency was installed. Image ID:
+`766b2d9498ddce8a42385c7437717c3b4e4d8ae23aad69aebefd19c6a6daa214`.
+The host's pre-existing libpoppler-glib8t64 version is 26.01.0-2ubuntu0.3; it
+remains excluded from cleanup. Future removal code adds only the labelled PDF
+image before its WebKit parent; all 16 mocked cleanup tests passed, including
+PDF/WebKit/agent/base ordering. Real cleanup removal mode was not run.
+
+`bash dev/verify-container.sh` passed for the new image. Reviewed full mounts:
+only /workspace (project, writable) and /workspace/.git (read-only) are host
+user-data mounts. Container UID/GID 10001, zero effective/bounding capabilities,
+no-new-privileges, no default route and only loopback; personal host paths,
+engine sockets and host runtime directories absent. Installed library versions:
+GTK 4.22.4, Libadwaita 1.9.1, WebKitGTK 2.52.6 and Poppler GLib
+26.01.0-2ubuntu0.3. This verifies builds, not project-only reads for the desktop
+chat or the future Flatpak sandbox.
+
+The offline Rust suite passed all 48 tests: 45 preceding checks plus PDF
+render/reject/persistence, tight portrait geometry/history and selective macro
+clipboard dependency checks. Ten JavaScript checks passed, including built-in
+R versus a unique presentation-specific custom command. The first native build
+warned about a test variable shadowing the saved geometry; renamed it, restoring
+a warning-free build. A new resize diagnostic initially assumed redo reselects
+a restored object and hit a null selector; it now targets the restored figure
+and enters selection via the pointer handler. This was diagnostic setup, not
+a figure sizing failure.
+
+The successful native figure rerun exited zero with FIGURES CHECK PASSED: PDF
+portrait renders, multipage PDF rejects with its page count without mutation,
+portrait canvas resize stays proportional without Shift, padded-box fitting
+and exact undo work, while existing file-watch, clipboard, relink, geometry and
+save/reopen checks continue passing. Fixture:
+`.cache/milestone5-check-079224f4-e720-4dc6-80f5-e6bfbc7722c4/Linked figure project`.
+Reviewed milestone5.png: PDF chart is readable and its selected frame is tight.
+
+Dark/light 24-slide diagnostics also passed all equal-thumbnail, scrolling and
+full-height pane/header layout assertions. Pixel samples confirmed sidebar
+header/body colors match exactly: RGB 46/46/50 in dark and 235/235/237 in light,
+the Libadwaita sidebar palette. A background-window light capture briefly showed
+a not-yet-painted stage; strengthened only the appearance diagnostic to request
+a real WebKit snapshot before its app capture, also retaining that stage image.
+Subsequent final captures are reviewed below.
+
+Used the PDF skill for reproducible ReportLab fixtures and Poppler visual QA.
+The first bundled pdftoppm invocation warned about a read-only Fontconfig cache;
+a system-tool rerender with process-local font configuration and a project-local
+cache completed quietly. Reviewed the portrait and second-page PNGs: text, chart
+and labels are legible and uncropped. Multipage fixture reports exactly 2 pages.
+These are generated test sources, not user document changes or final artifacts.
+
+The user then requested single pane borders and a bold Lectern header. Switched
+to narrow GtkPaned separators, explicitly removed their double border/shadow,
+and applied the native heading class to Lectern. Dividers remain draggable.
+The final build passed without warnings; final native batch results follow.
+
+
+### Final refinement verification and review
+
+The final separately approved native batch exited zero with EDITOR CHECK PASSED,
+MATH CHECK PASSED, SWITCH CHECK PASSED, FIGURES CHECK PASSED, and both dark/light
+MANY SLIDES CHECK PASSED reports. The editor check explicitly reopened the macro
+dialog and found its saved R/vect definitions prefilled; unique-command and
+clipboard regressions establish deck scoping without confusing KaTeX's built-in
+R. Three New/Open cycles reused both renderer and pane header controls without
+GTK criticals. The fresh process reopened the PDF-containing figure fixture and
+rendered both saved figures with nine internal-only resource requests.
+Final math fixture:
+`.cache/milestone4-check-c4ce5bce-f6d3-4e3e-8b0e-fc8cc02ebe94`.
+
+Reviewed final dark/light native chrome captures: continuous GNOME sidebar/header
+surfaces, bold Lectern heading, readable controls, and exactly one visible divider
+pixel at x=244 and x=989 in the 1280-pixel capture. Sidebar header/body colors
+match in each appearance. The 24 thumbnails retain 102-pixel height and a 3600
+pixel scroll range. In the background GTK light capture some WebKit layers are
+not included; the separately captured real WebKit stage image contains the full
+heading, description, diagram and typeset equation. Used that image for stage
+render QA and the GTK image for native color/header QA; no assertion was skipped.
+The user has already reported the pane direction looks good and requested the
+single-line/bold refinements now included. Physical divider dragging and light/
+dark behavior remain part of the short final user retest.
+
+All 48 Rust tests and ten JavaScript tests passed. All 16 mocked cleanup tests
+passed. The final build completed offline without warnings; host ldd resolves
+both Poppler libraries. Container isolation and installed runtime versions were
+verified above. After the full Rust run, remaining code changes were the native
+diagnostic selector/variable fixes, saved-dialog assertion, single-border/bold
+polish and capture/layout checks; these compiled and passed the final native
+batch. No Rust dependencies, host packages, host settings, GUI sockets in build
+containers or desktop launchers were added.
+
+The refinements are ready for user testing, not authorization to begin
+Milestone 6. See docs/LINKED_FIGURES.md final refinement retest: single-page PDF
+insert/refresh/relink/offline reopen and multipage error; portrait canvas resize
+without Shift, edge placement and Fit box/undo; unique macro saved/prefilled in
+its deck with an empty new-deck custom list; continuous sidebars, single borders,
+bold Lectern and draggable dividers in light/dark modes. Retain source/examples
+and terminal output if a manual check fails. Do not weaken isolation, install
+host tools or start Milestone 6 while diagnosing.
+
+Preparing two focused authorized checkpoints: the verified PDF development-image
+workflow, then the app refinements and tests/docs. Normal push to origin/main;
+no release publishing.
+
+Git initially classified the small PDF fixtures as text, reporting whitespace
+inside valid PDF tables during the staged check. Marked PDF files binary in
+`.gitattributes` so reviews and whitespace checks handle them correctly; fixture
+bytes are unchanged.

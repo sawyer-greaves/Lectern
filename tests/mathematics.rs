@@ -19,7 +19,10 @@ fn macros_equations_and_inline_math_survive_history_clipboard_and_reopen() {
     for element in [&equation, &text] {
         let copy = ObjectCopy::decode(&ObjectCopy::capture(&deck,element,None).unwrap().encode().unwrap()).unwrap();
         let mut target = Deck::blank(); let (operation, _) = copy.prepare(&target,&target.slides[0].id,None,1).unwrap();
-        target.apply(operation).unwrap(); assert_eq!(target.math_macros,deck.math_macros);
+        target.apply(operation).unwrap();
+        assert_eq!(target.math_macros.get("\\R"),deck.math_macros.get("\\R"));
+        assert!(!target.math_macros.contains_key("\\equal"));
+        assert_eq!(target.math_macros.contains_key("\\vect"),matches!(element.content,Content::Math {..}));
     }
     let html = render::document(&deck,0).unwrap();
     assert!(html.contains("data-display=\"false\"")); assert!(html.contains("<code>literal $code$</code>"));

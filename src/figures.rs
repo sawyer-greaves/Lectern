@@ -33,8 +33,8 @@ pub fn stamp(path: &Path) -> Result<Stamp, String> {
 
 pub fn media_type(path: &Path) -> Result<MediaType, String> {
     match path.extension().and_then(|ext| ext.to_str()).map(str::to_ascii_lowercase).as_deref() {
-        Some("png") => Ok(MediaType::Png), Some("jpg" | "jpeg") => Ok(MediaType::Jpeg), Some("svg") => Ok(MediaType::Svg),
-        _ => Err("Choose a PNG, JPEG or SVG figure.".into()),
+        Some("png") => Ok(MediaType::Png), Some("jpg" | "jpeg") => Ok(MediaType::Jpeg), Some("svg") => Ok(MediaType::Svg), Some("pdf") => Ok(MediaType::Pdf),
+        _ => Err("Choose a PNG, JPEG, SVG or single-page PDF figure.".into()),
     }
 }
 
@@ -85,7 +85,8 @@ pub fn load(path: &Path, media: MediaType) -> Result<Image, String> {
 
 pub fn decode(data: &[u8], media: MediaType) -> Result<Image, String> {
     if data.len() > MAX_SOURCE_BYTES { return Err("Figure exceeds the 32 MiB file limit.".into()); }
-    let kind = match media { MediaType::Png => "png", MediaType::Jpeg => "jpeg", MediaType::Svg => "svg" };
+    if media == MediaType::Pdf { return crate::pdf_figure::decode(data); }
+    let kind = match media { MediaType::Png => "png", MediaType::Jpeg => "jpeg", MediaType::Svg => "svg", MediaType::Pdf => unreachable!() };
     // No filename/base URI is supplied. The SVG decoder cannot resolve external
     // files; scripts/markup never enter the slide DOM. Embedded images may render.
     let loader = gdk_pixbuf::PixbufLoader::with_type(kind).map_err(|_| format!("The {kind} image decoder is unavailable."))?;
@@ -102,6 +103,10 @@ pub fn decode(data: &[u8], media: MediaType) -> Result<Image, String> {
     written.and(closed).map_err(|_| "Cannot decode figure — the file may be incomplete or its format may not match its extension.".to_string())?;
     let pixbuf = loader.pixbuf().ok_or("Figure contains no image.")?;
     let pixbuf = pixbuf.apply_embedded_orientation().unwrap_or(pixbuf);
+    preview(pixbuf)
+}
+
+pub(crate) fn preview(pixbuf: gdk_pixbuf::Pixbuf) -> Result<Image,String> {
     let png = pixbuf.save_to_bufferv("png", &[]).map_err(|_| "Cannot prepare figure preview.".to_string())?;
     let revision = glib::compute_checksum_for_data(glib::ChecksumType::Sha256,&png).ok_or("Cannot identify figure preview.")?.to_string();
     Ok(Image { width:pixbuf.width(),height:pixbuf.height(),png,revision })
@@ -109,9 +114,16 @@ pub fn decode(data: &[u8], media: MediaType) -> Result<Image, String> {
 
 pub fn initial_rect(image: &Image, deck: &Deck) -> Rect {
     let size = deck.dimensions;
-    let scale = (size.width as f64*0.6/image.width as f64).min(size.height as f64*0.6/image.height as f64);
-    let width = (image.width as f64*scale).max(1.0); let height = (image.height as f64*scale).max(1.0);
-    Rect { x:(size.width as f64-width)/2.0,y:(size.height as f64-height)/2.0,width,height }
+    fitted_rect(image.width,image.height,Rect {x:size.width as f64*0.2,y:size.height as f64*0.2,width:size.width as f64*0.6,height:size.height as f64*0.6})
+}
+
+/// Shrink the frame to its currently visible contain-fitted pixels, without
+/// shifting the visible image. Source refresh itself never calls this operation.
+pub fn fitted_rect(width: i32, height: i32, rect: Rect) -> Rect {
+    let scale = (rect.width/width as f64).min(rect.height/height as f64);
+    let width = (width as f64*scale).max(1.0).min(rect.width);
+    let height = (height as f64*scale).max(1.0).min(rect.height);
+    Rect {x:rect.x+(rect.width-width)/2.0,y:rect.y+(rect.height-height)/2.0,width,height}
 }
 
 /// Save As keeps live links pointing at the original files instead of retargeting

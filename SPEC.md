@@ -1,6 +1,6 @@
 # Academic Presentation App — AI Agent Handoff
 
-**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–4 accepted; Milestone 5 implemented, user acceptance pending
+**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–5 accepted; pre-Milestone 6 refinements authorized
 
 > **AI agent:** Read this specification before acting. The user is an academic and a first-time app developer. Start with **Milestone 0 only**. Explain changes and request approval before installing software, writing code, or modifying the system. Stop after each milestone for user testing and approval.
 
@@ -393,3 +393,42 @@ and self-contained SVG constraints are documented in docs/LINKED_FIGURES.md;
 vector-quality/frozen export assets remain Milestone 7 work. Test native file
 dialogs, overwrite/remove/relink, history, thumbnails and offline fresh reopen
 before Milestone 5 acceptance. Flatpak/portal access remains Milestone 8.
+
+
+## 22. Milestone 5 acceptance and requested refinements — 2026-11-21
+
+The user reported all manual tests passed, including refresh, relinking and
+offline save/reopen, and requested refinements before Milestone 6. Milestone 6
+remains unauthorized. Continue the existing build/Git workflow; installation,
+downloads and desktop integration require manual approval.
+
+Add linked PDF figures. The user selected single-page PDFs only; reject a
+multipage PDF with a useful message instead of silently choosing a page. Keep
+image geometry, monitoring, relink, history, clipboard and save/reopen behavior.
+Use a local PDF renderer; PDF figure support does not begin PDF slide export.
+
+Custom macros must belong to the current deck and appear prefilled when its
+macro dialog reopens. Test unique command names: KaTeX already supplies some
+commands such as \R without any custom definition. Object paste may bring
+required macro dependencies, but must not import unrelated deck definitions.
+
+Use Libadwaita's actual sidebar colors in light/dark modes.
+Each pane's toolbar/header should continue its own surface to the window top,
+following GNOME split-header patterns, while retaining draggable pane widths.
+Preserve Defaults/Create/Edit, selection card, Arrange/Delete placement and
+existing editor interactions.
+
+Investigate figure boxes wider than the actual portrait content, including
+first insertion and padding after free resizing, relinking or source changes.
+Keep source updates from moving objects and retain the on-slide bounds policy.
+Provide a direct way to recover a tight visible-image box where needed.
+
+
+### Final pane polish
+
+At the user's request, pane dividers show one thin border rather than a double
+line, and Lectern uses a bold heading in the left header. Figure canvas resizing
+keeps image proportions without Shift; existing padded frames expose Fit box to
+image, preserving visible content position and supporting exact undo. Inspector
+Width/Height remain independent. These are authorized refinements before
+Milestone 6, not permission to begin it.

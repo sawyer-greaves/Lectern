@@ -4,11 +4,13 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 
 ## Current authorization
 
-- Milestones 0–4 are accepted by the user as of 2026-11-21, including offline
-  custom-macro save/reopen. Milestone 5 linked figures is authorized, with the
-  small inline-math arrow-navigation fix and “Background” toggle rename.
-  Stop for user testing and approval before Milestone 6. Software installation,
-  dependency downloads and desktop integration remain subject to manual approval.
+- Milestones 0–5 are accepted by the user as of 2026-11-21, including figure
+  refresh, relinking and offline save/reopen. Current authorized refinements:
+  single-page PDF figures (reject multipage PDFs), deck-specific macro behavior,
+  GNOME sidebar/header styling, and accurate figure bounds. Milestone 6 is not
+  authorized; stop for user testing/approval after these refinements. Software
+  installation, dependency downloads and desktop integration still require
+  manual approval.
 - On 2026-11-20 the user approved the Milestone 0 file plan and rootless Podman
   approach. Software installation and desktop integration still require manual
   approval. Do not request the already granted file-plan approval again.

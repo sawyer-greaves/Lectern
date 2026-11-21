@@ -6,6 +6,7 @@ use lectern::model::Deck;
 #[derive(Clone)]
 pub struct Workspace {
     pub root: gtk::Paned,
+    pub panes: [adw::ToolbarView; 3],
     pub inner: gtk::Paned,
     pub slides: gtk::ListBox,
     pub stage: Stage,
@@ -145,18 +146,23 @@ impl Workspace {
         frozen.append(&frozen_picture); frozen.set_visible(false); canvas.add_overlay(&frozen);
         center.append(&canvas);
         center.append(&status_bar);
+        // Separate toolbar views make each pane's surface continuous through
+        // its header, while GtkPaned retains the accepted draggable dividers.
+        let panes = std::array::from_fn(|_| adw::ToolbarView::new());
+        panes[0].add_css_class("slides-pane"); panes[1].add_css_class("content-pane"); panes[2].add_css_class("inspector-pane");
+        panes[0].set_content(Some(&left)); panes[1].set_content(Some(&center)); panes[2].set_content(Some(&right));
         let inner = gtk::Paned::new(gtk::Orientation::Horizontal);
-        inner.set_wide_handle(true);
-        inner.set_start_child(Some(&center));
-        inner.set_end_child(Some(&right));
+        inner.set_wide_handle(false);
+        inner.set_start_child(Some(&panes[1]));
+        inner.set_end_child(Some(&panes[2]));
         inner.set_resize_start_child(true);
         inner.set_resize_end_child(false);
         inner.set_shrink_start_child(false);
         inner.set_shrink_end_child(false);
         inner.set_position(744);
         let root = gtk::Paned::new(gtk::Orientation::Horizontal);
-        root.set_wide_handle(true);
-        root.set_start_child(Some(&left));
+        root.set_wide_handle(false);
+        root.set_start_child(Some(&panes[0]));
         root.set_end_child(Some(&inner));
         root.set_resize_start_child(false);
         root.set_resize_end_child(true);
@@ -180,6 +186,6 @@ impl Workspace {
         slides.select_row(slides.row_at_index(0).as_ref());
         let prepared = Rc::new(Cell::new(false));
         crate::thumbnails::prepare(&stage, previews.clone(), &slides, &cover, prepared.clone());
-        Self { root, inner, slides, stage, previews, prepared, inspector, cover, counter, move_up, move_down, frozen, frozen_picture }
+        Self { root, panes, inner, slides, stage, previews, prepared, inspector, cover, counter, move_up, move_down, frozen, frozen_picture }
     }
 }

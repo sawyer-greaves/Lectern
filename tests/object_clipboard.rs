@@ -73,3 +73,20 @@ fn equation_macro_dependencies_are_atomic_and_conflicts_do_not_change_the_target
     target.math_macros.insert("\\result".into(),"y^3".into());let before=target.clone();
     let (op,_)=copy.prepare(&target,&target.slides[0].id,None,1).unwrap();assert!(history.apply(&mut target,op).is_err());assert_eq!(target,before);
 }
+
+#[test]
+fn plain_text_does_not_transfer_unrelated_macros_and_math_keeps_transitive_dependencies() {
+    let mut original=source(Content::Text{text:r"Ordinary text and `\lecternLocal`".into(),style:Default::default()});
+    original.math_macros=std::collections::BTreeMap::from([(r"\lecternLocal".into(),r"\inner".into()),(r"\inner".into(),"x^2".into()),(r"\unrelated".into(),"y".into())]);
+    for text in [r"Ordinary \lecternLocal",r"`$\lecternLocal$`",r"Escaped \$\lecternLocal\$",r"$$\lecternLocal$$"] {
+        original.slides[0].elements[0].content=Content::Text{text:text.into(),style:Default::default()};
+        let copy=ObjectCopy::capture(&original,&original.slides[0].elements[0],None).unwrap();
+        let mut target=Deck::blank();let (op,_)=copy.prepare(&target,&target.slides[0].id,None,1).unwrap();target.apply(op).unwrap();
+        assert!(target.math_macros.is_empty(),"{text}");
+    }
+    original.slides[0].elements[0].content=Content::Text{text:r"Use $\lecternLocal$ here".into(),style:Default::default()};
+    let copy=ObjectCopy::capture(&original,&original.slides[0].elements[0],None).unwrap();
+    let mut target=Deck::blank();let (op,_)=copy.prepare(&target,&target.slides[0].id,None,1).unwrap();target.apply(op).unwrap();
+    assert_eq!(target.math_macros.len(),2);assert!(!target.math_macros.contains_key(r"\unrelated"));
+    assert_eq!(original.math_macros.len(),3);assert!(Deck::blank().math_macros.is_empty());
+}

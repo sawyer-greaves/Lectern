@@ -1,7 +1,7 @@
 # Visual editor and mathematics
 
-Milestones 3 and 4 accepted on 2026-11-21. Milestone 5 linked figures is
-authorized; user testing and approval are required before Milestone 6.
+Milestones 3–5 accepted on 2026-11-21. Requested refinements are ready for
+retesting; Milestone 6 remains unauthorized.
 
 Build/test in the existing offline rootless development image:
 
@@ -357,3 +357,22 @@ The equation panel toggle is now called Background; its color follows the theme.
 Left/Right arrows enter inline math from either side and reveal its dollar
 markers and LaTeX source. Other inactive expressions remain typeset. Spot-check
 arrow entry, typing, Shift-selection and undo while editing a text box.
+
+
+### Deck-specific macros and GNOME panes
+
+Custom definitions are saved in each deck and prefilled when its Math macros
+dialog opens. KaTeX provides standard commands such as `\R` even with no custom
+definitions; use a unique name such as `\myNumberSet` to test custom scope.
+Object clipboard transfer includes only required math definitions/aliases,
+not the source deck's unrelated macros.
+
+Both sidebars now use Libadwaita sidebar colors in active/backdrop light and dark
+styles. Each pane has its own header, so the sidebar surfaces extend to the top
+window edge. New/Open live in the left header, Undo/Redo/title in the center,
+and Save/menu/window controls at the right. Dividers remain draggable.
+Figure canvas resizing keeps image proportions automatically; numeric inspector
+Width/Height remain independent. Fit box to image repairs a padded frame.
+
+The sidebar header shows Lectern in bold. Each draggable divider has one visible
+border, matching the continuous sidebar/header surface.

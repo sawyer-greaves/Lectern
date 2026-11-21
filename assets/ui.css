@@ -1,5 +1,12 @@
-.lectern-window, .lectern-window headerbar, .slides-panel, .inspector-panel { background: @window_bg_color; }
-.lectern-window headerbar { box-shadow: none; border: none; }
+.lectern-window { background: @window_bg_color; }
+.slides-pane { background: @sidebar_bg_color; color: @sidebar_fg_color; }
+.slides-pane:backdrop { background: @sidebar_backdrop_color; }
+.inspector-pane { background: @sidebar_bg_color; color: @sidebar_fg_color; }
+.inspector-pane:backdrop { background: @sidebar_backdrop_color; }
+.content-pane { background: @window_bg_color; }
+.lectern-window headerbar, .lectern-window toolbarview > .top-bar { background: transparent; box-shadow: none; border: none; }
+.slides-panel, .inspector-panel { background: transparent; }
+.lectern-window paned.horizontal > separator { min-width: 1px; padding: 0; border: none; box-shadow: none; background: @sidebar_border_color; }
 .panel-heading { font-weight: 700; margin: 18px 18px 12px; }
 .slide-list { background: transparent; padding: 0 8px; }
 .slide-list row { border-radius: 10px; padding: 9px 7px; margin-bottom: 7px; }

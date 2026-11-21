@@ -27,3 +27,9 @@ test('macro mutations stay isolated and bounded',()=>{
   assert.deepEqual(macros,{'\\R':'x'});
   assert.equal(math.options({},false).maxExpand,1000); assert.equal(math.options({},false).trust,false);
 });
+
+test('standard R is built in while custom commands stay scoped to their presentation',()=>{
+  assert.equal(math.render(target(),'\\R',{},false),null);
+  assert.equal(math.render(target(),'\\lecternLocal',{'\\lecternLocal':'x^2'},false),null);
+  assert.ok(math.render(target(),'\\lecternLocal',{},false));
+});

@@ -89,3 +89,33 @@ fn save_as_rebases_relative_live_links_including_history_without_reading_or_copy
     let parent=temp();let saved=project::create_named(&parent,&deck).unwrap();assert_eq!(project::load(&saved.location.directory).unwrap().deck,deck);
     std::fs::remove_dir_all(parent).unwrap();
 }
+
+#[test]
+fn single_page_pdf_renders_as_a_portrait_linked_figure_and_multipage_is_rejected() {
+    let image=figures::decode(include_bytes!("fixtures/figure.pdf"),MediaType::Pdf).unwrap();
+    assert_eq!(image.height,2048);assert!((image.width as f64/image.height as f64-200.0/360.0).abs()<0.001);
+    assert!(image.png.starts_with(b"\x89PNG\r\n\x1a\n"));
+    let error=figures::decode(include_bytes!("fixtures/multipage.pdf"),MediaType::Pdf).unwrap_err();
+    assert!(error.contains("single-page") && error.contains("2 pages"));
+    assert!(figures::decode(b"not a PDF",MediaType::Pdf).is_err());
+    assert_eq!(figures::media_type(Path::new("/tmp/figure.PDF")).unwrap(),MediaType::Pdf);
+    let mut deck=Deck::blank();let asset=figures::asset_for_path(Path::new("/tmp/figure.pdf"),None).unwrap();
+    let object=Element{id:new_id(),rect:figures::initial_rect(&image,&deck),content:Content::Figure{asset_id:asset.id.clone()}};
+    deck.apply(Operation::AddFigure{slide_id:deck.slides[0].id.clone(),element:object,asset}).unwrap();
+    let parent=temp();let saved=project::create_named(&parent,&deck).unwrap();assert_eq!(project::load(&saved.location.directory).unwrap().deck,deck);
+    std::fs::remove_dir_all(parent).unwrap();
+}
+
+#[test]
+fn figure_bounds_fit_visible_portrait_pixels_without_moving_them_and_undo_exactly() {
+    let original=Rect{x:100.0,y:80.0,width:400.0,height:400.0};
+    let fitted=figures::fitted_rect(200,600,original);
+    assert!((fitted.width/fitted.height-1.0/3.0).abs()<1e-12);
+    assert_eq!(fitted.height,400.0);assert_eq!(fitted.y,original.y);
+    assert!((fitted.x-(original.x+(original.width-fitted.width)/2.0)).abs()<1e-12);
+    let asset=figures::asset_for_path(Path::new("/tmp/portrait.png"),None).unwrap();let mut object=element(&asset);object.rect=original;
+    let mut deck=Deck::blank();let slide_id=deck.slides[0].id.clone();let element_id=object.id.clone();
+    deck.apply(Operation::AddFigure{slide_id:slide_id.clone(),element:object,asset}).unwrap();let before=deck.clone();
+    let mut history=History::default();history.apply(&mut deck,Operation::SetRect{slide_id,element_id,rect:fitted}).unwrap();
+    history.undo(&mut deck);assert_eq!(deck,before);history.redo(&mut deck);assert_eq!(deck.slides[0].elements[0].rect,fitted);
+}

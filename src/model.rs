@@ -111,7 +111,7 @@ pub struct LinkedAsset {
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum MediaType { Png, Jpeg, Svg }
+pub enum MediaType { Png, Jpeg, Svg, Pdf }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]

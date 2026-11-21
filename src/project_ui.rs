@@ -13,6 +13,7 @@ pub struct ProjectWindow {
     location: RefCell<Option<Location>>,
     title: adw::WindowTitle,
     content: adw::ToolbarView,
+    headers: [adw::HeaderBar;3],
     keys: RefCell<gtk::EventControllerKey>,
     actions: RefCell<Vec<gio::SimpleAction>>,
     dirty: Cell<bool>,
@@ -43,17 +44,25 @@ impl ProjectWindow {
         let workspace = Workspace::new(deck.clone());
         let figure_links = crate::figure_links::Links::new(workspace.stage.figures.clone());
         let title = adw::WindowTitle::new("", "");
-        let header = adw::HeaderBar::builder().title_widget(&title).build();
-        header.add_css_class("flat");
+        let headers = std::array::from_fn(|_| adw::HeaderBar::new());
+        let app_heading = gtk::Label::new(Some("Lectern")); app_heading.add_css_class("heading");
+        headers[0].set_title_widget(Some(&app_heading));
+        headers[1].set_title_widget(Some(&title));
+        headers[2].set_title_widget(Some(&gtk::Box::new(gtk::Orientation::Horizontal,0)));
+        for (index,header) in headers.iter().enumerate() {
+            header.add_css_class("flat");
+            header.set_show_start_title_buttons(index == 0); header.set_show_end_title_buttons(index == 2);
+            workspace.panes[index].add_top_bar(header);
+        }
         for (icon, tooltip, action) in [("document-new-symbolic", "New presentation (Ctrl+N)", "win.new"),
             ("document-open-symbolic", "Open project folder (Ctrl+O)", "win.open")] {
             let button = gtk::Button::from_icon_name(icon);
             button.set_tooltip_text(Some(tooltip));
             button.set_action_name(Some(action));
-            header.pack_start(&button);
+            headers[0].pack_start(&button);
         }
         for (label, action) in [("Undo", "win.undo"), ("Redo", "win.redo")] {
-            let button = gtk::Button::with_label(label); button.set_action_name(Some(action)); header.pack_start(&button);
+            let button = gtk::Button::with_label(label); button.set_action_name(Some(action)); headers[1].pack_start(&button);
         }
         let menu = gio::Menu::new();
         menu.append(Some("Copy Object"), Some("win.copy-object"));
@@ -62,13 +71,12 @@ impl ProjectWindow {
         menu.append(Some("Rename Presentation…"), Some("win.rename"));
         let more = gtk::MenuButton::builder().icon_name("open-menu-symbolic").menu_model(&menu).build();
         more.set_tooltip_text(Some("Presentation menu"));
-        header.pack_end(&more);
+        headers[2].pack_end(&more);
         let save = gtk::Button::with_label("Save");
         save.set_action_name(Some("win.save"));
         save.set_tooltip_text(Some("Save project (Ctrl+S)"));
-        header.pack_end(&save);
+        headers[2].pack_start(&save);
         let content = adw::ToolbarView::new();
-        content.add_top_bar(&header);
         content.set_content(Some(&workspace.root));
         let window = adw::ApplicationWindow::builder().application(app).title("Lectern")
             .default_width(1280).default_height(800).width_request(940).height_request(540)
@@ -76,7 +84,7 @@ impl ProjectWindow {
         window.add_css_class("lectern-window");
         let keys = crate::navigation::install(&window, &workspace.slides, workspace.prepared.clone(), deck.borrow().slides.len());
         let this = Rc::new(Self { window, workspace: RefCell::new(workspace), deck, location: RefCell::new(location),
-            title, content, keys: RefCell::new(keys), actions: RefCell::new(Vec::new()),
+            title, content, headers, keys: RefCell::new(keys), actions: RefCell::new(Vec::new()),
             saved, history: RefCell::new(History::default()), text_session: RefCell::new(None), dirty: Cell::new(false), rename_folder: Cell::new(false), busy: Cell::new(false), allow_close: Cell::new(false), figure_links, clipboard_busy: Cell::new(false), last_paste: RefCell::new(Vec::new()), paste_serial: Cell::new(0) });
         for (name, accelerator) in [("new", "<Control>n"), ("open", "<Control>o"), ("save", "<Control>s"),
             ("save-as", "<Control><Shift>s"), ("rename", "F2")] {
@@ -258,6 +266,16 @@ impl ProjectWindow {
             button.connect_clicked(move |_| { if let Some(this) = weak.upgrade() { this.choose_figure(relink); } });
         }
         let weak = Rc::downgrade(self);
+        workspace.inspector.fit_figure.connect_clicked(move |_| {
+            let Some(this) = weak.upgrade() else { return; };
+            if !this.can_edit() { return; }
+            let Some((slide_id,element)) = this.selected() else { return; };
+            let Content::Figure {asset_id} = &element.content else { return; };
+            let rect = this.figure_links.views.borrow().get(asset_id).and_then(|view|view.image.as_ref())
+                .map(|image|lectern::figures::fitted_rect(image.width,image.height,element.rect));
+            if let Some(rect) = rect { this.apply_edit(Operation::SetRect {slide_id,element_id:element.id,rect}); }
+        });
+        let weak = Rc::downgrade(self);
         workspace.inspector.add_slide.connect_clicked(move |_| {
             let Some(this) = weak.upgrade() else { return; };
             if !this.can_edit() { return; }
@@ -351,6 +369,11 @@ impl ProjectWindow {
         let inspector = self.workspace.borrow().inspector.clone();
         inspector.figure_source.set_label(&source); inspector.figure_source.set_tooltip_text(Some(&source));
         inspector.figure_status.set_label(message);
+        let padded = view.and_then(|view|view.image.as_ref()).is_some_and(|image| {
+            let fitted = lectern::figures::fitted_rect(image.width,image.height,element.rect);
+            (fitted.width-element.rect.width).abs() > 0.01 || (fitted.height-element.rect.height).abs() > 0.01
+        });
+        inspector.fit_figure.set_visible(padded);
     }
 
     pub fn figures_busy(&self) -> bool { self.figure_links.is_busy() }
@@ -399,8 +422,8 @@ impl ProjectWindow {
         self.busy.set(true); self.refresh();
         let this = self.clone();
         glib::spawn_future_local(async move {
-            let filter = gtk::FileFilter::new(); filter.set_name(Some("Figures · PNG, JPEG, SVG"));
-            for suffix in ["png","jpg","jpeg","svg"] { filter.add_suffix(suffix); }
+            let filter = gtk::FileFilter::new(); filter.set_name(Some("Figures · PNG, JPEG, SVG, PDF"));
+            for suffix in ["png","jpg","jpeg","svg","pdf"] { filter.add_suffix(suffix); }
             let filters = gio::ListStore::new::<gtk::FileFilter>(); filters.append(&filter);
             let dialog = gtk::FileDialog::builder().title(if relink {"Relink figure"} else {"Link figure"})
                 .accept_label(if relink {"Relink"} else {"Link Figure"}).modal(true).filters(&filters).build();
@@ -429,7 +452,7 @@ impl ProjectWindow {
         if !self.can_edit() { return; }
         let this = self.clone();
         glib::spawn_future_local(async move {
-            let dialog = adw::AlertDialog::new(Some("Presentation math macros"), Some("One definition per line, for example \\R = \\mathbb{R} or \\vect = \\mathbf{#1}. Used by inline math and equations on every slide."));
+            let dialog = adw::AlertDialog::new(Some("Presentation math macros"), Some("Custom macros for this presentation only. Saved definitions appear below. One definition per line, for example \\myR = \\mathbb{R} or \\vect = \\mathbf{#1}. Used by inline math and equations on every slide."));
             let fields = gtk::Box::new(gtk::Orientation::Vertical, 8);
             let source = gtk::TextView::new(); source.set_monospace(true); source.set_wrap_mode(gtk::WrapMode::WordChar);
             source.buffer().set_text(&this.deck.borrow().math_macros.iter().map(|(key,value)| format!("{key} = {value}")).collect::<Vec<_>>().join("\n"));
@@ -710,7 +733,9 @@ impl ProjectWindow {
         *self.location.borrow_mut() = location;
         self.dirty.set(false);
         self.rename_folder.set(false);
+        for (pane,header) in self.workspace.borrow().panes.iter().zip(&self.headers) { pane.remove(header); }
         let workspace = Workspace::with_stage(self.deck.clone(), Some(stage));
+        for (pane,header) in workspace.panes.iter().zip(&self.headers) { pane.add_top_bar(header); }
         workspace.root.set_position(positions.0);
         workspace.inner.set_position(positions.1);
         *self.keys.borrow_mut() = crate::navigation::install(&self.window, &workspace.slides,
