@@ -66,6 +66,20 @@
     } else append(tokens(source));
     return positions[offset] ?? source.length;
   }
+  // Noneditable KaTeX spans are atomic to the browser's native arrow movement.
+  // Cross their boundaries in source coordinates, then paint editable LaTeX.
+  function mathArrow(source, focus, backwards) {
+    function find(parts) {
+      for (const part of parts) {
+        if (part.type === '$' && (backwards ? focus > part.start && focus <= part.end : focus >= part.start && focus < part.end)) return part;
+        const nested = part.children && find(part.children); if (nested) return nested;
+      }
+      return null;
+    }
+    if (!find(tokens(source))) return null;
+    const character = backwards ? [...source.slice(0,focus)].at(-1) : [...source.slice(focus)][0];
+    return focus + (backwards ? -1 : 1) * (character?.length || 0);
+  }
   function create(root, initial, changed, finish) {
     let source = initial, a = 0, b = 0, rendering = false, disposed = false, composition = null;
     let nodes = [], maps = new WeakMap(), expectedSelection = null;
@@ -225,6 +239,15 @@
     });
     root.addEventListener('keydown', event => {
       read();
+      if (!composition && !event.ctrlKey && !event.metaKey && !event.altKey && ['ArrowLeft','ArrowRight'].includes(event.key)
+          && (a === b || event.shiftKey)) {
+        const next = mathArrow(source,b,event.key === 'ArrowLeft');
+        if (next !== null) {
+          event.preventDefault(); event.stopPropagation();
+          if (!event.shiftKey) a = next;
+          b = next; render(); return;
+        }
+      }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
         event.preventDefault(); event.stopPropagation(); a = 0; b = source.length; render(); return;
       }
@@ -256,5 +279,5 @@
       destroy() { disposed = true; document.removeEventListener('selectionchange',selectionChanged); }
     };
   }
-  globalThis.LecternInline = {tokens,toggle,visibleOffset,create};
+  globalThis.LecternInline = {tokens,toggle,visibleOffset,mathArrow,create};
 })();

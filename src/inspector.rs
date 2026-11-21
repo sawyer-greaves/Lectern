@@ -91,7 +91,7 @@ impl Inspector {
         latex.set_tooltip_text(Some("Enter LaTeX without $ delimiters. Changes commit when you leave this field."));
         let source_scroll = gtk::ScrolledWindow::builder().has_frame(true).min_content_height(110).child(&latex).build(); math_fields.append(&source_scroll);
         let caption = gtk::Entry::builder().placeholder_text("Optional caption").build(); math_fields.append(&caption);
-        let panel = gtk::CheckButton::with_label("Equation panel"); math_fields.append(&panel);
+        let panel = gtk::CheckButton::with_label("Background"); math_fields.append(&panel);
         let appearance = gtk::Box::new(gtk::Orientation::Vertical, 8); fields.append(&appearance);
         let font_label = gtk::Label::new(Some("Font size")); font_label.set_xalign(0.0); appearance.append(&font_label);
         let font = gtk::SpinButton::with_range(4.0, 512.0, 1.0); font.set_digits(1); appearance.append(&font);

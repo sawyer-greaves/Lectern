@@ -1,6 +1,6 @@
 # Academic Presentation App — AI Agent Handoff
 
-**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–3 accepted; Milestone 4 implemented, user acceptance pending
+**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–4 accepted; Milestone 5 authorized
 
 > **AI agent:** Read this specification before acting. The user is an academic and a first-time app developer. Start with **Milestone 0 only**. Explain changes and request approval before installing software, writing code, or modifying the system. Stop after each milestone for user testing and approval.
 
@@ -346,3 +346,25 @@ offline; invalid syntax must give useful feedback while correction and other
 editing remain available. Manual tests are in docs/VISUAL_EDITOR.md. Off-slide
 positioning/recovery, snapping, code/task styling, linked figures, templates and
 export remain outside this milestone.
+
+
+## 21. Milestone 4 acceptance and Milestone 5 authorization — 2026-11-21
+
+The user reported all Milestone 4 manual tests passed, including offline
+save/reopen with custom macros, and approved Milestone 4. They authorized
+Milestone 5 linked PNG/JPEG/SVG figures under the existing workflow and approval
+requirements. Stop for testing and approval before Milestone 6. Continue normal
+focused checkpoints/pushes; installation, downloads and desktop integration
+still require manual approval.
+
+Two small mathematics refinements accompany this work: Left/Right arrow keys
+must enter inline math from either direction, exposing its LaTeX and dollar
+markers as click entry already does. Rename Equation panel to Background. The
+user withdrew the proposed background color control; retain the theme color.
+
+Milestone 5 inserts local linked PNG/JPEG/SVG files through Add Object → Figure,
+keeps saved geometry on file replacement/refresh, and offers a missing-file
+placeholder plus Relink. Preserve selection, thumbnails, clipboard, history,
+save/reopen, and existing mathematics/editor behavior. Native code owns bounded
+image loading and monitoring; never execute project SVG markup as stage HTML.
+No external image link or refreshed pixel data determines saved object geometry.

@@ -695,8 +695,12 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
             "#).await?;
             script(&controller, r#"
                 const editor = window.activeTextEditor, source = editor.value, start = source.indexOf('$')+1;
-                editor.select(start);
+                editor.select(start-1);
+                editor.root.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
                 if (!editor.root.textContent.includes(source.slice(start-1,source.indexOf('$',start)+1))) throw new Error('Active math source did not appear');
+                editor.select(source.indexOf('$',start)+1);
+                editor.root.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true,cancelable:true}));
+                if (!editor.root.textContent.includes(source.slice(start-1,source.indexOf('$',start)+1))) throw new Error('Left arrow skipped inline math');
                 editor.select(source.length);
                 if (editor.root.querySelectorAll('.math-preview .katex').length !== 2 || editor.root.querySelector('.md-syntax')) throw new Error('Inactive math/Markdown markers did not hide');
                 editor.select(start);

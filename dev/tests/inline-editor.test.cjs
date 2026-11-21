@@ -36,3 +36,14 @@ test('emphasis delimiters inside math do not close the surrounding Markdown span
   assert.equal(parts[0].children[1].type,'$');
   assert.equal(tokens('**Value $x**y$ here**')[0].children[1].children[0].text,'x**y');
 });
+
+test('arrow navigation enters math from either side and walks editable source',()=>{
+  const {mathArrow} = globalThis.LecternInline;
+  const source='before $x^2$ after', start=source.indexOf('$'), end=source.lastIndexOf('$')+1;
+  assert.equal(mathArrow(source,start,false),start+1);
+  assert.equal(mathArrow(source,end,true),end-1);
+  assert.equal(mathArrow(source,start+1,false),start+2);
+  assert.equal(mathArrow(source,end-1,true),end-2);
+  assert.equal(mathArrow(source,0,false),null);
+  assert.equal(mathArrow('**$x$**',2,false),3);
+});

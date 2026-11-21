@@ -1,7 +1,7 @@
 # Lectern development notes
 
-`SPEC.md` is authoritative. Status: **Milestones 0–3 accepted;
-Milestone 4 mathematics authorized, user acceptance pending**.
+`SPEC.md` is authoritative. Status: **Milestones 0–4 accepted;
+Milestone 5 linked figures authorized, implementation in progress**.
 Build-container isolation is verified; the desktop chat retains
 broader read access as recorded in `SPEC.md` section 10.
 Dates use the user's America/Denver timezone.
@@ -1635,3 +1635,47 @@ correct the cause within Milestone 4 before rerunning. Do not begin Milestone 5.
 
 Prepared a focused checkpoint covering mathematics, tests and documentation for
 the existing authorized normal push to origin/main.
+
+
+## 2026-11-21 — Milestone 4 accepted; arrow navigation and Background follow-up
+
+The user reported all manual tests passed, including disconnected custom-macro
+save/reopen, and explicitly approved Milestone 4. They authorized Milestone 5
+linked figures under the existing workflow/approval requirements. Updated
+AGENTS.md and SPEC.md; stop for approval before Milestone 6.
+
+The user identified one remaining inline math issue: clicking exposed editable
+source correctly, but arrows skipped the entire rendered expression. KaTeX
+previews are noneditable browser atoms. Added source-coordinate Left/Right
+navigation at/within math boundaries, including Shift extension; other Markdown
+caret behavior remains native. Renamed Equation panel to Background. The user
+withdrew the suggested background-color picker, so its color remains theme-owned.
+
+Explained intended files before editing. Changed inline-editor.js, inspector.rs,
+verification.rs, inline-editor tests and authorization/editor docs. Observed:
+`node --test dev/tests/inline-editor.test.cjs dev/tests/math.test.cjs` passed
+(nine contained tests); `bash dev/cargo.sh test --locked` passed all 40 Rust
+tests; `bash dev/cargo.sh build --locked` completed without warnings using the
+existing offline rootless container. Separately approved native command:
+
+```bash
+G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 ./target/debug/lectern
+```
+
+Exited zero with MATH CHECK PASSED and EDITOR CHECK PASSED; the math diagnostic
+now sends actual ArrowRight/ArrowLeft key events to the handler from both ends
+instead of only programmatically putting the caret inside math. All prior
+editor/Shift-resize/clipboard/history/save/reopen checks passed. Retained fixture
+`.cache/milestone4-check-4d409e5f-029e-47eb-ba10-71f81b29143e`.
+No GTK criticals or preview warnings appeared. Physical arrow-key delivery still
+merits the documented user spot check. No dependencies, installation or desktop
+settings changed. If a check fails, retain output/fixtures and diagnose before
+rerunning; do not weaken isolation or download tools.
+
+Milestone 5 planning uses existing GTK image decoders and Gio directory monitors;
+no dependency download is planned. Source changes update decoded preview state,
+not deck geometry/history. SVG previews will be rasterized without a base URI
+before entering WebKit. Upstream rationale: librsvg does not execute scripts and
+rejects external file references without a base file:
+https://gnome.pages.gitlab.gnome.org/librsvg/doc/rsvg/
+The linked-figure implementation and its verification will be recorded separately.

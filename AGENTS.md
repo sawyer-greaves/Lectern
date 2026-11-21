@@ -4,11 +4,11 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 
 ## Current authorization
 
-- Milestones 0–3 are accepted by the user as of 2026-11-21, including the final
-  inspector grouping, object-ordering and Shift-resize closeout. The user
-  authorized Milestone 4 mathematics in this chat on 2026-11-21. Stop for user
-  testing and approval before Milestone 5. Software installation, dependency
-  downloads and desktop integration remain subject to manual approval.
+- Milestones 0–4 are accepted by the user as of 2026-11-21, including offline
+  custom-macro save/reopen. Milestone 5 linked figures is authorized, with the
+  small inline-math arrow-navigation fix and “Background” toggle rename.
+  Stop for user testing and approval before Milestone 6. Software installation,
+  dependency downloads and desktop integration remain subject to manual approval.
 - On 2026-11-20 the user approved the Milestone 0 file plan and rootless Podman
   approach. Software installation and desktop integration still require manual
   approval. Do not request the already granted file-plan approval again.

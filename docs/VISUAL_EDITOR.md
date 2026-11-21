@@ -1,7 +1,7 @@
 # Visual editor and mathematics
 
-Milestone 3 accepted on 2026-11-21. Milestone 4 mathematics is authorized;
-user testing and approval are required before Milestone 5.
+Milestones 3 and 4 accepted on 2026-11-21. Milestone 5 linked figures is
+authorized; user testing and approval are required before Milestone 6.
 
 Build/test in the existing offline rootless development image:
 
@@ -268,7 +268,7 @@ order, preserved selection, undo/redo and persistent object order.
 Use **Create → Add Object → Equation** for a display equation. Its selection card
 reads Equation. Enter LaTeX **without dollar delimiters** in Equation · LaTeX
 source, then leave the field to commit (Enter adds a newline). Caption commits on
-Enter/focus loss. Equation panel, font size, color and geometry use the same
+Enter/focus loss. Background, font size, color and geometry use the same
 controls/commit rules as text. KaTeX uses its own bundled mathematical fonts;
 presentation text font overrides apply to text boxes.
 
@@ -348,3 +348,11 @@ node --test dev/tests/inline-editor.test.cjs dev/tests/math.test.cjs
 
 Expected: passing tests. Retain any failure output and fixture for diagnosis;
 do not install tools or change sandbox settings to work around failures.
+
+
+### Accepted math follow-up
+
+The equation panel toggle is now called Background; its color follows the theme.
+Left/Right arrows enter inline math from either side and reveal its dollar
+markers and LaTeX source. Other inactive expressions remain typeset. Spot-check
+arrow entry, typing, Shift-selection and undo while editing a text box.
