@@ -1,0 +1,5 @@
+# Rust build output and workspace-local development caches
+/target/
+/.cache/
+
+# Keep Cargo.lock versioned for this application.

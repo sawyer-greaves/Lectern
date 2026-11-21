@@ -1,0 +1,240 @@
+use std::{cell::{Cell, RefCell}, collections::BTreeSet, rc::Rc};
+use adw::{gdk, gio, glib, gtk};
+use webkit6::prelude::*;
+use crate::samples;
+
+const ORIGIN: &str = "lectern://app/";
+
+#[derive(Debug, PartialEq)]
+enum Route<'a> {
+    Slide(usize),
+    Asset(&'a str, &'static str),
+}
+
+fn route(uri: &str) -> Option<Route<'_>> {
+    let path = uri.strip_prefix(ORIGIN)?;
+    if let Some(number) = path.strip_prefix("slides/") {
+        let index = number.parse::<usize>().ok()?;
+        return (index < samples::SLIDES.len() && number == index.to_string())
+            .then_some(Route::Slide(index));
+    }
+    let mime = match path {
+        "stage/stage.css" | "vendor/katex/katex.min.css" => "text/css",
+        "stage/stage.js" | "vendor/katex/katex.min.js" => "application/javascript",
+        _ => {
+            let name = path.strip_prefix("vendor/katex/fonts/KaTeX_")?;
+            if name.contains("..") || !name.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)) {
+                return None;
+            }
+            if name.ends_with(".woff2") { "font/woff2" }
+            else if name.ends_with(".woff") { "font/woff" }
+            else if name.ends_with(".ttf") { "font/ttf" }
+            else { return None; }
+        }
+    };
+    Some(Route::Asset(path, mime))
+}
+
+fn respond(request: &webkit6::URISchemeRequest) {
+    let uri = request.uri().unwrap_or_default();
+    let result = match route(&uri) {
+        Some(Route::Slide(index)) => samples::document(index)
+            .map(|html| (glib::Bytes::from_owned(html.into_bytes()), "text/html")),
+        Some(Route::Asset(path, mime)) => gio::resources_lookup_data(
+            &format!("/org/lectern/app/{path}"), gio::ResourceLookupFlags::NONE,
+        ).ok().map(|bytes| (bytes, mime)),
+        None => None,
+    };
+    if let Some((bytes, mime)) = result {
+        let stream = gio::MemoryInputStream::from_bytes(&bytes);
+        request.finish(&stream, bytes.len() as i64, Some(mime));
+    } else {
+        request.finish_error(&mut glib::Error::new(gio::IOErrorEnum::NotFound, "Bundled slide resource not found"));
+    }
+}
+
+#[derive(Clone)]
+pub struct Stage {
+    pub view: webkit6::WebView,
+    selected: Rc<Cell<usize>>,
+    ready: Rc<Cell<bool>>,
+    requests: Rc<RefCell<BTreeSet<String>>>,
+    status: gtk::Label,
+}
+
+impl Stage {
+    pub fn new(status: &gtk::Label) -> Self {
+        let context = webkit6::WebContext::new();
+        context.register_uri_scheme("lectern", respond);
+        if let Some(security) = context.security_manager() {
+            security.register_uri_scheme_as_secure("lectern");
+            security.register_uri_scheme_as_cors_enabled("lectern");
+            security.register_uri_scheme_as_display_isolated("lectern");
+        }
+        let session = webkit6::NetworkSession::new_ephemeral();
+        session.connect_download_started(|_, download| download.cancel());
+        let settings = webkit6::Settings::builder()
+            .enable_javascript(true)
+            .allow_file_access_from_file_urls(false)
+            .allow_universal_access_from_file_urls(false)
+            .allow_modal_dialogs(false)
+            .enable_html5_local_storage(false)
+            .enable_dns_prefetching(false)
+            .enable_media(false)
+            .enable_media_stream(false)
+            .enable_webaudio(false)
+            .enable_webgl(false)
+            .javascript_can_access_clipboard(false)
+            .javascript_can_open_windows_automatically(false)
+            .build();
+        let view = webkit6::WebView::builder()
+            .web_context(&context).network_session(&session).settings(&settings)
+            .hexpand(true).vexpand(true).build();
+        view.set_background_color(&gdk::RGBA::new(0.0, 0.0, 0.0, 0.0));
+        view.connect_permission_request(|_, request| { request.deny(); true });
+        view.connect_context_menu(|_, _, _| true);
+        let selected = Rc::new(Cell::new(0));
+        let ready = Rc::new(Cell::new(false));
+        let current = selected.clone();
+        view.connect_decide_policy(move |_, decision, kind| {
+            if kind == webkit6::PolicyDecisionType::NavigationAction {
+                let allowed = decision.downcast_ref::<webkit6::NavigationPolicyDecision>()
+                    .and_then(|navigation| navigation.navigation_action())
+                    .and_then(|action| action.request())
+                    .and_then(|request| request.uri())
+                    .is_some_and(|uri| uri == format!("{ORIGIN}slides/{}", current.get()));
+                if allowed { decision.use_(); } else { decision.ignore(); }
+                return true;
+            }
+            if kind == webkit6::PolicyDecisionType::NewWindowAction {
+                decision.ignore();
+                return true;
+            }
+            false
+        });
+        let requests = Rc::new(RefCell::new(BTreeSet::new()));
+        let observed = requests.clone();
+        view.connect_resource_load_started(move |_, _, request| {
+            if let Some(uri) = request.uri() { observed.borrow_mut().insert(uri.to_string()); }
+        });
+        let stage = Self { view, selected, ready, requests, status: status.clone() };
+        let status = stage.status.clone();
+        let ready = stage.ready.clone();
+        stage.view.connect_load_changed(move |view, event| {
+            if event != webkit6::LoadEvent::Finished { return; }
+            let status = status.clone();
+            let ready = ready.clone();
+            let expected_uri = view.uri();
+            let weak = view.downgrade();
+            view.call_async_javascript_function(
+                "await window.slideReady; return document.documentElement.dataset.renderState === 'ready';",
+                None, None, Some("lectern://app/readiness"), gio::Cancellable::NONE,
+                move |result| {
+                    let Some(view) = weak.upgrade() else { return; };
+                    if view.uri() != expected_uri { return; }
+                    match result {
+                        Ok(value) if value.to_boolean() => { ready.set(true); status.set_label("Ready"); }
+                        other => {
+                            status.set_label("Slide could not be rendered");
+                            eprintln!("Slide rendering failed: {other:?}");
+                        }
+                    }
+                },
+            );
+        });
+        let status = stage.status.clone();
+        stage.view.connect_load_failed(move |_, _, _, error| {
+            if !error.matches(webkit6::NetworkError::Cancelled) {
+                status.set_label("Slide could not be loaded");
+                eprintln!("Slide load failed: {error}");
+            }
+            true
+        });
+        let status = stage.status.clone();
+        stage.view.connect_web_process_terminated(move |_, reason| {
+            status.set_label("Slide renderer stopped. Reopen the window to retry.");
+            eprintln!("WebKit process terminated: {reason:?}");
+        });
+        stage
+    }
+
+    pub fn show(&self, index: usize) -> bool {
+        if index >= samples::SLIDES.len() { return false; }
+        self.selected.set(index);
+        self.ready.set(false);
+        self.requests.borrow_mut().clear();
+        self.status.set_label("Loading slide…");
+        self.view.load_uri(&format!("{ORIGIN}slides/{index}"));
+        true
+    }
+
+    pub fn is_ready(&self) -> bool { self.ready.get() }
+
+    /// Crop the actual rendered paper and cache a fixed 16:9 preview texture.
+    pub fn thumbnail(&self) -> Result<gdk::Texture, String> {
+        let width = self.view.width() as f32;
+        let height = self.view.height() as f32;
+        let scale = ((width - 64.0) / 1280.0).min((height - 64.0) / 720.0).max(0.01);
+        let paper_width = 1280.0 * scale;
+        let paper_height = 720.0 * scale;
+        let paper = gtk::graphene::Rect::new((width - paper_width) / 2.0,
+            (height - paper_height) / 2.0, paper_width, paper_height);
+        let paintable = gtk::WidgetPaintable::new(Some(&self.view));
+        let snapshot = gtk::Snapshot::new();
+        paintable.snapshot(&snapshot, width as f64, height as f64);
+        let node = snapshot.to_node().ok_or("Slide has no rendered content")?;
+        let renderer = self.view.native().and_then(|native| native.renderer()).ok_or("Slide has no renderer")?;
+        let cropped = renderer.render_texture(&node, Some(&paper));
+        let normalized = gtk::Snapshot::new();
+        let dimensions = gtk::graphene::Rect::new(0.0, 0.0, 640.0, 360.0);
+        normalized.append_texture(&cropped, &dimensions);
+        let node = normalized.to_node().ok_or("Slide preview is empty")?;
+        Ok(renderer.render_texture(&node, Some(&dimensions)))
+    }
+
+    /// Fixed native diagnostic, never an imported script or JavaScript edit bridge.
+    pub fn verify(&self, callback: impl FnOnce(Result<String, String>) + 'static) {
+        let requests = self.requests.clone();
+        self.view.call_async_javascript_function(
+            include_str!("../assets/stage/verify.js"), None, None,
+            Some("lectern://app/verification"), gio::Cancellable::NONE,
+            move |result| {
+                let result = result.map(|value| value.to_str().to_string()).map_err(|error| error.to_string());
+                let checked = {
+                    let requested = requests.borrow();
+                    if requested.is_empty() || requested.iter().any(|uri| route(uri).is_none()) {
+                        Err("Unexpected or missing native resource requests".into())
+                    } else {
+                        result.map(|report| format!("{report}; {} internal resource requests", requested.len()))
+                    }
+                };
+                // The callback can synchronously select another slide and clear requests.
+                callback(checked);
+            },
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn routing_rejects_files_network_and_noncanonical_paths() {
+        for uri in ["file:///etc/passwd", "https://example.com", "lectern://elsewhere/slides/0",
+            "lectern://app/../ui.css", "lectern://app/slides/99", "lectern://app/slides/00",
+            "lectern://app/slides/0?url=file:///etc/passwd", "lectern://app/%2e%2e/secret",
+            "lectern://app/vendor/katex/fonts/KaTeX_../../secret.woff2"] {
+            assert_eq!(route(uri), None, "{uri}");
+        }
+    }
+
+    #[test]
+    fn routing_allows_only_the_known_stage_assets_and_sample_indices() {
+        assert_eq!(route("lectern://app/slides/0"), Some(Route::Slide(0)));
+        assert_eq!(route("lectern://app/vendor/katex/fonts/KaTeX_Main-Regular.woff2"),
+            Some(Route::Asset("vendor/katex/fonts/KaTeX_Main-Regular.woff2", "font/woff2")));
+        assert_eq!(route("lectern://app/stage/stage.js"), Some(Route::Asset("stage/stage.js", "application/javascript")));
+        assert_eq!(route("lectern://app/stage/verify.js"), None);
+    }
+}

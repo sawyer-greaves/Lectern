@@ -1,0 +1,163 @@
+# Academic Presentation App — AI Agent Handoff
+
+**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestone 2 in progress
+
+> **AI agent:** Read this specification before acting. The user is an academic and a first-time app developer. Start with **Milestone 0 only**. Explain changes and request approval before installing software, writing code, or modifying the system. Stop after each milestone for user testing and approval.
+
+## 1. Operating rules
+
+Explain concepts in plain English. Always provide exact terminal commands, what they do, what success looks like, and how to recover from failure. List files you intend to change before doing so. Prefer small, reviewable changes. Never claim a test passed without observed evidence. Keep `SPEC.md` authoritative, `NOTES.md` updated with dated verified results, and `AGENTS.md` with agent operating rules.
+
+Do not use `sudo`, install packages, run downloaded scripts, delete files, push code, publish releases, change system settings, or perform broad refactoring without explicit permission. Never enable blanket agent approvals.
+
+## 2. Vision and confirmed requirements
+
+Build a polished, offline-capable, native-feeling GNOME desktop presentation editor for researchers, scientists, and academics. Users compose slides visually rather than writing presentation code.
+
+- **Platform:** Ubuntu/Linux, GTK4 + Libadwaita, eventually Flatpak.
+- **Workspace:** Left slide list, central 16:9 stage, right inspector, native header bar.
+- **Canvas:** Freeform drag/resize with optional alignment guides and snapping.
+- **Text:** Direct canvas editing and inspector editing; limited Markdown-like syntax with visual preview.
+- **Math:** Inline `$...$` and dedicated display equations; locally bundled offline KaTeX; presentation-wide custom macros; useful error messages. KaTeX is not a full LaTeX engine.
+- **Figures:** Live-linked PNG, JPEG, SVG. Refresh when source changes without changing geometry. Missing files show a placeholder and relink action.
+- **Save:** Project folder with versioned structured JSON deck and assets, relative paths where practical, validation on load, atomic saves where possible.
+- **Themes:** One polished default visual theme initially.
+- **Templates:** Blank and Academic; academic template supports a chosen university logo and institution/department name, consistently applied across slides.
+- **Roadmap:** Named ordered sections (Introduction, Methods, Results, Discussion, etc.). A roadmap component displays past, highlighted current, and future sections, updating when sections or slide assignments change.
+- **Presenting:** Export only initially, no built-in slideshow.
+- **Export:** Equally important self-contained offline HTML and high-fidelity PDF; exported assets are frozen snapshots. 16:9 pages.
+- **Future:** Graphical template/theme creation and customization, `.thmx` theme import (colors/fonts), potentially `.potx` templates, PPTX export prioritizing visual fidelity over editability, video and interactive HTML figures, citations, custom slide dimensions, built-in presenter view.
+- **Explicit v1 exclusions:** Embedded Python runtime, cloud accounts, collaboration, Windows/macOS ports, full theme editor, PowerPoint import/export, interactive plots, citation management.
+
+## 3. Template and roadmap design
+
+Separate **theme** (fonts, colors, style tokens), **template** (layouts and reusable branding components), and **slide content**. Do not duplicate shared logos and headers into independent objects per slide. Changing a template logo once must update every applicable slide. Start with limited branding settings; a graphical editor for custom templates is future scope.
+
+Store section order and slide-to-section assignments in the deck. The roadmap is a derived element whose highlighted section depends on the current slide; templates can determine where it appears. It must render in both HTML and PDF.
+
+## 4. Document model
+
+Illustrative structure:
+
+```text
+my-presentation/
+├── deck.json
+├── assets/
+│   ├── university-logo.svg
+│   └── figures/chart.svg
+└── exports/
+    ├── presentation.html
+    └── presentation.pdf
+```
+
+Use schema versioning, stable IDs, slide dimensions, slides, element types, coordinates, styles, text/math, sections, theme/template references, and linked asset metadata. Save structured data **independent of rendered HTML**. Rust is the authoritative state. Canvas changes become explicit validated operations (such as moving an element ID to x/y), supporting future undo/redo. Asset paths do not determine element geometry.
+
+HTML exports must navigate slides offline without the project folder, CDN, or network. PDF exports must preserve backgrounds, page dimensions, positioning, fonts, and equations. Test print pagination rather than assuming WebKit defaults. Both export formats should use the same frozen deck/asset snapshot.
+
+## 5. Proposed stack — validate on Ubuntu
+
+| Layer | Proposed technology |
+|---|---|
+| App logic, model, watching | Rust |
+| Native UI | GTK4 + Libadwaita |
+| UI resources | Blueprint + GResources |
+| Build | Cargo; Meson/Ninja where useful |
+| Slide canvas | WebKitGTK 6.0 + HTML/CSS/JS |
+| Math | Locally bundled KaTeX |
+| Data | Serde/JSON |
+| Packaging | Flatpak with GNOME runtime/SDK |
+
+Rust owns authoritative deck state; WebKit renders and sends validated edit requests. Keep rendering, persistence, assets, and export modular. Verify compatible native libraries, Rust crates, and SDK versions against the actual Ubuntu release. Milestone 0 can use a minimal Rust GTK/Libadwaita window without WebKit, Blueprint, or complex build integration.
+
+## 6. Security
+
+**Agent:** The user does not want unrestricted AI filesystem access. Prefer a restricted development container or equivalent with only the project folder mounted; do not mount personal directories, SSH keys, browser profiles, or the host Docker socket. Avoid privileged mode. Verify actual mounts and permissions. Containers are not automatically hardened sandboxes; GUI and Flatpak testing may need separately approved, narrowly scoped host integration. Workspace boundaries and `AGENTS.md` are not security enforcement. Require manual approvals and use local Git checkpoints. Do not auto-push.
+
+**Finished app:** Prefer Flatpak portals and explicit file selection rather than blanket home access. Test access to linked external figures and file monitoring inside the installed Flatpak, including after restart/replacement. Treat SVG and future executable HTML as untrusted. Restrict WebKit local file, network, and native bridge access; do not execute arbitrary imported scripts during export.
+
+## 7. Milestones and acceptance tests
+
+### 0 — Ubuntu environment, isolation, Hello Adwaita
+Inspect Ubuntu version, installed tools, SDKs, and dependencies using safe read-only commands. Propose and verify agent isolation. After approval create repo and `SPEC.md`, `NOTES.md`, `AGENTS.md`, then a minimal Rust GTK4/Libadwaita window. **Pass:** Documented commands build and launch a native Adwaita window; light/dark system preference affects app chrome; isolation is verified and recorded.
+
+### 1 — Workspace and offline rendering
+Slide list, WebKit stage, inspector placeholder, locally bundled KaTeX. **Pass:** A 16:9 sample slide with an integral renders offline; panels resize.
+
+### 2 — Deck model and persistence
+Versioned JSON, slides/elements, section metadata, template references, save/load and validation. **Pass:** Three slides survive save, restart, and reopen with positions intact.
+
+### 3 — Visual editor
+Selection, drag/resize, inspector, Markdown-like preview, direct text editing, basic undo/redo. **Pass:** Create, edit, move, resize, undo, save, reopen without discrepancies.
+
+### 4 — Mathematics
+Inline and dedicated math, deck-wide macros, errors. **Pass:** Custom macro equation saves/reopens and renders offline.
+
+### 5 — Linked static figures
+PNG/JPEG/SVG linking, file monitoring, missing-file placeholders and relinking. **Pass:** Overwrite source and see refresh without movement; remove and relink.
+
+### 6 — Templates and roadmap
+Blank/Academic templates, shared logo/institution settings, section-aware roadmap. **Pass:** Change logo once to update applicable slides; reorder sections to update roadmap.
+
+### 7 — HTML and PDF export
+Standalone HTML, PDF, frozen assets. **Pass:** Export multi-slide deck, move outputs outside project, disconnect network, verify both.
+
+### 8 — Flatpak packaging
+Build/install and test actual sandbox, portals, links, save/load, export. **Pass:** App launches and workflows work without unrestricted filesystem permissions.
+
+**Later, not v1:** Full graphical theme/template editor, PowerPoint theme/template imports, PPTX export, interactive figures/video, citations, custom slide dimensions, built-in presenter mode.
+
+## 8. Ubuntu and development guidance
+
+Do not assume an Ubuntu version. Diagnose first, then recommend exact compatible tools/packages: VS Code, Git, Rust/Cargo, GTK4/Libadwaita/WebKitGTK development libraries, Meson/Ninja, Blueprint, Flatpak Builder, GNOME SDK/runtime as needed. Explain each tool and avoid installing unnecessary packages. Distinguish isolation of the coding agent from Flatpak isolation of the finished application.
+
+After each milestone, report files changed, commands run, actual test results, unresolved issues, and next proposal. Update `NOTES.md`. A milestone is done only when acceptance tests pass, the application still builds, relevant automated tests pass, docs match reality, and the user approves.
+
+## 9. Immediate instructions to the AI agent
+
+**Milestone 0 only. Do not start coding yet.**
+
+1. Ask for or safely determine the Ubuntu release and available tools.
+2. Propose a practical isolated development setup and explain its limits.
+3. Explain the minimal build approach in plain English.
+4. Supply exact diagnostic and proposed installation commands with expected output and recovery guidance **for approval**.
+5. List proposed file changes and wait for explicit approval.
+6. Once approved, build the smallest Adwaita window and help the user test it.
+7. Record verified results in `NOTES.md`, stop, and await approval for Milestone 1.
+
+## 10. Milestone 0 workflow update — 2026-11-20
+
+After approving the initial file plan and rootless Podman setup, the user
+reported that organization restrictions prevent a separate Codex CLI login
+and requested continuing development from the existing desktop chat.
+
+Continue Milestone 0 using this authenticated chat for project edits and the
+verified rootless Podman development image for dependency fetching and builds.
+A separate agent login is not a prerequisite. Keep software installation,
+dependency downloads, and desktop integration subject to manual approval.
+Default builds run without networking; host home directories, credentials,
+desktop sockets, and engine sockets remain outside the build container.
+
+This confines build processes, not the desktop chat itself: the chat retains
+its previously documented broader read access and restricted project writes.
+Do not describe it as project-only agent isolation. Stronger restrictions on
+the chat's reads require a separately configured permission profile or approved
+execution environment; do not change organization authentication policies.
+Document this distinction in the Milestone 0 acceptance report.
+
+## 11. Current milestone approval — 2026-11-20
+
+The user accepted Milestone 0 and authorized Milestone 1, retaining manual
+approval for software installation and desktop integration. The initial
+Milestone 0-only handoff instructions above have been completed. Continue the
+desktop-chat/container-build workflow from section 10. Stop after Milestone 1
+for user testing and approval before Milestone 2.
+
+## 12. Milestone 2 and Git authorization — 2026-11-20
+
+The user accepted Milestone 1 and authorized Milestone 2 (deck model and project
+save/load), retaining manual approval for software installation and desktop
+integration. They also explicitly requested committing and pushing the current
+progress to the configured GitHub repository and making commits at appropriate
+checkpoints. Use focused commits and normal, non-forced pushes for this work;
+do not publish releases. Stop after Milestone 2 for user testing and approval
+before Milestone 3.

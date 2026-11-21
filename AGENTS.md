@@ -1,0 +1,83 @@
+# Lectern agent instructions
+
+Read `SPEC.md` before working. It is the authoritative product specification.
+
+## Current authorization
+
+- Milestones 0 and 1 were accepted on 2026-11-20. Work on Milestone 2 only:
+  the versioned Rust deck model, validation, project save/load, and round-trip
+  acceptance checks. Stop for testing and approval before Milestone 3.
+  Software installation and
+  desktop integration remain subject to manual approval.
+- On 2026-11-20 the user approved the Milestone 0 file plan and rootless Podman
+  approach. Software installation and desktop integration still require manual
+  approval. Do not request the already granted file-plan approval again.
+- Approved initial files: `AGENTS.md`, `NOTES.md`, `.gitignore`,
+  `dev/Containerfile`, and `dev/README.md`.
+- Active workflow update (2026-11-20): the user's organization blocks separate
+  CLI login; the user requested continuing from this desktop chat. Use this
+  chat for project edits and the verified rootless development container for
+  dependency fetching and builds, as recorded in `SPEC.md` section 10. Do not
+  require another agent login. The approved app files are `Cargo.toml`,
+  `Cargo.lock`, and `src/main.rs`; `dev/cargo.sh` supplies the build commands.
+- The user subsequently requested verification of rootless Podman and a future
+  development-tool cleanup script. Environment verification, agent-image and
+  launcher preparation, cleanup preparation, and focused cleanup safety tests
+  are within Milestone 0. See `NOTES.md` for observed approval/build results.
+
+## Workflow
+
+- Explain changes in plain English and list intended files before editing.
+- Prefer small, reviewable changes. Record dated commands, observed results,
+  failures, and remaining acceptance checks in `NOTES.md`.
+- Give exact commands, their purpose, expected success, and recovery guidance.
+- Never claim a build, launch, appearance check, or isolation check passed
+  without observed evidence. Separate planned commands from executed commands.
+- A milestone needs passing acceptance checks, a working build, accurate
+  documentation, and the user's approval before it is complete.
+- Preserve existing user changes. The initial state includes an untracked
+  `SPEC.md` and a deleted tracked `README.md`; do not reverse those changes.
+- The user explicitly authorized committing and pushing the current progress to
+  the configured GitHub repository and asked for commits at appropriate future
+  checkpoints. Make focused commits after meaningful validated changes. Use
+  approved Git command exceptions when the protected metadata mount requires
+  them; do not bypass protection or force-push. Push work within this requested
+  milestone to the existing origin; no release publishing is authorized.
+
+## Permissions and isolation
+
+- Do not install software, use `sudo`, run downloaded scripts, delete files,
+  publish, change system settings, or perform broad refactoring without explicit
+  permission. Keep software installation and desktop integration subject to
+  manual approval as requested by the user.
+- Do not enable blanket approvals, privileged containers, host networking, or
+  unrestricted host filesystem access.
+- Mount only the project as host user data. Never mount the host home directory,
+  SSH keys, browser profiles, authentication directories, container engine
+  sockets, or the full host runtime directory into the development container.
+- Verify rootless execution, mounts, user identity, capabilities, and network
+  policy. Container isolation shares the host kernel and is not a full VM.
+- Putting build commands in a container does not contain this desktop chat.
+  Keep its broader read visibility explicit; the user requested this revised
+  workflow after CLI login was blocked. Do not claim the chat migrated or has
+  project-only reads. Do not change organization authentication policies.
+- Treat GUI sockets, session D-Bus, GPU access, and Flatpak testing as separate,
+  narrowly scoped host integrations requiring approval. Do not use `xhost +`.
+- Repository instructions describe policy; they do not enforce filesystem access.
+- Keep `dev/cleanup-development.sh` consistent with development tools introduced
+  by this project. Record a pre-install baseline and verified installation
+  provenance before adding any host package to its removal list. Preserve
+  pre-existing tools and finished-app runtime dependencies. Never execute its
+  removal mode during development; use dry-run and mocked safety tests.
+
+## Architecture
+
+- Use Rust, GTK4, and Libadwaita with WebKitGTK 6 for the stage. Bundle all stage
+  assets and KaTeX fonts offline through GResources. Native GTK builders remain
+  sufficient for the initial workspace; do not add a Blueprint build dependency
+  without a concrete need.
+- Implement persistence in Milestone 2. Defer interactive object editing to
+  Milestone 3; use validated explicit Rust operations for future undo/redo.
+- For later milestones, Rust owns the validated deck state; rendering does not.
+- Keep themes, templates, and slide content separate. Shared branding and the
+  section roadmap must remain derived shared components.

@@ -1,0 +1,629 @@
+# Lectern development notes
+
+`SPEC.md` is authoritative. Status: **Milestones 0 and 1 approved; Milestone 2
+in progress**.
+Build-container isolation is verified; the desktop chat retains
+broader read access as recorded in `SPEC.md` section 10.
+Dates use the user's America/Denver timezone.
+
+## 2026-11-20 — Initial inspection (observed)
+
+- `/etc/os-release`: Ubuntu 26.04.1 LTS (Resolute), x86-64.
+- Session environment: GNOME, Wayland (`wayland-0`), with `DISPLAY=:0`.
+  Environment variables alone do not establish permission to connect to a GUI.
+- Git 2.53.0, GCC 15.2.0, pkg-config 2.5.1, Meson 1.10.1, Ninja 1.13.2,
+  Flatpak 1.16.6, and Bubblewrap 0.11.1 are available.
+- `rustc`, `cargo`, `rustup`, `podman`, `docker`, `flatpak-builder`, and
+  `blueprint-compiler` were not found on PATH.
+- `pkg-config --modversion` failed separately for `gtk4`, `libadwaita-1`, and
+  `webkitgtk-6.0`: their development metadata was not available.
+- GNOME Platform runtimes 50 and 51 are installed. No GNOME SDK appeared in
+  `flatpak list --runtime --columns=application,branch,arch`.
+- Local APT candidates: Rust/Cargo 1.93.1, GTK development library 4.22.4,
+  Libadwaita development library 1.9.1, Podman 5.7.0. These are package-index
+  observations, not installed or build-tested versions.
+- A read-only host simulation of installing Rust/GTK reported 49 new packages
+  and 3 upgrades. The approved container approach avoids those host GTK upgrades.
+- Initial Git state: `main`, tracked `README.md` deleted, `SPEC.md` untracked.
+  These user changes have been preserved.
+
+### Isolation inspection (observed)
+
+- Process label: `bwrap//&unpriv_bwrap (enforce)`.
+- `NoNewPrivs: 1`, `Seccomp: 2`; effective, permitted, and bounding capabilities
+  were all zero in `/proc/self/status`.
+- `findmnt` showed the project and host `/tmp` writable, with the root mount
+  read-only. The project's `.git` is separately mounted read-only; `.agents`,
+  `.codex`, and `.aws` are separately masked read-only.
+- Host personal directory paths remain visible under the read-only root mount.
+  Only directory metadata was checked; personal file contents were not opened.
+- `/run/user/1000` is visible read-only. A read-only socket mount is not itself
+  a guarantee that connecting to the socket is prevented.
+- Docker and Podman engine sockets were absent at their standard system paths.
+- Conclusion: current command execution has enforced write restrictions, but
+  project-only read isolation has **not** been established. A build container
+  alone would not change the parent agent's access.
+
+### Diagnostic commands executed
+
+Commands included the following (loops were used for the individual tools and
+libraries). All were inspection commands; APT used simulation only.
+
+```bash
+cat /etc/os-release
+uname -m
+git status --short --branch
+git log -1 --format='%h %s'
+command -v rustc cargo rustup podman docker bwrap
+pkg-config --modversion gtk4
+pkg-config --modversion libadwaita-1
+pkg-config --modversion webkitgtk-6.0
+flatpak list --runtime --columns=application,branch,arch
+apt-cache policy rustc cargo libgtk-4-dev libadwaita-1-dev podman bubblewrap
+apt-get --simulate --no-install-recommends install rustc cargo libgtk-4-dev libadwaita-1-dev
+apt-get --simulate install podman
+id
+cat /proc/self/attr/current
+rg '^(NoNewPrivs|Seccomp|Cap(Inh|Prm|Eff|Bnd|Amb)):' /proc/self/status
+findmnt --raw --noheadings --output TARGET,FSTYPE,OPTIONS
+findmnt -T /home/sawyer-greaves/repos/Lectern -o TARGET,FSTYPE,OPTIONS
+findmnt -T /home/sawyer-greaves -o TARGET,FSTYPE,OPTIONS
+```
+
+The first mount-inspection attempts used incompatible `findmnt` arguments and
+failed. The successful commands above supplied the recorded mount findings.
+Successful inspection prints versions and mount flags; a missing command or
+pkg-config package means the corresponding dependency is not yet available.
+Do not try to fix this by expanding host access or installing packages without
+approval; follow `dev/README.md`.
+
+## 2026-11-20 — Approved setup preparation
+
+User approval: "Yes, I approve the Milestone 0 file plan and rootless Podman
+approach. Please proceed, keeping software installation and desktop integration
+subject to manual approval."
+
+Prepared `AGENTS.md`, `.gitignore`, `dev/Containerfile`, `dev/README.md`, and this
+log. The container recipe uses Ubuntu 26.04 and a non-root development user.
+Application source files remain deferred until isolation is verified.
+
+Additional observations:
+
+- `newuidmap`, `newgidmap`, `slirp4netns`, and `pasta` were not found on PATH.
+- `getsubids` was unavailable, so subordinate UID/GID ranges were not verified.
+- Podman, uidmap, and slirp4netns have candidates in the local Ubuntu index.
+- The exact host simulation `apt-get --simulate install podman uidmap
+  slirp4netns` reported 23 new packages, zero upgrades, and zero removals.
+- Existing Codex CLI reports `0.171.0-alpha.13`; its help was inspected without
+  logging in or changing configuration. It reported an inability to create PATH
+  aliases on the read-only filesystem. No agent process was started.
+- Available tools in this chat do not expose an operation to relocate its
+  filesystem/shell execution into a Podman container. An independently started
+  container does not change this chat's boundary.
+
+### Milestone 0 acceptance checklist
+
+- [x] Manually approve and complete host Podman installation.
+- [x] Verify rootless Podman, subordinate IDs, and storage configuration.
+- [x] Manually approve image download and installation of image dependencies.
+- [x] Inspect actual runtime mounts and privileges; verify personal host paths
+      and engine sockets are absent and networking is disabled.
+- [x] Establish and document the revised desktop-edit/container-build workflow.
+      Full project-only isolation of the desktop chat is not established.
+- [x] Create minimal Rust/GTK4/Libadwaita application and lock dependencies.
+- [x] Build successfully with documented commands.
+- [x] Manually approve narrowly scoped desktop integration.
+- [x] Observe a native window and verify system light/dark preference behavior.
+- [x] Record results and obtain user approval before Milestone 1.
+
+No application build, launch, container runtime check, or appearance check has
+passed yet. See subsequent entries for installation results.
+
+## 2026-11-20 — Host installation blocked (observed)
+
+After preparing the approved setup files, requested manual elevated execution
+of this exact command through the command approval mechanism:
+
+```bash
+sudo -n apt-get update && sudo -n apt-get install -y podman uidmap slirp4netns
+```
+
+It exited with status 1 before APT ran:
+
+```text
+sudo: The "no new privileges" flag is set, which prevents sudo from running as root.
+sudo: If sudo is running in a container, you may need to adjust the container configuration to disable the flag.
+```
+
+This is an execution-environment restriction, not an APT package failure.
+No package installation or package-index refresh succeeded. Do not follow the
+generic sudo suggestion to weaken this session's isolation. The user must run
+the two host installation commands from section 1 of `dev/README.md` in a normal
+Ubuntu terminal, with their own manual review and administrator authentication.
+If that fails, retain the error for diagnosis. Once installed, resume rootless
+verification; image building still needs its own software-installation approval.
+
+Application source files remain uncreated because the approved prerequisite,
+verified development isolation, is not yet satisfied. Milestone 0 remains open.
+
+### Setup-file validation (observed)
+
+- Checked all five prepared files: final newlines present; no trailing
+  whitespace.
+- Parsed the fenced Bash examples and passed each to `bash -n`: 2 examples in
+  `NOTES.md` and 6 in `dev/README.md` passed syntax checks. These checks did not
+  execute the example commands or validate Podman behavior.
+- `git diff --check` exited zero. Untracked prepared files were covered by the
+  separate file checks above because Git's ordinary diff excludes them.
+- No container image was downloaded or built, and no desktop integration was
+  attempted. Containerfile runtime correctness remains unverified.
+
+## 2026-11-20 — Rootless Podman and container verification
+
+The user reported that the two host APT commands completed successfully.
+`dpkg-query` confirmed installed Podman 5.7.0, uidmap 4.17.4, and slirp4netns
+1.3.3. `getsubids sawyer-greaves` and `getsubids -g sawyer-greaves` both reported
+a range starting at 100000 with 65536 IDs.
+
+Initial Podman calls from the default command sandbox failed because
+`/run/user/1000` was read-only. A manually requested outside-sandbox diagnostic
+then failed with `newuidmap: write to uid_map failed: Operation not permitted`.
+The user ran `podman info --format 'rootless={{.Host.Security.Rootless}}'` in a
+normal terminal and supplied `rootless=true`. After that initialization, a
+subsequent manually requested host diagnostic succeeded directly:
+
+```bash
+podman info --format json
+podman image inspect localhost/lectern-dev:milestone0 --format '{{.ID}} {{.Labels}}'
+```
+
+Observed: rootless true, UID/GID maps of host 1000 plus subordinate range
+100000:65536, overlay storage, cgroup v2, seccomp enabled. The engine socket now
+exists in the host runtime directory; it is not exposed to the containers.
+The Podman information reported `apparmorEnabled: false`; do not claim AppArmor
+is an additional development-container boundary. No host security settings
+were changed by the agent.
+
+The user manually built the image using `dev/Containerfile` after being told
+it downloads Ubuntu and installs development dependencies in the image. They
+provided successful verification output. The agent then directly ran
+`bash dev/verify-container.sh` through the host command approval mechanism and
+reviewed its full mount output. Both the script and all its checks exited zero.
+
+Verified development-image ID:
+`29b1a41959a0a07818a088ccac163b6c4c8b02ccec250746840fbafd16388c8e`.
+
+Observed runtime evidence:
+
+- UID/GID 10001 inside the container; zero effective/bounding capabilities;
+  `NoNewPrivs: 1`.
+- Only `/workspace` (the project, writable) and `/workspace/.git` (read-only)
+  are host user-data mounts. Other listed mounts are standard container mounts.
+  Overlay backing paths name Podman's storage, not mounts of the host home.
+- Host home, host runtime directory, Docker/Podman sockets absent at the checked
+  paths. Network namespace has only loopback and no default IPv4 route.
+- Rust 1.93.1, Cargo 1.93.1, GTK 4.22.4, Libadwaita 1.9.1 available in the image.
+- User namespace maps are relative to the outer rootless Podman namespace:
+  container UID 10001 maps to outer UID 0, which maps to host UID 1000. This does
+  not mean the development user is host root.
+
+## 2026-11-20 — Future cleanup script
+
+The user explicitly requested a script to remove unnecessary development tools
+after the project is finished. Added `dev/cleanup-development.sh` and focused
+safety tests in `dev/tests/test_cleanup.py`; updated `AGENTS.md` and
+`dev/README.md` with usage and maintenance rules.
+
+Verified installation provenance in `/var/log/apt/history.log`: transaction
+starting 2026-11-20 21:24:54, command `apt-get install podman uidmap slirp4netns`,
+23 newly installed packages, matching the earlier pre-install simulation.
+The cleanup script records their exact architectures. Pre-existing tools are
+outside its removal list.
+
+Read-only APT simulations found:
+
+- Removing only podman/uidmap/slirp4netns proposed 10 new i386 packages as
+  replacements. This plan was not executed.
+- Removing the complete recorded group proposed exactly 23 removals, no new
+  installations, no upgrades, and no other removals.
+- `bash dev/cleanup-development.sh --dry-run` exited zero with the latter
+  preview and explicitly reported no removals performed.
+
+The script defaults to preview, refuses unexpected simulated package actions,
+avoids autoremove/purge, requires a terminal and typed confirmation for apply,
+and retains APT's own confirmation. It refuses apply if Podman has containers.
+Its optional image removal is limited to the named, labelled development/agent
+images, without force or parent pruning. Project data, caches, and volumes stay.
+
+`PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s dev/tests -v` passed
+14 tests, including unsafe dependency plans, foreign architectures, failed
+simulation, missing packages, conflicting modes, terminal/confirmation guards,
+existing containers, image labels, scoped removal, and image-removal order.
+The tests fake all APT, sudo, and Podman operations. No real apply/removal mode
+was run. ShellCheck is unavailable; it was not installed.
+
+## 2026-11-20 — Isolated agent image and offline sandbox test
+
+Prepared `dev/Agent.Containerfile` and `dev/run-agent.sh`. Through the manual
+command-approval mechanism, copied only the already-installed Codex executable
+and Bubblewrap executable into a new image based on the local development image.
+The build used `--pull=never --network=none`; no packages were downloaded and no
+login, model call, or desktop integration was performed.
+
+Source executable SHA-256 values:
+
+- Codex (`/usr/lib/chatgpt/resources/codex`):
+  `63279cf1860a285495fa0bad3c40f5eb38c3487f7425adb603bcbd49175fcaf8`.
+- Bubblewrap (`/usr/bin/bwrap`):
+  `523da3e7399044be5163aee6f57a77a6bef7454376e28f0a0627920bae1b76b6`.
+
+Verified agent-image ID:
+`1f4522d922c27c7c4b6620cbdeed2fc4fffe2ffa109b274f9940a6cbd96b8a34`.
+
+The offline executable check exited zero: container user 10001, Codex CLI
+0.171.0-alpha.13, Bubblewrap 0.11.1. An initial sandbox test using only the
+legacy `--sandbox workspace-write` option stopped at argument validation:
+this version's diagnostic command requires `--permission-profile`.
+
+Retried with `codex --no-daemon sandbox --permission-profile :workspace --cd
+/workspace -- /bin/sh -c ...`. It exited zero and observed all three checks:
+a project-cache write succeeded, a write to the container home was denied, and
+the host home was absent. The reproducible test is now in
+`bash dev/run-agent.sh --check`. The CLI's `login --help` confirmed support for
+`--device-auth`. No credentials were accessed or copied.
+
+Still pending: user-initiated login/start in the isolated agent, followed by its
+own execution-context check and creation of the minimal app. The launcher keeps
+the workspace sandbox and `on-request` approvals, with no host home or desktop
+mounts. Login/start explicitly enables outbound NAT networking; it is not a
+domain allowlist. Login state uses the separate container-managed
+`lectern-agent-home` volume. This desktop chat has not migrated and still has
+the previously documented broader host read access.
+
+Milestone 0 remains incomplete: no application source, dependency fetch, native
+application build, GUI launch, light/dark check, or user acceptance yet.
+
+### Final verification for this setup step (observed)
+
+- `bash dev/run-agent.sh --check` exited zero with executable versions and the
+  nested sandbox proof. It did not authenticate or start an AI agent.
+- `bash dev/cleanup-development.sh --dry-run --remove-image` exited zero against
+  the real host: 23 recorded package removals proposed, no installations or
+  upgrades, and exactly the labelled agent/development images previewed.
+  It ended with `PREVIEW ONLY`; no packages, images, or project data were removed.
+- Checked all 10 prepared source/documentation files for final newlines and
+  trailing whitespace. All shell scripts and fenced Bash examples passed
+  `bash -n`. `git diff --check` exited zero; untracked files were covered by the
+  separate checks. Existing deleted `README.md` and untracked `SPEC.md` preserved.
+- No Git checkpoint was created: this session's Git metadata mount remains
+  read-only. No push, release, GUI access, host settings change, or credential
+  copy was performed.
+
+## 2026-11-20 — Continue from the desktop chat
+
+The user reported that organization restrictions prevent separate CLI login
+and asked to start development from the current chat. Updated `SPEC.md` section
+10, `AGENTS.md`, and `dev/README.md` to use this chat for project edits and the
+verified rootless development image for dependency fetching and builds. The
+optional agent image/launcher remain available but are not prerequisites.
+No organization settings, authentication policies, or app permission profiles
+were changed, and no alternate credentials were requested.
+
+Security distinction: build processes have only the project as host user data;
+this desktop chat retains its previously documented broader read visibility.
+This is not project-only agent isolation. The original stronger agent-isolation
+arrangement remains unfulfilled; the revised workflow and its limits must be
+included in the user's Milestone 0 acceptance review.
+
+Added `Cargo.toml`, generated `Cargo.lock`, and added `src/main.rs` for a minimal
+native window, header bar, and welcome message. The development application ID
+is `org.example.Lectern.Devel`; distribution identity is deferred to packaging.
+The app uses Libadwaita's default system-appearance behavior.
+
+Added `dev/cargo.sh`: uses the local labelled development image, non-root mapped
+user 10001, no capabilities, no-new-privileges, project mount and read-only Git
+metadata. It never pulls images. Normal Cargo commands run offline with network
+disabled; `--fetch` is an explicit manually approved download step. Two compiler
+jobs limit resource use. Caches and build output remain in the ignored project
+directories `.cache/cargo` and `target`.
+
+Through the manual command-approval mechanism, ran:
+
+```bash
+bash dev/cargo.sh --fetch
+```
+
+Observed exit zero: Cargo locked 67 dependency packages compatible with Rust
+1.93 and downloaded them from crates.io. Direct dependency Libadwaita 0.9.2
+resolved GTK4 0.11.5. No host packages were installed. `Cargo.lock` is a versioned
+app source file; subsequent fetches preserve an existing lockfile.
+
+Started the network-disabled compilation using:
+
+```bash
+bash dev/cargo.sh build --locked
+```
+
+Build completion and desktop results will be recorded below. GUI integration
+has not yet been approved for this app. Read-only host library resolution and
+help-output checks will precede a separately approved native launch.
+
+### Build and host runtime checks (observed)
+
+- `bash dev/cargo.sh build --locked` exited zero inside the network-disabled
+  rootless development container. Cargo reported `Finished dev profile` in
+  1 minute 38 seconds, with no warnings. Output: `target/debug/lectern`.
+- `ldd target/debug/lectern` exited zero; all shared libraries resolved on the
+  host, including GTK4 and Libadwaita. No host runtime installation was needed.
+- `./target/debug/lectern --help` exited zero and printed GApplication help
+  without opening a graphical window.
+- Both Cargo files parsed successfully; the lockfile contains Lectern plus
+  67 dependency packages. The edited documentation's Bash examples and
+  `dev/cargo.sh` passed `bash -n`; whitespace checks passed.
+- No new application unit tests were added for the minimal welcome window;
+  real compilation and desktop acceptance checks validate this milestone.
+  Existing cleanup code/tests were unchanged.
+
+### Desktop acceptance (observed and user-reported)
+
+Through the separate manual desktop command-approval mechanism, launched:
+
+```bash
+./target/debug/lectern
+```
+
+The native host process started without reported startup errors. No Podman
+desktop/bus mounts, host packages, `.desktop` files, or system settings were
+installed or changed by the agent. The app uses the existing host GNOME runtime
+and is not running inside the build container or a Flatpak sandbox.
+
+The user was asked to verify the welcome window, switch desktop appearance
+between light/dark, and close the window. They replied:
+"Window opens and both appearance modes work."
+
+After the user closed the window, the launch process exited with status zero
+and no terminal errors. The final `git diff --check` also exited zero.
+
+This is the evidence for the visual/appearance acceptance checks; no screenshot
+or automated visual inspection was performed. Build and launch verification
+does not establish project-only isolation for the desktop coding agent.
+
+Files changed for this step: `Cargo.toml`, `Cargo.lock`, `src/main.rs`,
+`dev/cargo.sh`, `SPEC.md`, `AGENTS.md`, `dev/README.md`, and `NOTES.md`.
+
+Milestone 0 is ready for the user's acceptance under the explicitly documented
+revised isolation workflow. Stop here. Do not start Milestone 1 until approved.
+The next proposal is the slide list, 16:9 WebKit stage, inspector placeholder,
+and bundled offline KaTeX; its dependency changes need separate manual review.
+
+## 2026-11-20 — Milestone 0 accepted; Milestone 1 authorized
+
+The user approved Milestone 0 and requested Milestone 1, retaining manual
+approval for software installation and desktop integration. Updated operating
+rules and `SPEC.md` section 11. Stop before Milestone 2 for user testing/approval.
+
+Read-only host baseline: WebKitGTK 6 and JavaScriptCore 6 runtime packages were
+already installed at 2.52.6-0ubuntu0.26.04.1. Their development packages were
+absent. These pre-existing host runtime packages must not enter the future
+cleanup script's package-removal list.
+
+Through the manual software command-approval mechanism, ran:
+
+```bash
+podman build --pull=never --network=slirp4netns:allow_host_loopback=false \
+  --tag localhost/lectern-dev:milestone1 --file dev/WebKit.Containerfile dev
+python3 dev/vendor-katex.py
+bash dev/cargo.sh --resolve
+```
+
+All exited zero. New development image ID:
+`7becc67fab759a1fa1368d197995ac001be165f5426432336fa0e77c67bbd25b`.
+APT installed 77 packages inside that image (49.5 MB download, reported 180 MB
+installed), including WebKitGTK 6 development files and native dependencies.
+No host package installation or host setting change occurred.
+
+Verified release metadata from the publishers: WebKit6 0.6.1 uses GTK4 0.11 and
+GLib 0.22, matching this app. Its fetch added six locked packages: webkit6 0.6.1,
+webkit6-sys 0.6.0, javascriptcore6 and javascriptcore6-sys 0.6.0, soup3 and
+soup3-sys 0.9.0. Existing compatible lockfile entries were retained.
+
+Bundled KaTeX 0.19.1 from the npm publisher archive after SHA-512 verification.
+The vendor script copied only regular JS/CSS/font/license files, never executed
+npm hooks, and recorded a SHA-256 manifest in `assets/vendor/katex/provenance.json`.
+63 distribution files include all fonts and the MIT license. Build-time GLib
+resource compilation embeds the assets in the executable; no runtime vendor
+folder or CDN is needed. Download metadata needed a narrowly approved network
+exception after the default command sandbox's DNS restrictions blocked it.
+
+Implemented the native three-panel workspace and read-only sample fixtures in
+`src/workspace.rs` and `src/samples.rs`, WebKit rendering in `src/stage.rs`, and
+resource compilation in `build.rs`. Panels are GTK Paned widgets. Rust validates
+the selected sample index; there is no JavaScript-to-native edit bridge or deck
+persistence yet. The inspector is a read-only placeholder.
+
+Stage resources are served only from embedded GResources through the strict
+`lectern://app/` URI router. WebKit uses an ephemeral session, denies permission
+requests/downloads/new windows/external navigation, and disallows arbitrary
+file access. The document CSP blocks network connections and permits only
+internal scripts, styles, fonts, and images. KaTeX uses `trust: false` and errors
+are shown in the stage. WebKit's own process sandbox is not disabled.
+
+Added an opt-in GUI diagnostic (`LECTERN_VERIFY_RENDER=1`) in
+`src/verification.rs` and `assets/stage/verify.js`: await real math/font loads,
+check fixed 1280×720 geometry and 16:9 fit, move both native dividers, select all
+three samples, and snapshot only this app's widget tree to `.cache/screenshots`.
+Desktop approval and actual execution are still pending at this point.
+
+Updated the build/verification helpers for the Milestone 1 image. Updated the
+future cleanup script to preview the WebKit image before its Milestone 0 base;
+its host package list remains unchanged. Real cleanup/removal was not run.
+
+### Initial automated checks (observed)
+
+- Offline Rust build succeeded after installing dependencies in the image.
+- `bash dev/cargo.sh test --locked`: four tests passed (HTML/attribute escaping,
+  fixture documents/indices, URI traversal/external-file rejection, and the
+  internal resource allowlist). Tests do not require a display.
+- `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s dev/tests -v`: all
+  15 cleanup safety tests passed with faked commands, including descendant image
+  ordering. No real sudo/package/image removal was executed.
+- The first build reported unused diagnostic members before the verification
+  module was wired in; the subsequent build with that module compiled without
+  warnings. A later JS font-readiness adjustment requires the final rebuild.
+
+### Native rendering and visual review (observed)
+
+The final offline rebuild succeeded without warnings. The Milestone 1 container
+verifier exited zero; full mount output was reviewed again: only the project is
+a host user-data mount, Git metadata is read-only, capabilities are zero, and
+networking is disabled. Reported native versions: GTK 4.22.4, Libadwaita 1.9.1,
+WebKitGTK 2.52.6. Host `ldd` resolved all libraries and `--help` exited zero.
+
+Two explicit desktop-diagnostic attempts with extra parent isolation failed:
+
+- `codex --no-daemon sandbox --include-managed-config --permission-profile
+  :workspace --cd ... -- /bin/sh -c 'LECTERN_VERIFY_RENDER=1 ./target/debug/lectern'`
+  exited 1 with GTK unable to open the display. Read-only diagnostics showed
+  display sockets visible and an empty route table; the network-disabled
+  sandbox's connection restrictions prevented display access.
+- A temporary Bubblewrap launcher confirmed no default route, but its read-only
+  runtime and nested namespace arrangement conflicted with WebKit's own sandbox.
+  It exited 134 before rendering. No kernel/host policy was changed and WebKit's
+  sandbox was not disabled. The experimental `dev/run-offline.sh` file created
+  during this step was removed through an explicit manual approval command;
+  no user-authored file was deleted.
+
+Used the reviewed native-host launch workflow instead, through the separate
+manual desktop command-approval mechanism:
+
+```bash
+LECTERN_VERIFY_RENDER=1 ./target/debug/lectern
+```
+
+The final diagnostic exited zero, without startup/runtime errors. It reported:
+
+- Initial slide: 16:9; equation typeset; 4 loaded math fonts; 744×723 viewport;
+  9 internal resource requests.
+- After moving both dividers: 16:9; equation typeset; 4 fonts; 444×723 viewport;
+  9 internal resource requests.
+- Second sample: 16:9; equation typeset; 4 fonts; 794×723 viewport; 5 internal
+  resource requests.
+- Third sample: 16:9; equation typeset; 5 fonts; 794×723 viewport; 6 internal
+  resource requests.
+
+Resource counts come from native WebKit resource callbacks; the JavaScript
+Performance API does not provide useful custom-scheme resource counts here.
+All observed URIs passed the internal allowlist. The native callback releases
+its resource-state borrow before test callbacks select another slide.
+
+Reviewed `.cache/screenshots/milestone1.png` and `milestone1-resized.png` with the
+image tool. Confirmed the native three-panel layout, selected-slide styling,
+typeset integral, diagram, readable inspector, and fitted paper with no clipping
+in the default and resized states. Made a small inspector title-order correction
+and repeated the native diagnostic after the final adjustments.
+
+Verified all 63 KaTeX distribution files against their recorded SHA-256 hashes.
+Rust manifests and Python parsed; JavaScript, shell, and documentation examples
+passed syntax checks; whitespace checks and `git diff --check` passed.
+The cleanup tests passed 15/15 and the four headless Rust checks passed; cleanup
+remains preview-only in real host testing.
+
+The native diagnostic does not disable host networking. Embedded resources,
+strict CSP, and native request observations establish that the app loads only
+internal stage resources. A fresh-process test with the user temporarily
+disconnected is still pending for the explicit offline acceptance check.
+
+Milestone 1 user acceptance remains pending: sample switching, manual divider
+dragging/window resizing, and fresh offline rendering. Persistence and object
+editing are intentionally deferred. Do not start Milestone 2 without approval.
+
+### User acceptance feedback and workspace fixes
+
+The user confirmed that dividers, window resizing, central rendering, and the
+disconnect/reconnect test worked. They reported two issues: arrow keys did not
+switch slides, and the left overview used different fonts/colors and omitted
+the diagram/equation box. Both were addressed within Milestone 1 workspace
+polish; neither was deferred to a later milestone.
+
+The overview previously used simplified native text. Replaced it with real
+640×360 textures captured from the current WebKit stage, cropped to the paper
+and cached in memory. Added `src/thumbnails.rs` to prepare all three previews
+with the existing renderer behind a brief loading overlay, then restore the
+selected first slide. There are no additional WebViews or downloads. Removed
+the duplicate thumbnail-equation strings and unused native thumbnail styling.
+
+Added `src/navigation.rs` and a window-level capture controller so arrows work
+even when the stage has focus. Left/Up/Page Up move backward; Right/Down/Page
+Down move forward; Home/End select first/last. Selection does not wrap. Modified
+keys and native editable-widget focus are preserved. Milestone 3 must also
+disable viewer shortcuts while canvas text is being edited.
+
+Observed checks after these changes:
+
+- Seven Rust tests passed: the previous four plus three navigation tests covering
+  directions, ends, invalid/empty selection, Home/End, and modified/unrelated keys.
+- The updated offline build completed without warnings.
+- The updated native diagnostic exited zero. It verified three populated,
+  distinct 640×360 preview textures, exercised the shared keyboard-selection
+  path, rendered all three equations, and preserved 16:9 when dividers moved.
+- Reviewed the updated full-window capture and individual preview images with
+  the image tool. The preview includes the same math typography, colors,
+  equation box, and diagram as the main slide.
+- This GUI diagnostic did not synthesize physical input; the user was asked to
+  retest actual arrow keys after closing older app instances and reopening the
+  updated executable. That final feedback is pending at this point.
+
+No dependencies, host packages, or desktop settings were added for these fixes.
+The user's successful central/offline-rendering and resizing results remain
+recorded; no new network/resource source was introduced.
+
+Milestone 1 change inventory: `Cargo.toml`, `Cargo.lock`, `build.rs`; the Rust
+UI/rendering/sample/navigation/thumbnail/verification modules under `src/`;
+embedded stage HTML/CSS/JS, native CSS, and licensed KaTeX assets under `assets/`;
+`dev/WebKit.Containerfile`, `dev/vendor-katex.py`, Cargo/container verification
+helpers, the cleanup script and safety tests, and `dev/README.md`; plus this log,
+`AGENTS.md`, and `SPEC.md`. No local Git commit was created because this chat's
+Git metadata mount remains read-only. No push or publication was performed.
+
+### Final Milestone 1 user verification
+
+After reopening the updated build, the user replied "Both fixes work" to the
+request to check matching overview thumbnails and real arrow-key navigation,
+including after clicking the stage. Their earlier successful central rendering,
+manual divider/window resizing, and disconnected rendering results are also
+recorded above.
+
+Milestone 1 acceptance checks now pass. The final implementation builds offline;
+seven Rust tests and fifteen cleanup safety tests pass; the native integration
+diagnostic passes and its default/resized window and thumbnail images have
+been reviewed. Both reported workspace issues are fixed. No extra software
+installation or desktop settings change was needed for those fixes.
+
+Known scope limits: slides are read-only sample fixtures, the inspector is a
+placeholder, and project persistence/object editing remain in later milestones.
+The active build container is isolated as documented; the desktop chat itself
+still has the broader read visibility accepted in the revised workflow.
+
+Ready for Milestone 1 approval. Stop before Milestone 2, whose proposed work is
+the versioned Rust deck model, validation, sections/template metadata, and
+atomic project save/load. Software installation and desktop integration remain
+subject to manual approval in subsequent work.
+
+## 2026-11-20 — Milestone 2 and Git checkpoints authorized
+
+The user explicitly approved Milestone 1 and requested Milestone 2. Software
+installation and desktop integration still require manual approval. They also
+requested committing/pushing the existing work to the configured GitHub remote
+and making commits at appropriate checkpoints. Updated `AGENTS.md` and
+`SPEC.md` section 12 to record that authorization.
+
+Initial Git state: `main` tracks `origin/main`; the only existing commit is
+`5de4692` (a placeholder README). All implementation/spec/development files are
+untracked, and the placeholder README was already deleted by the user at the
+start. The requested initial checkpoint will represent the current project,
+including that existing deletion. Build output, local caches, screenshots, and
+credential volumes are excluded. No credentials are included in the checkpoint.
+
+The first checkpoint contains the approved Milestone 1 implementation and its
+existing verified results. Milestone 2 code will be committed separately after
+its model/persistence tests and native integration checks pass.

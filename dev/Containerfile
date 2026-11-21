@@ -1,0 +1,32 @@
+# Build context: dev/ only. Application source is mounted at runtime.
+FROM docker.io/library/ubuntu:26.04
+
+LABEL org.lectern.project="Lectern" \
+      org.lectern.role="development"
+
+# Package installation is performed only when the user approves building this
+# image. These tools stay in the image; Rust/GTK are not installed on the host.
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y \
+        ca-certificates \
+        git \
+        build-essential \
+        pkg-config \
+        rustc \
+        cargo \
+        libgtk-4-dev \
+        libadwaita-1-dev
+
+# A fixed container ID avoids depending on the host's username or home path.
+# Podman's keep-id mapping maps the invoking host user to these container IDs.
+RUN groupadd --gid 10001 developer \
+    && useradd --uid 10001 --gid 10001 --create-home --shell /bin/bash developer \
+    && install -d --owner=10001 --group=10001 /workspace
+
+ENV HOME=/home/developer \
+    CARGO_HOME=/workspace/.cache/cargo \
+    XDG_CACHE_HOME=/workspace/.cache/xdg
+
+USER 10001:10001
+WORKDIR /workspace
+CMD ["/bin/bash"]
