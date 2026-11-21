@@ -65,6 +65,10 @@ podman image inspect localhost/lectern-dev:milestone0 --format '{{.Id}}'
 # Milestone 1 adds WebKit development files only inside a descendant image.
 podman build --pull=never --network=slirp4netns:allow_host_loopback=false \
   --tag localhost/lectern-dev:milestone1 --file dev/WebKit.Containerfile dev
+
+# Current figures also use the PDF runtime-only descendant (manual approval).
+podman build --pull=never --network=slirp4netns:allow_host_loopback=false \
+  --tag localhost/lectern-dev:milestone5-pdf --file dev/Pdf.Containerfile dev
 ```
 
 The first command downloads the official Ubuntu 26.04 image and installs the
@@ -73,8 +77,9 @@ build context. The second records the actual image ID for reproducibility;
 `ubuntu:26.04` and APT packages can receive updates, so the recipe alone does
 not promise identical image contents over time.
 
-Both images are already built in the inspected environment. The active Cargo
-wrapper uses `localhost/lectern-dev:milestone1`. No new host packages were needed:
+The base, WebKit and PDF images are already built in the inspected environment. The active Cargo
+wrapper now uses `localhost/lectern-dev:milestone5-pdf` after the separately
+approved PDF runtime addition. No new host packages were needed:
 the existing GNOME installation already has WebKitGTK 6 runtime libraries.
 Fresh image installation/rebuilding still requires manual approval.
 
@@ -314,7 +319,8 @@ confirmation; decline if its plan differs. Do not proceed if you now use these
 tools for other projects. A package manager cannot determine that for you.
 
 Optional image removal checks exact tags and project/role labels, removes the
-Milestone 1 and optional agent images before their shared Milestone 0 base, and
+PDF image before its WebKit parent, then WebKit and the optional agent before
+their shared Milestone 0 base, and
 never forces removal or prunes parent images.
 There is no global autoremove, purge, system prune, or volume deletion. The
 project, build caches, intermediary images, Ubuntu base image, and login volume
@@ -446,3 +452,30 @@ See [Visual editor](../docs/VISUAL_EDITOR.md) for current controls, history limi
 the native diagnostic, and the user acceptance checklist. Use the same offline
 build commands and separately approved host desktop launch described above.
 No additional dependency or host tool is required.
+
+
+## PDF figure development image (2026-11-21)
+
+After manual installation approval, create the runtime-only descendant image:
+
+```bash
+podman build --pull=never --network=slirp4netns:allow_host_loopback=false --tag localhost/lectern-dev:milestone5-pdf --file dev/Pdf.Containerfile dev
+bash dev/verify-container.sh
+bash dev/cargo.sh test --locked
+bash dev/cargo.sh build --locked
+```
+
+The first command downloads Ubuntu packages only into the image, using the
+existing Milestone 1 image as its base and dev/ as the build context. It does
+not install anything on the host. The approved plan installed libpoppler-glib8t64
+and 17 dependencies, with zero upgrades/removals. No Rust crates were added.
+Subsequent builds/tests remain offline with only the project mounted, read-only
+Git metadata, no capabilities, no-new-privileges and no network.
+
+Expected: verified image isolation, passing tests and a warning-free build. Keep
+logs on failure; do not expand mounts or install host development packages. The
+app uses the existing host libpoppler-glib.so.8 runtime, which was present before
+this change and is excluded from host cleanup. Future packaging must declare
+that runtime. Cleanup preview lists the PDF image before its WebKit parent;
+its mocked safety tests cover the order. Never execute removal mode during
+development.
