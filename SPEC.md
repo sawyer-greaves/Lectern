@@ -20,7 +20,7 @@ Build a polished, offline-capable, native-feeling GNOME desktop presentation edi
 - **Text:** Direct canvas editing and inspector editing; limited Markdown-like syntax with visual preview.
 - **Math:** Inline `$...$` and dedicated display equations; locally bundled offline KaTeX; presentation-wide custom macros; useful error messages. KaTeX is not a full LaTeX engine.
 - **Figures:** Live-linked PNG, JPEG, SVG. Refresh when source changes without changing geometry. Missing files show a placeholder and relink action.
-- **Save:** Project folder with versioned structured JSON deck and assets, relative paths where practical, validation on load, atomic saves where possible.
+- **Save:** Named project folder created by the app inside a user-chosen location, with versioned structured JSON deck and optional assets, relative paths where practical, validation on load, atomic saves where possible. Rename + Save also renames the project folder; create support folders only when used.
 - **Themes:** One polished default visual theme initially.
 - **Templates:** Blank and Academic; academic template supports a chosen university logo and institution/department name, consistently applied across slides.
 - **Roadmap:** Named ordered sections (Introduction, Methods, Results, Discussion, etc.). A roadmap component displays past, highlighted current, and future sections, updating when sections or slide assignments change.
@@ -161,3 +161,21 @@ progress to the configured GitHub repository and making commits at appropriate
 checkpoints. Use focused commits and normal, non-forced pushes for this work;
 do not publish releases. Stop after Milestone 2 for user testing and approval
 before Milestone 3.
+
+
+## 13. Milestone 2 file-organization feedback — 2026-11-20
+
+The user reported that internal-title-only renaming and generic loose project
+files make projects difficult to identify and organize. After discussing a
+standard ZIP working format, they explicitly selected named project folders for
+editing, with ZIP sharing to add later. Retain readable JSON and ordinary asset
+files; do not add archive software/dependencies in this milestone.
+
+First Save and Save As create one new named folder inside a chosen parent.
+Rename stages a matching title/folder name, applied on Save after showing the
+actual paths. Refuse collisions rather than overwrite other folders. Do not
+create empty assets or exports directories; retain existing project contents.
+Keep schema-1 project compatibility. Check repeated New/Open without recreating
+the WebKit renderer, and investigate the reported D-Bus shutdown warnings without
+silencing warnings or changing sandbox/system settings. Milestone 2 acceptance
+is still pending; do not start Milestone 3.

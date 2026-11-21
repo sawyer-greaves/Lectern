@@ -49,7 +49,13 @@ fn main() -> adw::glib::ExitCode {
         let initial = std::env::var_os("LECTERN_VERIFY_PROJECT").map(|path|
             lectern::project::load(std::path::Path::new(&path)).expect("Load verification project"));
         let controller = project_ui::ProjectWindow::new(app, initial);
-        if verify { verification::run(&controller.window, controller.workspace.borrow().clone(), check_result.clone()); }
+        if verify {
+            if std::env::var_os("LECTERN_VERIFY_SWITCHES").is_some() {
+                verification::run_switches(&controller, check_result.clone());
+            } else {
+                verification::run(&controller.window, controller.workspace.borrow().clone(), check_result.clone());
+            }
+        }
         *session.borrow_mut() = Some(controller);
     });
     let session = active.clone();

@@ -705,3 +705,120 @@ removal mode. No desktop launcher, association, Flatpak or system setting was
 installed. Manual native file-dialog selection, rename, New/Open and real
 save/restart/reopen acceptance were requested from the user and remain pending.
 Stop for Milestone 2 acceptance before editing Milestone 3.
+
+
+## 2026-11-20 — Milestone 2 project organization feedback
+
+The user confirmed title persistence and a sensible GUI layout, but reported
+that a title-only Rename, generic deck.json and loose assets/exports folders make
+projects difficult to identify. They also supplied three GLib-GIO subprocess
+name-release warnings. Milestone 2 is not yet accepted.
+
+Discussed ZIP as an ordinary archive containing the same JSON/images, with a
+private extracted working area, whole-archive saves, and the distinction between
+embedded copies and live external figure links. The user explicitly chose
+"Named project folders for editing; add ZIP sharing later (recommended)".
+Recorded the updated requirements in SPEC.md section 13. No ZIP dependency or
+archive format was added.
+
+Implemented first Save/Save As as name + parent location -> one new named child
+folder. Existing destinations, even empty ones, are refused. The internal title
+matches the new folder name. Removed eager creation of empty assets/exports;
+existing folders/files remain untouched. Rename stages a new title/folder name;
+Save presents exact old/new paths and moves the complete project as a sibling,
+keeping relative asset paths and unrelated contents. Ordinary Save does not
+rename a legacy project's containing folder implicitly. Old schema-1 decks
+remain readable; the JSON schema did not change.
+
+Folder rename writes/syncs the pending JSON before moving, holds the advisory
+lock, uses Gio's non-overwriting move with no copy/delete fallback, then replaces
+deck.json atomically and syncs folder/parent. If replacement fails after moving,
+it attempts to restore the old folder name; a rollback failure identifies the
+previous saved deck's location. The two filesystem operations are not a single
+transaction: a crash can leave a new folder name with the old saved title.
+Documented that limit and the unchanged Save As restriction for relative assets.
+
+Added four integration tests covering named Unicode folders, no empty support
+folders, existing-folder refusal, rename/reopen in a fresh process, unchanged
+model/positions/IDs/relative asset metadata, preserved asset and unrelated files,
+name collisions, external edits, unsafe names, and linked optional directories.
+The initial run after changing folder behavior failed only the obsolete test
+asserting that empty assets/exports are created; updated that expectation to
+require their absence. The next offline run passed all 19 tests: six unit tests
+and thirteen project integration tests.
+
+### WebKit subprocess warning investigation and renderer lifecycle
+
+Consulted primary upstream sources:
+- GLib's gio/gdbusnameowning.c: the reported message comes from failure to release
+  a D-Bus name, not project JSON I/O. Current upstream also checks closed
+  connections and excludes G_IO_ERROR_CLOSED in this path.
+  https://github.com/GNOME/glib/blob/main/gio/gdbusnameowning.c
+- WebKit's WebProcessGLib.cpp: closing the last page terminates that web process.
+  https://github.com/WebKit/WebKit/blob/main/Source/WebKit/WebProcess/glib/WebProcessGLib.cpp
+- Gio's File.move documentation specifies that an existing target is refused
+  without the overwrite flag. No copy/delete fallback is allowed here.
+  https://docs.gtk.org/gio/method.File.move.html
+
+Code inspection found a new WebView/context/session created for every New/Open.
+Added an opt-in native check through the actual handlers using a weak reference
+to the original renderer. Built offline successfully, then after manual desktop
+approval ran LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_SWITCHES=1 with the existing
+three-slide fixture. The baseline failed at the first New operation because it
+replaced the renderer. That run did not reproduce the user's exact D-Bus warning;
+do not claim that warning's complete cause was proven.
+
+Changed New/Open to reuse the existing sandboxed ephemeral WebView/context/session.
+Document generation cancels stale readiness/thumbnail callbacks. The first reuse
+run completed three New/Open cycles but exposed a Gtk-CRITICAL while reparenting
+the reused status label. Corrected its container ownership before further checks.
+Strengthened assets/stage/verify.js to receive dimensions, element IDs/order and
+rectangles directly from the authoritative Rust model instead of relying on DOM
+metadata alone.
+
+Built offline without warnings, then after manual desktop approval ran the
+switch diagnostic with G_DEBUG=fatal-criticals. It exited zero: three New/Open
+cycles, the same renderer throughout, three-slide/blank transitions, math/fonts,
+internal resource requests, and exact model-derived geometry checks all passed.
+No GTK criticals or D-Bus name-release warnings appeared in this final switch run.
+No warnings were suppressed, and no accessibility or sandbox settings changed.
+This reduces renderer shutdowns during project changes; a host library shutdown
+warning on final application exit is still possible and has not been ruled out.
+
+Updated docs/PROJECT_FORMAT.md and dev/README.md with the new workflow, limits,
+and repeated-New/Open command. No software download or host installation was
+needed. Desktop diagnostic launches received separate manual tool approvals.
+The final full-slide renderer check and user retest of native dialogs/folder
+renaming are the remaining acceptance checks at this point.
+
+
+### Final feedback-fix verification
+
+The full three-slide native diagnostic with G_DEBUG=fatal-criticals also exited
+zero: all three equations, true distinct thumbnails, model-derived rectangles,
+16:9 sizing, navigation and divider resizing passed. No GTK criticals or D-Bus
+warnings appeared. Reviewed the fresh workspace capture: layout and previews
+remain correct.
+
+A final storage review added parent-directory sync after initial named-folder
+creation, with a durability warning if that cannot be confirmed. The ensuing
+parallel test run exposed intermittent WouldBlock when the busy/read-only test
+immediately tried to acquire a lock just released by Save. A concurrent spawned
+process can inherit the same open-file description briefly before exec, so close
+alone need not release it immediately. Added an explicit-unlock RAII guard on
+all Save exits, plus a deterministic regression test retaining a duplicate of
+the locked descriptor. This checks release independently of child timing.
+
+The next `bash dev/cargo.sh test --locked` passed all 20 tests (seven unit and
+thirteen integration tests), including the new descriptor regression. Final
+native file-dialog and project-folder rename acceptance still belongs to the
+user; no claim of their retest is made here. No additional software installation
+or desktop configuration was performed. Milestone 3 remains unauthorized.
+
+
+Repeated the thirteen integration tests with
+`bash dev/cargo.sh test --locked --test project_roundtrip -- --test-threads=16`
+after the explicit-unlock fix: all passed, including immediate reacquisition,
+fresh-process reopen and folder rename cases. `git diff --check` passed. Asked
+the user to retest first Save, real folder rename on Save, fresh reopen, repeated
+New/Open and any terminal warnings. User acceptance remains pending.

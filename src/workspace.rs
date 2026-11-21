@@ -102,10 +102,15 @@ fn inspector(deck: &Deck) -> (gtk::Box, gtk::Label) {
 }
 
 impl Workspace {
-    pub fn new(deck: Rc<RefCell<Deck>>) -> Self {
+    pub fn new(deck: Rc<RefCell<Deck>>) -> Self { Self::with_stage(deck, None) }
+
+    pub fn with_stage(deck: Rc<RefCell<Deck>>, existing: Option<Stage>) -> Self {
         let (left, slides, previews) = slide_list(&deck.borrow());
         let (right, inspected_title) = inspector(&deck.borrow());
-        let status = gtk::Label::new(Some("Loading slide…"));
+        let status = existing.as_ref().map(Stage::status).unwrap_or_else(|| gtk::Label::new(Some("Loading slide…")));
+        if let Some(parent) = status.parent().and_then(|parent| parent.downcast::<gtk::Box>().ok()) {
+            parent.remove(&status);
+        }
         status.add_css_class("dim-label");
         let counter = gtk::Label::new(Some(&format!("Slide 1 of {}", deck.borrow().slides.len())));
         let shape = gtk::Label::new(Some("16:9"));
@@ -117,7 +122,7 @@ impl Workspace {
         status_bar.append(&counter);
         status_bar.append(&status);
         status_bar.append(&shape);
-        let stage = Stage::new(&status, deck.clone());
+        let stage = existing.unwrap_or_else(|| Stage::new(&status, deck.clone()));
         let center = gtk::Box::new(gtk::Orientation::Vertical, 0);
         center.add_css_class("stage-area");
         center.set_size_request(320, 280);

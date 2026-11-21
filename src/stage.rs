@@ -59,6 +59,7 @@ pub struct Stage {
     selected: Rc<Cell<usize>>,
     ready: Rc<Cell<bool>>,
     failed: Rc<Cell<bool>>,
+    epoch: Rc<Cell<u64>>,
     requests: Rc<RefCell<BTreeSet<String>>>,
     status: gtk::Label,
     deck: Rc<RefCell<Deck>>,
@@ -121,15 +122,18 @@ impl Stage {
         view.connect_resource_load_started(move |_, _, request| {
             if let Some(uri) = request.uri() { observed.borrow_mut().insert(uri.to_string()); }
         });
-        let stage = Self { view, selected, ready, failed, requests, status: status.clone(), deck };
+        let stage = Self { view, selected, ready, failed, epoch: Rc::new(Cell::new(0)), requests, status: status.clone(), deck };
         let status = stage.status.clone();
         let ready = stage.ready.clone();
         let failed = stage.failed.clone();
+        let epoch = stage.epoch.clone();
         stage.view.connect_load_changed(move |view, event| {
             if event != webkit6::LoadEvent::Finished { return; }
             let status = status.clone();
             let ready = ready.clone();
             let failed = failed.clone();
+            let expected_epoch = epoch.get();
+            let epoch = epoch.clone();
             let expected_uri = view.uri();
             let weak = view.downgrade();
             view.call_async_javascript_function(
@@ -137,7 +141,7 @@ impl Stage {
                 None, None, Some("lectern://app/readiness"), gio::Cancellable::NONE,
                 move |result| {
                     let Some(view) = weak.upgrade() else { return; };
-                    if view.uri() != expected_uri { return; }
+                    if view.uri() != expected_uri || epoch.get() != expected_epoch { return; }
                     match result {
                         Ok(value) if value.to_boolean() => { ready.set(true); status.set_label("Ready"); }
                         other => {
@@ -167,6 +171,16 @@ impl Stage {
             eprintln!("WebKit process terminated: {reason:?}");
         });
         stage
+    }
+
+    pub fn status(&self) -> gtk::Label { self.status.clone() }
+    pub fn epoch(&self) -> u64 { self.epoch.get() }
+
+    pub fn begin_document(&self) {
+        self.epoch.set(self.epoch.get().wrapping_add(1));
+        self.view.stop_loading();
+        self.ready.set(false);
+        self.failed.set(false);
     }
 
     pub fn show(&self, index: usize) -> bool {
@@ -209,12 +223,25 @@ impl Stage {
     /// Fixed native diagnostic, never an imported script or JavaScript edit bridge.
     pub fn verify(&self, callback: impl FnOnce(Result<String, String>) + 'static) {
         let requests = self.requests.clone();
-        let count = self.deck.borrow().slides.len();
+        let data = self.deck.borrow();
+        let count = data.slides.len();
+        let expected = serde_json::json!({
+            "width": data.dimensions.width, "height": data.dimensions.height,
+            "elements": data.slides[self.selected.get()].elements.iter()
+                .map(|element| serde_json::json!({"id": element.id, "rect": element.rect})).collect::<Vec<_>>()
+        });
+        let arguments = glib::VariantDict::new(None);
+        arguments.insert("expectedJson", expected.to_string());
+        let arguments = arguments.end();
+        drop(data);
+        let epoch = self.epoch.clone();
+        let expected_epoch = epoch.get();
         self.view.call_async_javascript_function(
-            include_str!("../assets/stage/verify.js"), None, None,
+            include_str!("../assets/stage/verify.js"), Some(&arguments), None,
             Some("lectern://app/verification"), gio::Cancellable::NONE,
             move |result| {
-                let result = result.map(|value| value.to_str().to_string()).map_err(|error| error.to_string());
+                let result = if epoch.get() != expected_epoch { Err("The document changed during verification.".into()) }
+                    else { result.map(|value| value.to_str().to_string()).map_err(|error| error.to_string()) };
                 let checked = {
                     let requested = requests.borrow();
                     if requested.is_empty() || requested.iter().any(|uri| route(uri, count).is_none()) {

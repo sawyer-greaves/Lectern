@@ -16,6 +16,7 @@ pub struct ProjectWindow {
     keys: RefCell<gtk::EventControllerKey>,
     actions: RefCell<Vec<gio::SimpleAction>>,
     dirty: Cell<bool>,
+    rename_folder: Cell<bool>,
     busy: Cell<bool>,
     allow_close: Cell<bool>,
 }
@@ -60,7 +61,7 @@ impl ProjectWindow {
         let keys = crate::navigation::install(&window, &workspace.slides, workspace.prepared.clone(), deck.borrow().slides.len());
         let this = Rc::new(Self { window, workspace: RefCell::new(workspace), deck, location: RefCell::new(location),
             title, content, keys: RefCell::new(keys), actions: RefCell::new(Vec::new()),
-            dirty: Cell::new(false), busy: Cell::new(false), allow_close: Cell::new(false) });
+            dirty: Cell::new(false), rename_folder: Cell::new(false), busy: Cell::new(false), allow_close: Cell::new(false) });
         for (name, accelerator) in [("new", "<Control>n"), ("open", "<Control>o"), ("save", "<Control>s"),
             ("save-as", "<Control><Shift>s"), ("rename", "F2")] {
             let action = gio::SimpleAction::new(name, None);
@@ -88,6 +89,8 @@ impl ProjectWindow {
         this
     }
 
+    pub fn is_busy(&self) -> bool { self.busy.get() }
+
     pub fn open_path(self: &Rc<Self>, path: PathBuf) { self.start(Command::OpenPath(path)); }
 
     fn refresh(&self) {
@@ -107,10 +110,16 @@ impl ProjectWindow {
     fn replace(&self, deck: Deck, location: Option<Location>) {
         let positions = { let old = self.workspace.borrow(); (old.root.position(), old.inner.position()) };
         self.window.remove_controller(&*self.keys.borrow());
+        let stage = self.workspace.borrow().stage.clone();
+        stage.begin_document();
+        if let Some(overlay) = stage.view.parent().and_then(|parent| parent.downcast::<gtk::Overlay>().ok()) {
+            overlay.set_child(None::<&gtk::Widget>);
+        }
         *self.deck.borrow_mut() = deck;
         *self.location.borrow_mut() = location;
         self.dirty.set(false);
-        let workspace = Workspace::new(self.deck.clone());
+        self.rename_folder.set(false);
+        let workspace = Workspace::with_stage(self.deck.clone(), Some(stage));
         workspace.root.set_position(positions.0);
         workspace.inner.set_position(positions.1);
         *self.keys.borrow_mut() = crate::navigation::install(&self.window, &workspace.slides,
@@ -152,10 +161,11 @@ impl ProjectWindow {
     }
 
     async fn choose_folder(&self, saving: bool) -> Result<Option<PathBuf>, String> {
-        let dialog = gtk::FileDialog::builder().title(if saving { "Save Lectern project in a folder" } else { "Open Lectern project folder" })
-            .accept_label(if saving { "Save Here" } else { "Open Project" }).modal(true).build();
+        let dialog = gtk::FileDialog::builder().title(if saving { "Choose a location for the new project folder" } else { "Open Lectern project folder" })
+            .accept_label(if saving { "Create Project Here" } else { "Open Project" }).modal(true).build();
         if let Some(location) = self.location.borrow().as_ref() {
-            dialog.set_initial_folder(Some(&gio::File::for_path(&location.directory)));
+            let initial = if saving { location.directory.parent().unwrap_or(&location.directory) } else { &location.directory };
+            dialog.set_initial_folder(Some(&gio::File::for_path(initial)));
         }
         match dialog.select_folder_future(Some(&self.window)).await {
             Ok(file) => file.path().map(Some).ok_or("Choose a local folder for this project.".into()),
@@ -164,36 +174,49 @@ impl ProjectWindow {
         }
     }
 
+    async fn choose_name(&self, heading: &str, body: &str, accept: &str) -> Option<String> {
+        let entry = gtk::Entry::builder().text(&self.deck.borrow().title).max_length(512).activates_default(true).build();
+        let dialog = adw::AlertDialog::new(Some(heading), Some(body));
+        dialog.set_extra_child(Some(&entry));
+        dialog.add_responses(&[("cancel", "Cancel"), ("accept", accept)]);
+        dialog.set_default_response(Some("accept"));
+        dialog.set_close_response("cancel");
+        (dialog.choose_future(Some(&self.window)).await == "accept").then(|| entry.text().trim().to_string())
+    }
+
     async fn save(&self, save_as: bool) -> Result<bool, String> {
         let previous = self.location.borrow().clone();
-        let choose = save_as || previous.is_none();
-        let directory = if choose {
-            let Some(directory) = self.choose_folder(true).await? else { return Ok(false); };
-            directory
-        } else { previous.as_ref().unwrap().directory.clone() };
-        let directory = io(move || project::folder(&directory)).await?;
-        let same = previous.as_ref().is_some_and(|previous| previous.directory == directory);
-        if !same && self.deck.borrow().assets.iter().any(|asset| matches!(asset.source, AssetSource::Project { .. })) {
-            return Err("This project has relative asset links. Save in its current folder to preserve those links.".into());
-        }
-        let expected = if same { Some(previous.as_ref().unwrap().revision.clone()) } else {
-            let target = directory.clone();
-            let revision = io(move || project::existing_revision(&target)).await?;
-            if revision.is_some() {
-                let dialog = adw::AlertDialog::new(Some("Replace this folder’s deck?"),
-                    Some("This replaces deck.json in the selected folder. Other files in the folder are kept."));
-                dialog.add_responses(&[("cancel", "Cancel"), ("replace", "Replace Deck")]);
-                dialog.set_response_appearance("replace", adw::ResponseAppearance::Destructive);
+        let mut deck = self.deck.borrow().clone();
+        let saved = if save_as || previous.is_none() {
+            let Some(name) = self.choose_name("Name the project folder", "Lectern will create a folder with this name in the location you choose next.", "Choose Location…").await else { return Ok(false); };
+            project::validate_name(&name)?;
+            if deck.assets.iter().any(|asset| matches!(asset.source, AssetSource::Project { .. })) {
+                return Err("This project has relative asset links. Save in its current folder to preserve those links.".into());
+            }
+            let Some(parent) = self.choose_folder(true).await? else { return Ok(false); };
+            deck.title = name;
+            let candidate = deck.clone();
+            io(move || project::create_named(&parent, &candidate)).await?
+        } else {
+            let previous = previous.unwrap();
+            let renaming = self.rename_folder.get() && previous.directory.file_name().is_none_or(|name| name != deck.title.as_str());
+            if renaming {
+                let target = previous.directory.parent().ok_or("Use Save As to create a named project folder.")?.join(&deck.title);
+                let dialog = adw::AlertDialog::new(Some("Rename the project folder and save?"),
+                    Some(&format!("From: {}\nTo: {}\n\nThe folder and all its contents move together.", previous.directory.display(), target.display())));
+                dialog.add_responses(&[("cancel", "Cancel"), ("rename", "Rename and Save")]);
                 dialog.set_close_response("cancel");
                 dialog.set_default_response(Some("cancel"));
-                if dialog.choose_future(Some(&self.window)).await != "replace" { return Ok(false); }
+                if dialog.choose_future(Some(&self.window)).await != "rename" { return Ok(false); }
             }
-            revision
+            let candidate = deck.clone();
+            io(move || if renaming { project::save_renamed(&previous, &candidate) }
+                else { project::save(&previous.directory, &candidate, Some(&previous.revision)) }).await?
         };
-        let deck = self.deck.borrow().clone();
-        let saved = io(move || project::save(&directory, &deck, expected.as_deref())).await?;
+        *self.deck.borrow_mut() = deck;
         *self.location.borrow_mut() = Some(saved.location);
         self.dirty.set(false);
+        self.rename_folder.set(false);
         self.refresh();
         if let Some(warning) = saved.durability_warning { self.message("Deck saved", &warning).await; }
         Ok(true)
@@ -204,23 +227,17 @@ impl ProjectWindow {
             Command::Save => { self.save(false).await?; }
             Command::SaveAs => { self.save(true).await?; }
             Command::Rename => {
-                let entry = gtk::Entry::builder().text(&self.deck.borrow().title).max_length(512).activates_default(true).build();
-                entry.set_accessible_role(gtk::AccessibleRole::TextBox);
-                let dialog = adw::AlertDialog::new(Some("Rename presentation"), None);
-                dialog.set_extra_child(Some(&entry));
-                dialog.add_responses(&[("cancel", "Cancel"), ("rename", "Rename")]);
-                dialog.set_default_response(Some("rename"));
-                dialog.set_close_response("cancel");
-                if dialog.choose_future(Some(&self.window)).await == "rename" {
-                    let title = entry.text().trim().to_string();
-                    if title.is_empty() { return Err("Enter a presentation title.".into()); }
-                    let mut candidate = self.deck.borrow().clone();
-                    if candidate.title != title {
-                        candidate.title = title;
-                        candidate.validate()?;
-                        *self.deck.borrow_mut() = candidate;
-                        self.dirty.set(true);
-                    }
+                let Some(title) = self.choose_name("Rename presentation", "The project folder will also use this name when you save.", "Rename").await else { return Ok(()); };
+                project::validate_name(&title)?;
+                let mut candidate = self.deck.borrow().clone();
+                let rename_folder = self.location.borrow().as_ref().is_some_and(|location|
+                    location.directory.file_name().is_none_or(|name| name != title.as_str()));
+                if candidate.title != title || self.rename_folder.get() != rename_folder {
+                    candidate.title = title;
+                    candidate.validate()?;
+                    *self.deck.borrow_mut() = candidate;
+                    self.rename_folder.set(rename_folder);
+                    self.dirty.set(true);
                 }
             }
             Command::New => { if self.confirm_changes().await? { self.replace(Deck::blank(), None); } }

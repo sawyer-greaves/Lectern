@@ -6,6 +6,7 @@ use crate::stage::Stage;
 pub fn prepare(stage: &Stage, pictures: Vec<gtk::Picture>, list: &gtk::ListBox,
     cover: &adw::StatusPage, complete: Rc<Cell<bool>>) {
     let stage = stage.clone();
+    let epoch = stage.epoch();
     let list = list.clone();
     let cover = cover.clone();
     let next = Rc::new(Cell::new(0));
@@ -13,7 +14,7 @@ pub fn prepare(stage: &Stage, pictures: Vec<gtk::Picture>, list: &gtk::ListBox,
     let mut ticks = 0;
     list.set_sensitive(false);
     glib::timeout_add_local(Duration::from_millis(100), move || {
-        if stage.view.root().is_none() { return glib::ControlFlow::Break; }
+        if stage.epoch() != epoch || stage.view.root().is_none() { return glib::ControlFlow::Break; }
         ticks += 1;
         if ticks > 300 + pictures.len() * 30 {
             eprintln!("Slide preview preparation timed out");
@@ -45,6 +46,7 @@ pub fn prepare(stage: &Stage, pictures: Vec<gtk::Picture>, list: &gtk::ListBox,
         let busy = busy.clone();
         let count = pictures.len();
         stage.verify(move |ready| {
+            if capture.epoch() != epoch { return; }
             let result = ready.and_then(|_| capture.thumbnail());
             match result {
                 Ok(texture) => picture.set_paintable(Some(&texture)),

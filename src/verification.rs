@@ -128,3 +128,61 @@ pub fn run(window: &adw::ApplicationWindow, workspace: Workspace, failed: Rc<Cel
         glib::ControlFlow::Continue
     });
 }
+
+
+/// Exercise the actual New/Open handlers without keeping old renderer objects alive.
+pub fn run_switches(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<Cell<bool>>) {
+    let Some(path) = std::env::var_os("LECTERN_VERIFY_PROJECT") else {
+        eprintln!("SWITCH CHECK FAILED: set LECTERN_VERIFY_PROJECT to a three-slide fixture");
+        controller.window.close();
+        return;
+    };
+    let weak = Rc::downgrade(controller);
+    let original_view = controller.workspace.borrow().stage.view.downgrade();
+    let phase = Rc::new(Cell::new(0));
+    let pending = Rc::new(Cell::new(false));
+    let mut ticks = 0;
+    glib::timeout_add_local(Duration::from_millis(150), move || {
+        let Some(controller) = weak.upgrade() else { return glib::ControlFlow::Break; };
+        ticks += 1;
+        if ticks > 400 {
+            eprintln!("SWITCH CHECK FAILED: timed out");
+            controller.window.close();
+            return glib::ControlFlow::Break;
+        }
+        if pending.get() || controller.is_busy() { return glib::ControlFlow::Continue; }
+        let workspace = controller.workspace.borrow().clone();
+        if !workspace.prepared.get() || !workspace.stage.is_ready() { return glib::ControlFlow::Continue; }
+        let step = phase.get();
+        if step > 6 { return glib::ControlFlow::Break; }
+        let expected = if step % 2 == 0 { 3 } else { 1 };
+        if workspace.previews.len() != expected || !original_view.upgrade().is_some_and(|view| view == workspace.stage.view) {
+            eprintln!("SWITCH CHECK FAILED: New/Open replaced the renderer or loaded the wrong deck at step {step}");
+            controller.window.close();
+            return glib::ControlFlow::Break;
+        }
+        pending.set(true);
+        let phase = phase.clone();
+        let pending = pending.clone();
+        let path = path.clone();
+        let failed = failed.clone();
+        workspace.stage.verify(move |result| {
+            pending.set(false);
+            match result {
+                Err(error) => { eprintln!("SWITCH CHECK FAILED: {error}"); controller.window.close(); }
+                Ok(report) => {
+                    eprintln!("SWITCH CHECK {step}: same renderer; {expected} slides; {report}");
+                    phase.set(step + 1);
+                    if step == 6 {
+                        failed.set(false);
+                        eprintln!("SWITCH CHECK PASSED: three New/Open cycles reused the renderer and preserved geometry");
+                        controller.window.close();
+                    } else if step % 2 == 0 {
+                        controller.window.lookup_action("new").expect("New action").activate(None);
+                    } else { controller.open_path(path.into()); }
+                }
+            }
+        });
+        glib::ControlFlow::Continue
+    });
+}

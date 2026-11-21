@@ -1,16 +1,21 @@
 await window.slideReady;
 await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 if (document.documentElement.dataset.renderState !== "ready") throw new Error("Slide not ready");
+const expected = JSON.parse(expectedJson);
 const paper = document.querySelector(".slide");
 const bounds = paper.getBoundingClientRect();
-if (paper.offsetWidth !== +paper.dataset.width || paper.offsetHeight !== +paper.dataset.height) throw new Error("Wrong slide dimensions");
+if (paper.offsetWidth !== expected.width || paper.offsetHeight !== expected.height) throw new Error("Wrong slide dimensions");
 if (Math.abs(bounds.width / bounds.height - 16 / 9) > .001) throw new Error("Slide aspect ratio changed");
 if (bounds.left < 0 || bounds.top < 0 || bounds.right > innerWidth || bounds.bottom > innerHeight) throw new Error("Slide escaped the stage viewport");
-for (const element of document.querySelectorAll("[data-rect]")) {
-  const expected = element.dataset.rect.split(",").map(Number);
+const elements = [...document.querySelectorAll("[data-rect]")];
+if (elements.length !== expected.elements.length) throw new Error("The rendered element count differs from the deck");
+for (const [index, element] of elements.entries()) {
+  const saved = expected.elements[index];
+  if (element.dataset.id !== saved.id) throw new Error("The rendered element IDs or stacking differ from the deck");
+  const rect = [saved.rect.x, saved.rect.y, saved.rect.width, saved.rect.height];
   const style = getComputedStyle(element);
   const actual = [style.left, style.top, style.width, style.height].map(parseFloat);
-  if (actual.some((value, index) => Math.abs(value - expected[index]) > .02)) throw new Error(`Position mismatch: ${element.dataset.id}`);
+  if (actual.some((value, index) => Math.abs(value - rect[index]) > .02)) throw new Error(`Position mismatch: ${element.dataset.id}`);
 }
 const equations = document.querySelectorAll("[data-equation]").length;
 if (document.querySelectorAll(".katex-mathml math").length !== equations) throw new Error("Equation is not typeset");

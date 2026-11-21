@@ -1,9 +1,30 @@
 # Lectern project format, schema 1
 
-A project is a local folder with `deck.json`, `assets/`, and `exports/`.
-Lectern creates the latter two directories on save. `.lectern.lock` is a small,
-persistent advisory lock file, not evidence of a stale session; never remove
-it to bypass a busy-project warning. Opening a project does not modify it.
+A project is a named ordinary folder, for example `Gaussian integral/`, with
+`deck.json` inside. First Save and Save As ask for a name and a parent location,
+then create that named folder. They refuse existing destinations, including
+empty folders, instead of placing project files directly in the parent folder.
+The presentation title and new folder name agree. Names support Unicode but
+must fit within 200 UTF-8 bytes and cannot be paths or contain control characters.
+
+`assets/` is optional and reserved for project assets when that feature is used.
+Exports will use a user-chosen destination. Neither empty support folder is
+created on save; existing folders and their contents are retained. `.lectern.lock`
+is a small, persistent hidden advisory lock file, not evidence of a stale
+session; never remove it to bypass a busy-project warning. Opening a project
+does not modify it. Old schema-1 project folders remain compatible.
+
+Rename stages a new title and folder name, marked as unsaved. Save shows the
+exact old/new folder paths before moving a saved project. It moves all contents
+together, preserving relative asset links. Cancel keeps the pending change in
+the app and leaves the folder untouched. Ordinary Save on an older project
+never silently renames its containing folder. Use Save As to create a dedicated
+named copy if its old folder contains other work.
+
+This remains a documented JSON schema specific to Lectern, stored in standard,
+readable files. No custom binary container is used. The user chose named
+folders for editing and optional standard ZIP sharing later; archive support is
+not implemented in Milestone 2.
 
 `deck.json` contains UTF-8 structured JSON, independent of rendered HTML:
 
@@ -49,12 +70,21 @@ permissions, then syncs the directory. A directory-sync warning means the rename
 succeeded but durability could not be confirmed. Temporary files created by a
 failed operation are cleaned up; unrelated files are retained.
 
-Save As asks before replacing an existing deck and rechecks the approved bytes
-before replacement. Conflicting changes require reopening or another folder.
+First Save and Save As create a new named project without replacing an existing
+folder. Conflicting changes require reopening or another folder.
 Advisory locking coordinates Lectern writers; it cannot stop an unrelated
 program that ignores the lock from racing the final check. Filesystem/hardware
-behavior still determines power-loss durability. The native application is not
-yet Flatpak-sandboxed.
+behavior still determines power-loss durability.
+
+Folder rename prepares and syncs the new deck first, holds the project lock,
+then moves the folder to a sibling name without overwrite or copy/delete
+fallback, and commits the deck by atomic file replacement. If replacement
+fails after the move, it attempts to restore the original folder name. If that
+rollback also fails, the error identifies where to reopen the previous saved
+deck. Folder move and deck replacement are two separate filesystem operations:
+a crash between them can leave the new folder name with the previous saved
+title. There is no cross-operation transaction or recovery journal. The native
+application is not yet Flatpak-sandboxed.
 
 Limits: 8 MiB JSON, 256 slides, 10,000 total elements, bounded text and metadata,
 validated references and styles. Saves refuse linked deck files and linked lock/assets/exports

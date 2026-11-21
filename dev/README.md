@@ -357,13 +357,24 @@ Launch the updated executable after desktop approval:
 ./target/debug/lectern
 ```
 
-The startup sample has three slides. Save (Ctrl+S) selects a **project folder**,
-creating `deck.json`, `assets/`, and `exports/` there. Use the chooser's New Folder
-control to create a dedicated folder. The menu provides Save As (Ctrl+Shift+S)
-and Rename Presentation (F2). New (Ctrl+N) starts one blank slide; Open (Ctrl+O)
-selects a project folder. Unsaved renames display a dot in the title and prompt
-before New, Open, or Close. Cancel keeps the current presentation. Slide and
-object editing are deferred to Milestone 3.
+The startup sample has three slides. First Save (Ctrl+S) asks for the project
+name, then its **parent location**. For example, name it `Gaussian integral` and
+choose `Documents/Presentations`: Lectern creates
+`Documents/Presentations/Gaussian integral/deck.json`. Do not manually create
+the project folder first; an existing destination is refused. Empty `assets/`
+and `exports/` directories are no longer created. A hidden `.lectern.lock`
+coordinates safe saves. Existing project folders remain readable.
+
+The menu provides Save As (Ctrl+Shift+S), which creates another named project,
+and Rename Presentation (F2). Rename + Save changes both the internal title and
+the project folder name. Save shows the old/new paths for review before moving
+the whole folder; it preserves contents and relative asset links and refuses
+name collisions. Cancel leaves the pending title marked unsaved and the folder
+untouched. Ordinary Save does not rename older project locations unexpectedly.
+New (Ctrl+N) starts one blank slide; Open (Ctrl+O) selects the named project
+folder. Unsaved renames display a dot and prompt before New, Open, or Close.
+Cancel keeps the current presentation. Slide/object editing remain Milestone 3.
+ZIP sharing is planned later; no archive format is needed for everyday editing.
 
 To reopen in a fresh process, close Lectern, then launch and use Open, or pass
 the folder (or its `deck.json`) as an argument:
@@ -410,7 +421,23 @@ and divider resizing. It captures only Lectern widgets. Snapshots are overwritte
 by each run. It does not exercise physical keyboard input or native file-dialog
 selection; the user checks those in acceptance.
 
-Milestone 2 acceptance: save the three sample slides to a new project folder,
-rename and save, close the app, restart it, and reopen the folder. Confirm all
-three slides, math, thumbnails, and positions match. Also try New, Open, Save As,
-and cancelling an unsaved-change prompt. Stop for user approval before Milestone 3.
+For repeated New/Open lifecycle verification, after desktop approval:
+
+```bash
+G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_SWITCHES=1 LECTERN_VERIFY_PROJECT=.cache/milestone2-roundtrip ./target/debug/lectern
+```
+
+This runs three New/Open cycles through the actual handlers, requires the same
+WebView object throughout, and checks blank/sample rendering and geometry against
+the Rust model. Stale preview/readiness callbacks are cancelled by document
+generation. The same sandboxed ephemeral WebKit setup stays active across project
+changes. Warnings are not filtered, and GTK criticals abort this diagnostic.
+
+Milestone 2 acceptance: save the three samples using a project name and parent
+location; confirm a named child folder containing deck.json was created, without
+empty assets/exports folders. Rename and save, review the paths, and confirm the
+folder name changes. Close, restart, and open the renamed folder. Confirm all
+slides/math/thumbnails/positions match. Also try New/Open, Save As, a colliding
+name (must leave the other project intact), and cancelling an unsaved-change
+prompt. Report any terminal warnings, including when they occurred. Stop for user
+approval before Milestone 3.

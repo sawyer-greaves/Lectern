@@ -1,6 +1,7 @@
 //! Bounded, validated project I/O and atomic replacement on the target filesystem.
 use std::{fs::{self, File, OpenOptions}, io::{Read, Write}, os::unix::fs::OpenOptionsExt, path::{Path, PathBuf}};
 use crate::model::{self, Deck, SCHEMA_VERSION};
+use adw::{gio, prelude::*};
 
 pub const MAX_DECK_BYTES: usize = 8 * 1024 * 1024;
 
@@ -70,14 +71,20 @@ fn require_revision(directory: &Path, expected: Option<&[u8]>) -> Result<(), Str
     }
 }
 
-fn plain_directory(path: &Path) -> Result<(), String> {
+fn optional_directory(path: &Path) -> Result<(), String> {
     match fs::symlink_metadata(path) {
         Ok(metadata) if metadata.file_type().is_dir() => Ok(()),
         Ok(_) => Err(format!("{} must be a folder, not a link or file.", path.display())),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound =>
-            fs::create_dir(path).map_err(|error| format!("Could not create {}: {error}", path.display())),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(format!("Could not inspect {}: {error}", path.display())),
     }
+}
+
+// Release the advisory lock explicitly: a concurrently spawned child may briefly
+// inherit the open-file description before exec closes its copy of the FD.
+struct ProjectLock(File);
+impl Drop for ProjectLock {
+    fn drop(&mut self) { let _ = self.0.unlock(); }
 }
 
 struct PendingFile(PathBuf);
@@ -85,28 +92,95 @@ impl Drop for PendingFile {
     fn drop(&mut self) { let _ = fs::remove_file(&self.0); }
 }
 
-pub fn save(directory: &Path, deck: &Deck, expected: Option<&[u8]>) -> Result<Saved, String> {
+/// Human-readable folder names, never paths. Existing projects remain readable.
+pub fn validate_name(name: &str) -> Result<(), String> {
+    if name.is_empty() || name.trim() != name || name.len() > 200 || [".", ".."].contains(&name)
+        || name.chars().any(|character| character.is_control() || ['/', '\\'].contains(&character)) {
+        return Err("Use a short project name without slashes or control characters. Names cannot be '.' or '..'.".into());
+    }
+    Ok(())
+}
+
+fn encode(deck: &Deck) -> Result<Vec<u8>, String> {
     deck.validate()?;
     let mut data = serde_json::to_vec_pretty(deck).map_err(|error| format!("Could not encode deck: {error}"))?;
     data.push(b'\n');
     if data.len() > MAX_DECK_BYTES { return Err("The deck exceeds the 8 MiB size limit.".into()); }
-    let directory = folder(directory)?;
-    let lock_path = directory.join(".lectern.lock");
+    Ok(data)
+}
+
+/// Create exactly one named project beneath the user-selected parent; never reuse it.
+pub fn create_named(parent: &Path, deck: &Deck) -> Result<Saved, String> {
+    validate_name(&deck.title)?;
+    encode(deck)?;
+    let parent = folder(parent)?;
+    let directory = parent.join(&deck.title);
+    fs::create_dir(&directory).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::AlreadyExists {
+            "A folder with that project name already exists here. Choose another name or location, or open the existing project.".into()
+        } else { format!("Could not create the project folder: {error}") }
+    })?;
+    let mut saved = save(&directory, deck, None).map_err(|error| {
+        // Only remove our newly created directory if it is still empty.
+        let _ = fs::remove_dir(&directory);
+        format!("{error}\nThe attempted project location was {}. The current presentation is still open.", directory.display())
+    })?;
+    if let Err(error) = File::open(&parent).and_then(|directory| directory.sync_all()) {
+        let warning = format!("The deck was saved, but storage could not confirm creation of the project folder: {error}");
+        saved.durability_warning = Some(match saved.durability_warning {
+            Some(previous) => format!("{previous} {warning}"), None => warning,
+        });
+    }
+    Ok(saved)
+}
+
+pub fn save(directory: &Path, deck: &Deck, expected: Option<&[u8]>) -> Result<Saved, String> {
+    save_internal(directory, deck, expected, false)
+}
+
+pub fn save_renamed(location: &Location, deck: &Deck) -> Result<Saved, String> {
+    validate_name(&deck.title)?;
+    save_internal(&location.directory, deck, Some(&location.revision), true)
+}
+
+fn move_folder(source: &Path, destination: &Path) -> Result<(), String> {
+    // No overwrite and no copy/delete fallback. Both paths are siblings.
+    gio::File::for_path(source).move_(&gio::File::for_path(destination),
+        gio::FileCopyFlags::NO_FALLBACK_FOR_MOVE, gio::Cancellable::NONE, None)
+        .map_err(|error| format!("Could not rename the project folder: {error}"))
+}
+
+fn save_internal(directory: &Path, deck: &Deck, expected: Option<&[u8]>, rename: bool) -> Result<Saved, String> {
+    let data = encode(deck)?;
+    let original = folder(directory)?;
+    let target = if rename {
+        original.parent().ok_or("This folder cannot be renamed. Use Save As to create a named project instead.")?.join(&deck.title)
+    } else { original.clone() };
+    let renaming = target != original;
+    if renaming {
+        match fs::symlink_metadata(&target) {
+            Ok(_) => return Err("A folder or file with that project name already exists. Choose another name; nothing was replaced.".into()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => (),
+            Err(error) => return Err(format!("Could not inspect the new project location: {error}")),
+        }
+    }
+    let lock_path = original.join(".lectern.lock");
     if let Ok(metadata) = fs::symlink_metadata(&lock_path) {
         if !metadata.file_type().is_file() { return Err("The project's lock path is not a regular file.".into()); }
     }
     let lock = OpenOptions::new().read(true).write(true).create(true).truncate(false).mode(0o600)
         .open(&lock_path).map_err(|error| format!("Could not lock the project: {error}"))?;
     lock.try_lock().map_err(|error| format!("The project is busy or cannot be locked: {error}"))?;
-    require_revision(&directory, expected)?;
-    let destination = directory.join("deck.json");
-    let old_permissions = fs::metadata(&destination).ok().map(|metadata| metadata.permissions());
+    let _lock = ProjectLock(lock);
+    require_revision(&original, expected)?;
+    let old_permissions = fs::metadata(original.join("deck.json")).ok().map(|metadata| metadata.permissions());
     if old_permissions.as_ref().is_some_and(|permissions| permissions.readonly()) {
         return Err("The deck file is read-only. Choose a different project folder.".into());
     }
-    plain_directory(&directory.join("assets"))?;
-    plain_directory(&directory.join("exports"))?;
-    let pending = PendingFile(directory.join(format!(".deck-{}.tmp", model::new_id())));
+    optional_directory(&original.join("assets"))?;
+    optional_directory(&original.join("exports"))?;
+    let temporary_name = format!(".deck-{}.tmp", model::new_id());
+    let mut pending = PendingFile(original.join(&temporary_name));
     let mut file = OpenOptions::new().write(true).create_new(true).mode(0o600)
         .open(&pending.0).map_err(|error| format!("Could not create a temporary deck file: {error}"))?;
     if let Some(permissions) = old_permissions {
@@ -115,10 +189,53 @@ pub fn save(directory: &Path, deck: &Deck, expected: Option<&[u8]>) -> Result<Sa
     file.write_all(&data).and_then(|_| file.sync_all())
         .map_err(|error| format!("Could not finish writing the deck: {error}"))?;
     drop(file);
-    // Check again after writing, while the stable per-project advisory lock is held.
-    require_revision(&directory, expected)?;
-    fs::rename(&pending.0, &destination).map_err(|error| format!("Could not replace deck.json: {error}"))?;
-    let durability_warning = File::open(&directory).and_then(|directory| directory.sync_all()).err()
-        .map(|error| format!("The deck was saved, but storage could not confirm the folder update: {error}"));
-    Ok(Saved { location: Location { directory, revision: data }, durability_warning })
+    require_revision(&original, expected)?;
+    if renaming {
+        move_folder(&original, &target)?;
+        pending.0 = target.join(&temporary_name);
+    }
+    if let Err(error) = fs::rename(&pending.0, target.join("deck.json")) {
+        if renaming {
+            match move_folder(&target, &original) {
+                Ok(()) => pending.0 = original.join(&temporary_name),
+                Err(rollback) => return Err(format!("Could not replace deck.json: {error}. {rollback}. The previous saved deck is at {}. Reopen it before saving again.", target.display())),
+            }
+        }
+        return Err(format!("Could not replace deck.json: {error}"));
+    }
+    let mut warnings = Vec::new();
+    if let Err(error) = File::open(&target).and_then(|directory| directory.sync_all()) {
+        warnings.push(format!("Storage could not confirm the project folder update: {error}"));
+    }
+    if renaming {
+        if let Err(error) = File::open(target.parent().unwrap()).and_then(|directory| directory.sync_all()) {
+            warnings.push(format!("Storage could not confirm the folder rename: {error}"));
+        }
+    }
+    let durability_warning = (!warnings.is_empty()).then(|| format!("The deck was saved. {}", warnings.join(" ")));
+    Ok(Saved { location: Location { directory: target, revision: data }, durability_warning })
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn releasing_a_project_lock_does_not_wait_for_an_inherited_descriptor() {
+        let path = std::env::temp_dir().join(format!("lectern-lock-test-{}", model::new_id()));
+        let file = OpenOptions::new().read(true).write(true).create_new(true).mode(0o600).open(&path).unwrap();
+        file.try_lock().unwrap();
+        let guard = ProjectLock(file);
+        // A cloned descriptor shares the same kernel open-file description,
+        // as an inherited descriptor does during another thread's process spawn.
+        let inherited = guard.0.try_clone().unwrap();
+        drop(guard);
+        let reopened = OpenOptions::new().read(true).write(true).open(&path).unwrap();
+        reopened.try_lock().expect("Save must release its lock even while another descriptor exists");
+        reopened.unlock().unwrap();
+        drop(inherited);
+        drop(reopened);
+        fs::remove_file(path).unwrap();
+    }
 }

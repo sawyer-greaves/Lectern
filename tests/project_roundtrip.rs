@@ -26,7 +26,7 @@ fn three_slides_survive_atomic_save_and_a_fresh_process() {
     assert!(String::from_utf8_lossy(&status.stdout).contains("3 slides; 15 elements"));
     let reopened = project::load(&dir.0.join("deck.json")).unwrap();
     assert_eq!(reopened.deck, deck);
-    assert!(dir.0.join("assets").is_dir() && dir.0.join("exports").is_dir());
+    assert!(!dir.0.join("assets").exists() && !dir.0.join("exports").exists());
     assert!(!String::from_utf8_lossy(&saved.location.revision).contains("<html"));
     assert!(!fs::read_dir(&dir.0).unwrap().any(|entry| entry.unwrap().path().extension().is_some_and(|ext| ext == "tmp")));
 }
@@ -142,4 +142,89 @@ fn busy_readonly_and_oversized_projects_fail_safely() {
     fs::set_permissions(dir.0.join("deck.json"), fs::Permissions::from_mode(0o600)).unwrap();
     fs::OpenOptions::new().write(true).open(dir.0.join("deck.json")).unwrap().set_len(project::MAX_DECK_BYTES as u64 + 1).unwrap();
     assert!(project::load(&dir.0).err().unwrap().contains("size limit"));
+}
+
+#[test]
+fn named_projects_are_created_without_clutter_or_overwriting_existing_folders() {
+    let parent = TestFolder::new();
+    let mut deck = samples::deck();
+    deck.title = "Gaussian integral — α".into();
+    let saved = project::create_named(&parent.0, &deck).unwrap();
+    assert_eq!(saved.location.directory, parent.0.join(&deck.title));
+    assert_eq!(project::load(&saved.location.directory).unwrap().deck, deck);
+    assert!(!saved.location.directory.join("assets").exists());
+    assert!(!saved.location.directory.join("exports").exists());
+    assert!(!parent.0.join("deck.json").exists());
+    assert!(project::create_named(&parent.0, &deck).is_err());
+    assert_eq!(project::load(&saved.location.directory).unwrap().deck, deck);
+    deck.title = "Existing empty folder".into();
+    fs::create_dir(parent.0.join(&deck.title)).unwrap();
+    assert!(project::create_named(&parent.0, &deck).is_err());
+    assert_eq!(fs::read_dir(parent.0.join(&deck.title)).unwrap().count(), 0);
+}
+
+#[test]
+fn saving_a_rename_moves_the_whole_project_and_keeps_relative_assets_and_positions() {
+    let parent = TestFolder::new();
+    let mut deck = samples::deck();
+    deck.title = "Original talk".into();
+    deck.assets.push(LinkedAsset { id: "asset-local".into(), media_type: MediaType::Svg,
+        source: AssetSource::Project { path: "assets/plot.svg".into() } });
+    let first = project::create_named(&parent.0, &deck).unwrap();
+    let original = first.location.directory.clone();
+    fs::create_dir(original.join("assets")).unwrap();
+    fs::write(original.join("assets/plot.svg"), "<svg/>").unwrap();
+    fs::write(original.join("notes.txt"), "Keep these notes").unwrap();
+    deck.title = "Renamed talk".into();
+    let saved = project::save_renamed(&first.location, &deck).unwrap();
+    assert!(saved.durability_warning.is_none());
+    assert!(!original.exists());
+    assert_eq!(saved.location.directory, parent.0.join("Renamed talk"));
+    assert_eq!(project::load(&saved.location.directory).unwrap().deck, deck);
+    assert_eq!(fs::read_to_string(saved.location.directory.join("assets/plot.svg")).unwrap(), "<svg/>");
+    assert_eq!(fs::read_to_string(saved.location.directory.join("notes.txt")).unwrap(), "Keep these notes");
+    let status = Command::new(env!("CARGO_BIN_EXE_lectern")).arg("--check-project").arg(&saved.location.directory).output().unwrap();
+    assert!(status.status.success());
+}
+
+#[test]
+fn rename_failures_keep_the_previous_deck_and_other_folders_untouched() {
+    let parent = TestFolder::new();
+    let mut deck = samples::deck();
+    deck.title = "Before rename".into();
+    let first = project::create_named(&parent.0, &deck).unwrap();
+    deck.title = "Do not replace".into();
+    let other = parent.0.join(&deck.title);
+    fs::create_dir(&other).unwrap();
+    fs::write(other.join("keep.txt"), "Other project").unwrap();
+    assert!(project::save_renamed(&first.location, &deck).is_err());
+    assert_eq!(fs::read(first.location.directory.join("deck.json")).unwrap(), first.location.revision);
+    assert_eq!(fs::read_to_string(other.join("keep.txt")).unwrap(), "Other project");
+    deck.title = "After conflict".into();
+    fs::write(first.location.directory.join("deck.json"), "Externally changed").unwrap();
+    assert!(project::save_renamed(&first.location, &deck).is_err());
+    assert!(first.location.directory.exists());
+    assert!(!parent.0.join(&deck.title).exists());
+    assert_eq!(fs::read_to_string(first.location.directory.join("deck.json")).unwrap(), "Externally changed");
+}
+
+#[test]
+fn project_names_cannot_escape_the_selected_parent_and_optional_folders_are_checked() {
+    let parent = TestFolder::new();
+    for name in ["", ".", "..", "../outside", "/tmp/outside", "folder/name", "folder\\name", "bad\nname"] {
+        let mut deck = samples::deck();
+        deck.title = name.into();
+        assert!(project::create_named(&parent.0, &deck).is_err());
+        assert_eq!(fs::read_dir(&parent.0).unwrap().count(), 0);
+    }
+    let mut deck = samples::deck();
+    deck.title = "Safe project".into();
+    let first = project::create_named(&parent.0, &deck).unwrap();
+    let outside = TestFolder::new();
+    symlink(&outside.0, first.location.directory.join("assets")).unwrap();
+    deck.title = "Attempted rename".into();
+    assert!(project::save_renamed(&first.location, &deck).is_err());
+    assert!(first.location.directory.exists());
+    assert_eq!(fs::read(first.location.directory.join("deck.json")).unwrap(), first.location.revision);
+    assert_eq!(fs::read_dir(&outside.0).unwrap().count(), 0);
 }
