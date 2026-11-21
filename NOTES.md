@@ -1391,3 +1391,30 @@ in a new chat. The handoff directs that chat to read AGENTS/SPEC/NOTES and the
 editor guide, implement offline inline/display math with macros and useful
 errors, preserve existing editor behavior, run appropriate checks, and stop for
 user acceptance before Milestone 5. Existing future-work deferrals still apply.
+
+## 2026-11-21 — Concise bounds error and off-slide placement backlog
+
+The user noted that objects cannot extend beyond the slide, requested allowing
+this if straightforward, and accepted a concise error as the smaller option.
+Inspection found deliberate bounds enforcement in Rust geometry validation,
+GTK numeric ranges and JavaScript drag/resize clamping. Full off-slide editing
+also needs recoverable selection outside the clipped paper and consistent
+clipboard, saved-model and future export behavior. Kept the accepted bounds
+policy for this closeout; recorded that larger canvas follow-up in SPEC.md.
+
+Changed `src/model.rs` to report only “Cannot place object out of bounds” instead
+of an internal element ID and verbose geometry description. Updated SPEC.md,
+`docs/VISUAL_EDITOR.md` and this log. No geometry rules, schema or dependencies
+changed. `bash dev/cargo.sh test --locked` passed all 37 existing Rust tests,
+including invalid-operation rejection without mutation and persistence checks.
+`bash dev/cargo.sh build --locked` completed without warnings in the existing
+offline rootless container. `git diff --check` passed. No GUI launch or appearance
+check was performed for this string change. If a command fails elsewhere, retain
+its output and diagnose before changing dependencies or sandbox settings.
+
+Manual spot check: on a standard slide, enter Width 9999 for a selected object
+and press Enter. Expect only the concise bounds error, with the actual object
+unchanged. Restore a valid width and press Enter to clear the error. Off-slide
+positioning remains deferred alongside canvas snapping, outside Milestone 4
+math scope. Milestone 3 remains accepted; the prior handoff prompt is still valid
+and the next chat should read this updated backlog.

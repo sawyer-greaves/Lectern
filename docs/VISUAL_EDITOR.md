@@ -29,7 +29,9 @@ a preparation splash. A large deck can take longer while previews refresh.
 Slide drag-and-drop is not implemented; use these buttons.
 
 Click objects to select; drag to move or use the lower-right square to resize.
-Geometry remains inside the paper. Each completed gesture is one undo step;
+Geometry remains inside the paper. Invalid placement shows
+“Cannot place object out of bounds”. Off-slide placement and recovery are
+recorded as future canvas work. Each completed gesture is one undo step;
 Escape or pointer cancellation restores its starting rectangle. Optional guides
 and snapping remain future work. Delete object or canvas Delete/Backspace removes
 the selection. Add text object inserts a new text box.

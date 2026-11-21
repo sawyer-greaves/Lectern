@@ -287,3 +287,17 @@ work recorded in section 18 remains deferred, including optional snapping.
 At the user's request, place the font chooser directly beneath Defaults. Remove
 its redundant Default font frame and visible inheritance helper; retain an
 explanatory tooltip. Defaults/Create/Edit and Arrange otherwise stay as accepted.
+
+
+### Off-slide placement feedback — 2026-11-21
+
+The user requested off-slide object positioning if straightforward, otherwise
+accepted retaining bounds with a concise error. Keep the current validated
+on-slide geometry for this closeout and use “Cannot place object out of bounds”.
+Add off-slide positioning to the future canvas interaction work alongside
+snapping: support negative coordinates and objects crossing slide edges,
+consistent dragging/inspector/persistence/clipboard behavior, an editing pasteboard
+or equivalent way to select/recover off-slide objects, and slide-only clipping
+for thumbnails/exports. Decide finite coordinate/size limits and compatibility
+before relaxing the saved-model validation. This is not Milestone 4 math scope
+and does not reopen Milestone 3 acceptance.

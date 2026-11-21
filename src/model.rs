@@ -230,7 +230,7 @@ impl Deck {
                 if !between(r.x, 0.0, size.width as f64) || !between(r.y, 0.0, size.height as f64)
                     || !between(r.width, 1.0, size.width as f64) || !between(r.height, 1.0, size.height as f64)
                     || r.x + r.width > size.width as f64 || r.y + r.height > size.height as f64 {
-                    return Err(format!("Element {} has invalid or out-of-bounds geometry.", element.id));
+                    return Err("Cannot place object out of bounds".into());
                 }
                 match &element.content {
                     Content::Text { text: content, style } => {
