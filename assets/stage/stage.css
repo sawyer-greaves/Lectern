@@ -70,3 +70,16 @@ body.capturing .resize-handle { display: none; }
 .math-error { color: #a51d2d; font: 16px sans-serif !important; white-space: normal; overflow-wrap: anywhere; }
 .inline-editor .math-preview { cursor: text; }
 .math-element:has(p:empty) p { display: none; }
+
+/* Shared Academic decorations are derived, never selectable slide objects. */
+.slide-header, .slide-footer, .roadmap { pointer-events: none; }
+.wordmark { max-width: 74%; letter-spacing: 1px; }
+.wordmark > span:last-child, .section, .department { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.section { max-width: 24%; }
+.department { max-width: 80%; }
+.template-logo { width: 48px; height: 40px; object-fit: contain; flex-shrink: 0; }
+.logo-placeholder { font-size: 10px; letter-spacing: 0; color: #a51d2d; }
+.roadmap { position: absolute; left: 5%; right: 5%; bottom: 8%; display: flex; gap: 6px; overflow: hidden; }
+.roadmap-section { flex: 1; min-width: 0; padding: 6px 4px; border-top: 2px solid #dfe5de; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.roadmap-section.past { border-color: #92afa4; }
+.roadmap-section.current { border-color: var(--teal); color: var(--teal); font-weight: 750; background: #edf3ec; }

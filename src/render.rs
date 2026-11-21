@@ -104,9 +104,27 @@ pub fn document_with_figures(deck: &Deck, index: usize, figures: &crate::figures
         let section = deck.sections.iter().find(|section| Some(&section.id) == slide.section_id.as_ref())
             .map(|section| section.title.as_str()).unwrap_or("");
         let brand = if deck.template.institution.is_empty() { "LECTERN" } else { &deck.template.institution };
-        write!(body, "<header class=\"slide-header\"><span class=\"wordmark\"><span class=\"brand-mark\" aria-hidden=\"true\"></span>{}</span><span class=\"section\">{}</span></header>", escape(brand), escape(section)).ok()?;
-        write!(body, "<footer class=\"slide-footer\"><span>{}</span><span>{:02} / {:02}</span></footer>",
-            escape(if deck.template.department.is_empty() { "A space for your next idea" } else { &deck.template.department }), index + 1, deck.slides.len()).ok()?;
+        let logo = deck.template.logo_asset_id.as_ref().map(|id| {
+            if let Some(image) = figures.get(id).and_then(|view| view.image.as_ref()) {
+                format!("<img class=\"template-logo\" src=\"lectern://app/figures/asset-{}/{}.png\" alt=\"Institution logo\">", escape(id), escape(&image.revision))
+            } else {
+                let message = figures.get(id).map(|view| view.message.as_str()).unwrap_or("Loading logo…");
+                format!("<span class=\"logo-placeholder\" title=\"{}\">Logo unavailable</span>", escape(message))
+            }
+        }).unwrap_or_else(|| "<span class=\"brand-mark\" aria-hidden=\"true\"></span>".into());
+        write!(body, "<header class=\"slide-header\"><span class=\"wordmark\">{logo}<span>{}</span></span><span class=\"section\">{}</span></header>", escape(brand), escape(section)).ok()?;
+        write!(body, "<footer class=\"slide-footer\"><span class=\"department\">{}</span><span>{:02} / {:02}</span></footer>",
+            escape(&deck.template.department), index + 1, deck.slides.len()).ok()?;
+        if !deck.sections.is_empty() {
+            body.push_str("<nav class=\"roadmap\" aria-label=\"Section roadmap\">");
+            let current = deck.sections.iter().position(|section| Some(&section.id) == slide.section_id.as_ref());
+            for (position, section) in deck.sections.iter().enumerate() {
+                let state = match current { Some(index) if position < index => "past", Some(index) if position == index => "current", _ => "future" };
+                write!(body, "<span class=\"roadmap-section {state}\"{}>{}</span>",
+                    if state == "current" { " aria-current=\"step\"" } else { "" }, escape(&section.title)).ok()?;
+            }
+            body.push_str("</nav>");
+        }
     }
     for element in &slide.elements {
         let r = element.rect;

@@ -35,6 +35,9 @@ pub struct Inspector {
     pub relink: gtk::Button,
     pub fit_figure: gtk::Button,
     pub macros: gtk::Button,
+    pub template: gtk::Button,
+    pub sections: gtk::Button,
+    pub section: gtk::Button,
     pub add_slide: gtk::Button,
     pub layers: [gtk::Button; 4],
 }
@@ -50,8 +53,11 @@ impl Inspector {
         presentation_font.set_tooltip_text(Some("Default font for text boxes without a font override"));
         root.append(&presentation_font);
         let macros = gtk::Button::with_label("Math macros…"); root.append(&macros);
+        let template = gtk::Button::with_label("Template & branding…"); root.append(&template);
+        let sections = gtk::Button::with_label("Sections…"); root.append(&sections);
         let create_title = gtk::Label::new(Some("Create")); create_title.set_xalign(0.0); create_title.add_css_class("heading"); root.append(&create_title);
         let add_slide = gtk::Button::with_label("Add blank slide"); root.append(&add_slide);
+        let section = gtk::Button::with_label("Slide section…"); root.append(&section);
         let chooser = gtk::MenuButton::builder().label("Add Object").build();
         let choices = gtk::Box::new(gtk::Orientation::Vertical, 4);
         let add = gtk::Button::with_label("Text");
@@ -131,7 +137,7 @@ impl Inspector {
             button.connect_clicked(move |_| { if let Some(view) = view.upgrade() { format_buffer(&view.buffer(), marker); view.grab_focus(); } });
         }
         fields.set_visible(false);
-        Self { root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
+        Self { template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
     }
     pub fn connect_commits(&self, commit: impl Fn() + 'static) {
         let commit: Rc<dyn Fn()> = Rc::new(commit);

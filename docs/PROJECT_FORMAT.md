@@ -66,8 +66,8 @@ Milestone 2 has native New, Open Project Folder, Save, Save As, and Rename
 Presentation. A new presentation contains one blank slide. Startup retains the
 three-slide sample for acceptance checks. Milestone 3 adds validated visual
 editing, history, slide ordering and font selection.
-Milestone 5 adds linked-figure rendering/monitoring and relinking; theme/template
-editing and export remain later work. Opening a chosen project follows its
+Milestone 5 adds linked-figure rendering/monitoring and relinking; Milestone 6 adds shared template branding and derived section roadmaps; export
+remains later work. Opening a chosen project follows its
 validated local image paths. Bounded native decoders produce session-only PNG
 previews, served through internal ID/revision URLs; raw file paths, SVG DOM and
 rendered HTML are not stored in slides. Missing or invalid sources retain their
@@ -129,3 +129,8 @@ No page selection field is stored because multipage input is rejected. As with
 other figures, only link metadata and geometry are saved, never rasterized PNG
 previews. Older builds that do not recognize `pdf` reject such decks safely;
 existing PNG/JPEG/SVG projects retain their format and behavior.
+
+Milestone 6 edits the existing template and sections metadata through validated
+operations. Removing sections clears affected slide assignments atomically; undo
+restores them. Logo links use the same bounded preview pipeline as figures. See
+[templates and roadmap](TEMPLATES.md) for behavior and acceptance tests.

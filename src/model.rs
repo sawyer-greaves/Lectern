@@ -119,6 +119,9 @@ pub enum AssetSource { Project { path: String }, External { path: String } }
 
 #[derive(Clone, Debug)]
 pub enum Operation {
+    SetTemplate { template: Template, logo: Option<LinkedAsset> },
+    SetSections { sections: Vec<Section> },
+    AssignSection { slide_id: String, section_id: Option<String> },
     AddFigure { slide_id: String, element: Element, asset: LinkedAsset },
     RelinkFigure { slide_id: String, element_id: String, asset: LinkedAsset },
     SetMathMacros { macros: BTreeMap<String, String> },
@@ -282,6 +285,31 @@ impl Deck {
     pub fn apply(&mut self, operation: Operation) -> Result<(), String> {
         let mut candidate = self.clone();
         match operation {
+            Operation::SetTemplate { template, logo } => {
+                if let Some(asset) = logo {
+                    if template.logo_asset_id.as_ref() != Some(&asset.id) { return Err("Logo and template do not match.".into()); }
+                    candidate.assets.push(asset);
+                }
+                let old = std::mem::replace(&mut candidate.template, template).logo_asset_id;
+                if let Some(old) = old {
+                    if candidate.template.logo_asset_id.as_ref() != Some(&old) && !candidate.slides.iter().flat_map(|slide| &slide.elements)
+                        .any(|element| matches!(&element.content, Content::Figure {asset_id} if *asset_id == old)) {
+                        candidate.assets.retain(|asset| asset.id != old);
+                    }
+                }
+            }
+            Operation::SetSections { sections } => {
+                for slide in &mut candidate.slides {
+                    if slide.section_id.as_ref().is_some_and(|id| !sections.iter().any(|section| &section.id == id)) {
+                        slide.section_id = None;
+                    }
+                }
+                candidate.sections = sections;
+            }
+            Operation::AssignSection { slide_id, section_id } => {
+                candidate.slides.iter_mut().find(|slide| slide.id == slide_id)
+                    .ok_or("The slide no longer exists.")?.section_id = section_id;
+            }
             Operation::AddFigure { slide_id, element, asset } => {
                 if !matches!(&element.content, Content::Figure {asset_id} if *asset_id == asset.id) {
                     return Err("Figure and image link do not match.".into());

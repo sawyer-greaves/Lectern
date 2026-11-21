@@ -376,3 +376,10 @@ Width/Height remain independent. Fit box to image repairs a padded frame.
 
 The sidebar header shows Lectern in bold. Each draggable divider has one visible
 border, matching the continuous sidebar/header surface.
+
+
+## Templates and roadmap (Milestone 6)
+
+Defaults now also offers Template & branding and Sections. Create offers Slide
+section for the current slide. See [templates and roadmap](TEMPLATES.md) for
+shared branding, section editing and the six manual acceptance exercises.

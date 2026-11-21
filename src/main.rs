@@ -4,6 +4,7 @@ use std::{cell::{Cell, RefCell}, rc::Rc};
 
 mod stage;
 mod inspector;
+mod template_ui;
 mod project_ui;
 mod workspace;
 mod verification;
@@ -59,7 +60,9 @@ fn main() -> adw::glib::ExitCode {
             lectern::project::load(std::path::Path::new(&path)).expect("Load verification project"));
         let controller = project_ui::ProjectWindow::new(app, initial);
         if verify {
-            if std::env::var_os("LECTERN_VERIFY_FIGURES").is_some() || std::env::var_os("LECTERN_VERIFY_FIGURES_REOPEN").is_some() {
+            if std::env::var_os("LECTERN_VERIFY_TEMPLATES").is_some() {
+                template_ui::verify(&controller, check_result.clone());
+            } else if std::env::var_os("LECTERN_VERIFY_FIGURES").is_some() || std::env::var_os("LECTERN_VERIFY_FIGURES_REOPEN").is_some() {
                 verification::run_figures(&controller, check_result.clone());
             } else if std::env::var_os("LECTERN_VERIFY_MANY").is_some() {
                 verification::run_many(&controller, check_result.clone());

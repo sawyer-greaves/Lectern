@@ -4,11 +4,9 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 
 ## Current authorization
 
-- Milestones 0–5 are accepted by the user as of 2026-11-21, including figure
-  refresh, relinking and offline save/reopen. Current authorized refinements:
-  single-page PDF figures (reject multipage PDFs), deck-specific macro behavior,
-  GNOME sidebar/header styling, and accurate figure bounds. Milestone 6 is not
-  authorized; stop for user testing/approval after these refinements. Software
+- Milestones 0–5 and subsequent PDF, macros, figure bounds and GNOME refinements
+  are accepted by the user as of 2026-11-21. Milestone 6 (templates and roadmap)
+  is authorized. Stop for user testing/approval before Milestone 7. Software
   installation, dependency downloads and desktop integration still require
   manual approval.
 - On 2026-11-20 the user approved the Milestone 0 file plan and rootless Podman

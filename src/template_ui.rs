@@ -1,0 +1,185 @@
+//! Native draft dialogs. Only Apply returns a validated document operation.
+use std::{cell::RefCell, path::PathBuf, rc::Rc};
+use adw::{gio, gtk, prelude::*};
+use lectern::model::{Deck, LinkedAsset, Operation, Section, new_id};
+
+fn entry(fields: &gtk::Box, label: &str, value: &str) -> gtk::Entry {
+    let title = gtk::Label::new(Some(label)); title.set_xalign(0.0); fields.append(&title);
+    let input = gtk::Entry::builder().text(value).max_length(512).build(); fields.append(&input); input
+}
+fn section_rows(list: &gtk::Box, draft: Rc<RefCell<Vec<Section>>>) {
+    while let Some(child) = list.first_child() { list.remove(&child); }
+    for (index, section) in draft.borrow().iter().enumerate() {
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+        let title = gtk::Entry::builder().text(&section.title).max_length(512).hexpand(true).build();
+        let id = section.id.clone(); let data = draft.clone();
+        title.connect_changed(move |entry| { if let Some(section) = data.borrow_mut().iter_mut().find(|section| section.id == id) { section.title = entry.text().into(); } });
+        row.append(&title);
+        for (label, action) in [("↑", 0), ("↓", 1), ("−", 2)] {
+            let button = gtk::Button::with_label(label);
+            button.set_tooltip_text(Some(["Move section up", "Move section down", "Remove section and clear its slide assignments"][action]));
+            button.set_sensitive(match action { 0 => index > 0, 1 => index + 1 < draft.borrow().len(), _ => true });
+            let data = draft.clone(); let weak = list.downgrade();
+            button.connect_clicked(move |_| {
+                { let mut sections = data.borrow_mut();
+                    match action { 0 => sections.swap(index,index-1), 1 => sections.swap(index,index+1), _ => { sections.remove(index); } }
+                }
+                if let Some(list) = weak.upgrade() { section_rows(&list,data.clone()); }
+            });
+            row.append(&button);
+        }
+        list.append(&row);
+    }
+}
+
+pub async fn edit(window: &adw::ApplicationWindow, deck: &Deck, index: usize, directory: Option<PathBuf>, kind: u8) -> Option<Operation> {
+    let (heading, body) = match kind {
+        0 => ("Template & branding", "Academic adds shared branding and a section roadmap to every slide. Blank hides these decorations. Slide objects stay in place; keep content clear of the header and footer."),
+        1 => ("Presentation sections", "Rename and reorder sections below. Removing a section clears its slide assignments. Apply is one undo step."),
+        _ => ("Slide section", "Assign the current slide to a section. Academic roadmaps highlight this section; unassigned slides have no highlighted step."),
+    };
+    let dialog = adw::AlertDialog::new(Some(heading), Some(body));
+    let fields = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    dialog.set_extra_child(Some(&fields));
+    dialog.add_responses(&[("cancel","Cancel"),("apply","Apply")]);
+    dialog.set_default_response(Some("cancel")); dialog.set_close_response("cancel");
+    if kind == 0 {
+        let template = gtk::DropDown::from_strings(&["Blank", "Academic"]);
+        template.set_selected(u32::from(deck.template.id == "academic")); fields.append(&template);
+        let institution = entry(&fields,"Institution",&deck.template.institution);
+        let department = entry(&fields,"Department",&deck.template.department);
+        let logo = Rc::new(RefCell::new(None::<LinkedAsset>));
+        let logo_id = Rc::new(RefCell::new(deck.template.logo_asset_id.clone()));
+        let source = deck.template.logo_asset_id.as_ref().and_then(|id| deck.assets.iter().find(|asset| &asset.id == id))
+            .map(|asset| match &asset.source { lectern::model::AssetSource::Project {path} | lectern::model::AssetSource::External {path} => path.as_str() }).unwrap_or("No logo");
+        let status = gtk::Label::new(Some(source)); status.set_wrap(true); status.set_wrap_mode(gtk::pango::WrapMode::WordChar); status.set_xalign(0.0); fields.append(&status);
+        let choose = gtk::Button::with_label("Choose / relink logo…"); fields.append(&choose);
+        let clear = gtk::Button::with_label("Remove logo"); fields.append(&clear);
+        let data = logo.clone(); let id = logo_id.clone(); let label = status.clone();
+        clear.connect_clicked(move |_| { data.borrow_mut().take(); id.borrow_mut().take(); label.set_label("No logo"); });
+        let data = logo.clone(); let id = logo_id.clone(); let weak = window.downgrade(); let parent = dialog.downgrade();
+        choose.connect_clicked(move |button| {
+            let Some(window) = weak.upgrade() else { return; }; let Some(parent) = parent.upgrade() else { return; };
+            let data = data.clone(); let id = id.clone(); let label = status.clone(); let directory = directory.clone();
+            let button = button.clone(); button.set_sensitive(false); parent.set_response_enabled("apply",false);
+            adw::glib::spawn_future_local(async move {
+                let filter = gtk::FileFilter::new(); filter.set_name(Some("Logo · PNG, JPEG, SVG, single-page PDF"));
+                for suffix in ["png","jpg","jpeg","svg","pdf"] { filter.add_suffix(suffix); }
+                let filters = gio::ListStore::new::<gtk::FileFilter>(); filters.append(&filter);
+                let picker = gtk::FileDialog::builder().title("Choose shared logo").modal(true).filters(&filters).build();
+                match picker.open_future(Some(&window)).await {
+                    Ok(file) => {
+                        let result = match file.path() {
+                            Some(path) => gio::spawn_blocking(move || {
+                                let asset = lectern::figures::asset_for_path(&path,directory.as_deref())?;
+                                lectern::figures::load(&path,asset.media_type)?;
+                                Ok::<_,String>(asset)
+                            }).await.unwrap_or_else(|_| Err("Logo loading stopped.".into())),
+                            None => Err("Choose a local logo file.".into()),
+                        };
+                        match result {
+                            Ok(asset) => { *id.borrow_mut() = Some(asset.id.clone()); *data.borrow_mut() = Some(asset); label.set_label("New shared logo selected"); }
+                            Err(error) => label.set_label(&error),
+                        }
+                    }
+                    Err(error) if error.matches(gtk::DialogError::Dismissed) || error.matches(gtk::DialogError::Cancelled) => (),
+                    Err(error) => label.set_label(&error.to_string()),
+                }
+                button.set_sensitive(true); parent.set_response_enabled("apply",true);
+            });
+        });
+        if dialog.choose_future(Some(window)).await != "apply" { return None; }
+        let mut value = deck.template.clone(); value.id = if template.selected() == 0 { "blank" } else { "academic" }.into();
+        value.institution = institution.text().into(); value.department = department.text().into(); value.logo_asset_id = logo_id.borrow().clone();
+        Some(Operation::SetTemplate {template:value,logo:logo.borrow().clone()})
+    } else if kind == 1 {
+        let draft = Rc::new(RefCell::new(deck.sections.clone()));
+        let list = gtk::Box::new(gtk::Orientation::Vertical,6); section_rows(&list,draft.clone());
+        let scroll = gtk::ScrolledWindow::builder().min_content_height(200).min_content_width(400).max_content_height(400).child(&list).build(); fields.append(&scroll);
+        let add = gtk::Button::with_label("Add section"); fields.append(&add);
+        let data = draft.clone();
+        add.connect_clicked(move |_| {
+            if data.borrow().len() >= lectern::model::MAX_SLIDES { return; }
+            data.borrow_mut().push(Section {id:new_id(),title:"New section".into()}); section_rows(&list,data.clone());
+        });
+        if dialog.choose_future(Some(window)).await != "apply" { return None; }
+        Some(Operation::SetSections {sections:draft.borrow().clone()})
+    } else {
+        let names: Vec<_> = std::iter::once("No section").chain(deck.sections.iter().map(|section|section.title.as_str())).collect();
+        let choice = gtk::DropDown::from_strings(&names);
+        choice.set_selected(deck.sections.iter().position(|section|Some(&section.id) == deck.slides[index].section_id.as_ref()).map_or(0,|i|i as u32+1)); fields.append(&choice);
+        if dialog.choose_future(Some(window)).await != "apply" { return None; }
+        Some(Operation::AssignSection {slide_id:deck.slides[index].id.clone(),section_id:choice.selected().checked_sub(1).and_then(|i|deck.sections.get(i as usize)).map(|section|section.id.clone())})
+    }
+}
+
+/// Opt-in native dialog and DOM diagnostic; uses only a disposable session.
+pub fn verify(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<std::cell::Cell<bool>>) {
+    use webkit6::prelude::*;
+    fn collect<T: IsA<gtk::Widget> + adw::glib::object::ObjectType>(widget: &gtk::Widget, output: &mut Vec<T>) {
+        if let Ok(found) = widget.clone().downcast::<T>() { output.push(found); }
+        let mut child = widget.first_child();
+        while let Some(widget) = child { collect(&widget,output); child = widget.next_sibling(); }
+    }
+    fn widgets<T: IsA<gtk::Widget> + adw::glib::object::ObjectType>(dialog: &adw::AlertDialog) -> Vec<T> {
+        let mut output = vec![]; collect(&dialog.extra_child().unwrap(),&mut output); output
+    }
+    async fn wait(controller: &crate::project_ui::ProjectWindow) -> Result<(),String> {
+        for _ in 0..400 {
+            adw::glib::timeout_future(std::time::Duration::from_millis(100)).await;
+            let workspace = controller.workspace.borrow();
+            if !controller.is_busy() && !controller.figures_busy() && workspace.prepared.get() && workspace.stage.is_ready() { return Ok(()); }
+        }
+        Err("Template diagnostic did not settle".into())
+    }
+    async fn dialog(controller: &crate::project_ui::ProjectWindow, button: gtk::Button) -> Result<adw::AlertDialog,String> {
+        button.emit_clicked(); adw::glib::timeout_future(std::time::Duration::from_millis(200)).await;
+        controller.window.visible_dialog().and_then(|dialog|dialog.downcast::<adw::AlertDialog>().ok()).ok_or("Template dialog missing".into())
+    }
+    let controller = controller.clone();
+    adw::glib::spawn_future_local(async move {
+        let result: Result<(),String> = async {
+            wait(&controller).await?;
+            let slides = controller.deck_snapshot().slides;
+            let button = controller.workspace.borrow().inspector.template.clone();
+            let settings = dialog(&controller,button).await?;
+            widgets::<gtk::DropDown>(&settings)[0].set_selected(1);
+            widgets::<gtk::Entry>(&settings)[0].set_text("Milestone Six University");
+            widgets::<gtk::Entry>(&settings)[1].set_text("Research department");
+            settings.emit_by_name::<()>("response", &[&"apply"]); settings.close(); wait(&controller).await?;
+            if controller.deck_snapshot().slides != slides { return Err("Branding changed slide objects".into()); }
+            let button = controller.workspace.borrow().inspector.template.clone();
+            let settings = dialog(&controller,button).await?;
+            if widgets::<gtk::Entry>(&settings)[0].text() != "Milestone Six University" { return Err("Branding draft was not prefilled".into()); }
+            widgets::<gtk::Entry>(&settings)[0].set_text("Discard this"); settings.emit_by_name::<()>("response", &[&"cancel"]); settings.close(); wait(&controller).await?;
+            let button = controller.workspace.borrow().inspector.sections.clone();
+            let sections = dialog(&controller,button).await?;
+            for _ in 0..2 {
+                widgets::<gtk::Button>(&sections).iter().find(|button|button.label().as_deref()==Some("Add section")).unwrap().emit_clicked();
+            }
+            let inputs = widgets::<gtk::Entry>(&sections); let count = inputs.len();
+            inputs[count-2].set_text("Six first"); inputs[count-1].set_text("Six second");
+            // Exercise row rebuilding and stable identity with a real move button.
+            widgets::<gtk::Button>(&sections).iter().filter(|button|button.label().as_deref()==Some("↑")).last().unwrap().emit_clicked();
+            sections.emit_by_name::<()>("response", &[&"apply"]); sections.close(); wait(&controller).await?;
+            let state = controller.deck_snapshot();
+            if state.sections[count-2].title != "Six second" || state.sections[count-1].title != "Six first" { return Err("Section reorder failed".into()); }
+            let button = controller.workspace.borrow().inspector.section.clone();
+            let assignment = dialog(&controller,button).await?;
+            widgets::<gtk::DropDown>(&assignment)[0].set_selected(count as u32);
+            assignment.emit_by_name::<()>("response", &[&"apply"]); assignment.close(); wait(&controller).await?;
+            let view = controller.workspace.borrow().stage.view.clone();
+            view.call_async_javascript_function_future("if(document.querySelector('.wordmark').textContent.trim()!=='Milestone Six University')throw Error('brand'); if(document.querySelector('[aria-current=step]').textContent!=='Six first')throw Error('roadmap'); return true;",None,None,Some("lectern://app/template-check")).await.map_err(|error|error.to_string())?;
+            controller.window.lookup_action("undo").unwrap().activate(None); wait(&controller).await?;
+            controller.window.lookup_action("redo").unwrap().activate(None); wait(&controller).await?;
+            if controller.deck_snapshot().slides[0].section_id.as_ref() != Some(&state.sections[count-1].id) { return Err("Assignment history failed".into()); }
+            if controller.workspace.borrow().previews.iter().any(|picture|picture.paintable().is_none()) { return Err("Template thumbnail missing".into()); }
+            let stage = controller.workspace.borrow().stage.clone();
+            stage.view.snapshot_future(webkit6::SnapshotRegion::Visible,webkit6::SnapshotOptions::NONE).await.map_err(|error|error.to_string())?
+                .save_to_png(".cache/screenshots/milestone6-stage.png").map_err(|error|error.to_string())?;
+            Ok(())
+        }.await;
+        match result { Ok(()) => { eprintln!("TEMPLATES CHECK PASSED"); failed.set(false); }, Err(error) => eprintln!("TEMPLATES CHECK FAILED: {error}") }
+        controller.finish_diagnostic();
+    });
+}

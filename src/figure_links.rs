@@ -54,8 +54,9 @@ impl Links {
     /// Gio events trigger rereads. Periodic stat reconciliation also recovers
     /// missing/replaced parent directories and filesystems with limited watches.
     pub fn poll(self: &Rc<Self>, deck: &Deck, directory: Option<PathBuf>) {
-        let used: BTreeSet<&str> = deck.slides.iter().flat_map(|slide| &slide.elements)
+        let mut used: BTreeSet<&str> = deck.slides.iter().flat_map(|slide| &slide.elements)
             .filter_map(|element| if let Content::Figure {asset_id} = &element.content {Some(asset_id.as_str())} else {None}).collect();
+        if let Some(id) = deck.template.logo_asset_id.as_deref() { used.insert(id); }
         let assets: Vec<_> = deck.assets.iter().filter(|asset| used.contains(asset.id.as_str())).cloned().collect();
         let desired = (assets.clone(),directory.clone());
         if *self.desired.borrow() != desired {

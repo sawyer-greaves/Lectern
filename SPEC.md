@@ -1,6 +1,6 @@
 # Academic Presentation App — AI Agent Handoff
 
-**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–5 accepted; pre-Milestone 6 refinements authorized
+**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–5 and refinements accepted; Milestone 6 authorized
 
 > **AI agent:** Read this specification before acting. The user is an academic and a first-time app developer. Start with **Milestone 0 only**. Explain changes and request approval before installing software, writing code, or modifying the system. Stop after each milestone for user testing and approval.
 
@@ -432,3 +432,17 @@ keeps image proportions without Shift; existing padded frames expose Fit box to
 image, preserving visible content position and supporting exact undo. Inspector
 Width/Height remain independent. These are authorized refinements before
 Milestone 6, not permission to begin it.
+
+
+## 23. Milestone 6 authorization — 2026-11-21
+
+The user accepted all subsequent refinements and manual tests, including PDF
+figures, sizing, deck macros, offline reopen and GNOME appearance, and explicitly
+authorized Milestone 6. This supersedes prior stop instructions. Implement
+Blank/Academic templates, shared logo/institution/department settings, ordered
+sections and slide assignments with a derived section-aware roadmap. Preserve
+accepted editing and bounds behavior. Keep themes, templates and slide content
+separate; persist structured Rust state only. Existing offline rootless-container
+and focused commit/normal push authorization continues. Installation, dependency
+downloads and desktop integration still require manual approval. Stop for user
+testing and approval before Milestone 7; no export or packaging work here.

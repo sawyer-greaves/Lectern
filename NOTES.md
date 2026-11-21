@@ -1,7 +1,7 @@
 # Lectern development notes
 
 `SPEC.md` is authoritative. Status: **Milestones 0–5 accepted;
-requested pre-Milestone 6 refinements implemented, user retest pending**.
+subsequent refinements accepted; Milestone 6 authorized and in progress**.
 Build-container isolation is verified; the desktop chat retains
 broader read access as recorded in `SPEC.md` section 10.
 Dates use the user's America/Denver timezone.
@@ -2024,3 +2024,76 @@ Git initially classified the small PDF fixtures as text, reporting whitespace
 inside valid PDF tables during the staged check. Marked PDF files binary in
 `.gitattributes` so reviews and whitespace checks handle them correctly; fixture
 bytes are unchanged.
+
+## 2026-11-21 — Milestone 6 authorization and implementation
+
+User accepted all Milestones 0–5 refinements and their manual tests and explicitly
+authorized Milestone 6, superseding prior stop instructions. Clean initial tree
+on main at d88685b, preceded by 188555b, verified with git status/log. Updated
+AGENTS.md and SPEC.md section 23 accordingly. Milestone 7 remains unauthorized.
+
+Read AGENTS.md, SPEC.md, NOTES.md, docs/VISUAL_EDITOR.md, PROJECT_FORMAT.md and
+LINKED_FIGURES.md and relevant model/editor/render/image code. Explained scope
+and intended files before editing. Added no dependencies, downloads, packages,
+container mounts, host settings or desktop integrations.
+
+Implemented native draft dialogs under Defaults for Blank/Academic and shared
+branding, ordered section creation/rename/reorder/removal, and Create → Slide
+section assignment. Apply uses validated atomic Rust operations and bounded
+history. Cancel keeps the document unchanged. Existing schema-2 fields suffice.
+Removing sections clears only affected assignments, and undo restores both.
+Shared logo links reuse bounded native decoding, internal PNG routes and watching;
+all affected stage/thumbnails refresh. Replacing/removing a logo prunes its old
+asset only if no slide figure still references it. Blank retains branding settings
+and hides decorations. No per-slide branding elements or rendered HTML stored.
+
+Academic roadmaps derive past/current/future states from section order and stable
+assignments. Template decorations use theme colors; they do not move existing
+objects. Long branding/section labels ellipsize, and many sections can become
+cramped. Existing objects may overlap decorations; the dialog and guide explain
+leaving header/footer room. These limits are deliberate for this milestone.
+
+Commands executed and observed so far:
+- `bash dev/cargo.sh test --locked` initially failed before compiling because
+  /run/user/1000/libpod is read-only in the command sandbox. Retried via the
+  approved command exception using unchanged rootless/offline container flags.
+- First offline suite passed the preceding 48 Rust tests; build passed cleanly.
+- Expanded suite initially failed compiling diagnostic-only API calls: AlertDialog
+  uses its response signal rather than GtkDialog.response; WebKit snapshots
+  return a Texture with save_to_png. Corrected those diagnostic calls.
+- Expanded `bash dev/cargo.sh test --locked` passed 51 tests; the following
+  `bash dev/cargo.sh build --locked` passed without warnings. Additional shared
+  logo cleanup/history coverage added afterward; final results recorded below.
+- `node --test dev/tests/inline-editor.test.cjs dev/tests/math.test.cjs` exited
+  zero (this host's runner groups the ten checks into two passing file suites).
+- `git diff --check` passed.
+- Attempted native diagnostic command below was rejected by automatic approval
+  review before process creation: desktop integration requires manual approval,
+  and the reviewer found no specific approval in this session. Requested user
+  permission; no workaround attempted. Native appearance/input checks are not
+  claimed as passed. Existing diagnostics replace clipboard contents.
+
+Prepared native diagnostic (pending desktop approval):
+`G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_TEMPLATES=1 ./target/debug/lectern`
+It exercises actual template/section/assignment dialogs, prefilled drafts, Cancel,
+section row rebuilding, stage roadmap, thumbnail presence and history. Writes
+only an app-stage capture to .cache/screenshots/milestone6-stage.png. Existing
+editor/figure diagnostics are suitable accepted-behavior regressions after approval.
+
+Manual acceptance is documented in docs/TEMPLATES.md: shared logo changes on all
+slides, Blank/Academic switch and Cancel, section reorder/remove/undo, logo
+watch/missing/relink/errors, offline fresh save/reopen, and accepted editor spot
+checks. Expected: all six exercises pass. Retain failed fixtures/output and
+diagnose without installing tools or broadening integrations. Stop for user
+acceptance before Milestone 7.
+
+### Final headless verification checkpoint
+
+Final `bash dev/cargo.sh test --locked` passed all 52 Rust tests (four new template
+regressions plus the preceding 48). Final `bash dev/cargo.sh build --locked`
+passed offline without warnings. JavaScript checks passed as above. No container
+workflow/cleanup changes were made, so their preceding verification remains the
+handoff evidence rather than a newly claimed check. Native diagnostic/manual
+appearance, file chooser and physical-input acceptance remain pending desktop
+approval and user testing. Preparing a focused implementation checkpoint and
+normal push under existing authorization; Milestone 6 is not yet accepted.

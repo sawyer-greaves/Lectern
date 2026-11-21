@@ -235,6 +235,11 @@ impl ProjectWindow {
     }
 
     fn connect_editor(self: &Rc<Self>) {
+        let inspector = self.workspace.borrow().inspector.clone();
+        for (button, kind) in [(inspector.template, 0), (inspector.sections, 1), (inspector.section, 2)] {
+            let weak = Rc::downgrade(self);
+            button.connect_clicked(move |_| { if let Some(this) = weak.upgrade() { this.edit_template_settings(kind); } });
+        }
         let workspace = self.workspace.borrow().clone();
         let weak = Rc::downgrade(self);
         workspace.stage.set_handler(move |request| {
@@ -480,6 +485,28 @@ impl ProjectWindow {
         });
     }
 
+    fn edit_template_settings(self: &Rc<Self>, kind: u8) {
+        self.commit_inspector(false);
+        if !self.can_edit() || self.workspace.borrow().inspector.pending.get() { return; }
+        let this = self.clone();
+        glib::spawn_future_local(async move {
+            let before = this.deck_snapshot();
+            let index = this.workspace.borrow().stage.index();
+            let directory = this.location.borrow().as_ref().map(|location| location.directory.clone());
+            this.busy.set(true); this.refresh();
+            let operation = crate::template_ui::edit(&this.window, &before, index, directory, kind).await;
+            this.busy.set(false); this.refresh();
+            if let Some(operation) = operation {
+                let result = this.history.borrow_mut().apply(&mut this.deck.borrow_mut(), operation);
+                match result {
+                    Ok(true) => this.sync_edited_slides(&before, Some(index)),
+                    Err(error) => this.message("Settings were not applied", &error).await,
+                    _ => (),
+                }
+            }
+        });
+    }
+
     fn commit_inspector(self: &Rc<Self>, explicit: bool) {
         let inspector = self.workspace.borrow().inspector.clone();
         let stage = self.workspace.borrow().stage.clone();
@@ -629,7 +656,7 @@ impl ProjectWindow {
     fn sync_edited_slides_inner(self: &Rc<Self>, before: &Deck, target: Option<usize>, force_previews: bool) {
         let after = self.deck.borrow().clone();
         let current = self.workspace.borrow().stage.index();
-        let structural = force_previews || before.math_macros != after.math_macros || before.default_font != after.default_font || before.slides.iter().map(|slide| &slide.id).ne(after.slides.iter().map(|slide| &slide.id));
+        let structural = force_previews || before.template != after.template || before.sections != after.sections || before.math_macros != after.math_macros || before.default_font != after.default_font || before.slides.iter().map(|slide| &slide.id).ne(after.slides.iter().map(|slide| &slide.id));
         let changed = after.slides.iter().enumerate().find(|(_, slide)| before.slides.iter()
             .find(|old| old.id == slide.id).is_none_or(|old| old != *slide)).map(|(index, _)| index);
         let retained = before.slides.get(current).and_then(|slide| after.slides.iter().position(|item| item.id == slide.id));
