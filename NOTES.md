@@ -2097,3 +2097,9 @@ handoff evidence rather than a newly claimed check. Native diagnostic/manual
 appearance, file chooser and physical-input acceptance remain pending desktop
 approval and user testing. Preparing a focused implementation checkpoint and
 normal push under existing authorization; Milestone 6 is not yet accepted.
+
+Git checkpoint observed: `git add` of the 15 intended files, staged
+`git diff --cached --check`, and `git commit -m 'Add shared Academic branding and section roadmaps'`
+succeeded as 99929ee. `git push origin main` succeeded normally, advancing origin
+from d88685b to 99929ee. `git status --short` was empty afterward. Native launch
+approval remains pending; no GUI diagnostic or appearance result is asserted.
