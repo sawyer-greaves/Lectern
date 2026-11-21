@@ -233,6 +233,22 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
             script(&controller, "window.diagnosticDocument = 'same document'; return true;").await?;
             controller.workspace.borrow().inspector.add.emit_clicked();
             wait(&controller).await?;
+            {
+                let inspector = controller.workspace.borrow().inspector.clone();
+                inspector.presentation_font.set_font_desc(&gtk::pango::FontDescription::from_string("DejaVu Serif"));
+            }
+            wait(&controller).await?;
+            script(&controller, "const element = [...document.querySelectorAll('.element')].at(-1); element.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerId:66})); document.querySelector('.slide').dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:66})); return true;").await?;
+            controller.workspace.borrow().inspector.family.set_font_desc(&gtk::pango::FontDescription::from_string("DejaVu Sans Mono"));
+            wait(&controller).await?;
+            let presentation_font = controller.workspace.borrow().inspector.presentation_font.clone();
+            presentation_font.set_font_desc(&gtk::pango::FontDescription::from_string("DejaVu Sans"));
+            wait(&controller).await?;
+            script(&controller, "const element = [...document.querySelectorAll('.element')].at(-1); element.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerId:67})); document.querySelector('.slide').dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:67})); window.diagnosticDocument = 'same document'; return true;").await?;
+            let chosen = controller.deck_snapshot();
+            if chosen.default_font != "DejaVu Sans" || !matches!(&chosen.slides[0].elements.last().unwrap().content, Content::Text { style, .. } if style.font_family.as_deref() == Some("DejaVu Sans Mono")) {
+                return Err("Presentation font changed an explicit text-box override".into());
+            }
             let created = controller.deck_snapshot();
             created.slides[0].elements.last().ok_or("No added object")?;
             if created.slides[0].elements.len() != original.slides[0].elements.len() + 1 { return Err("Add did not update the deck".into()); }
@@ -347,7 +363,7 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
             } else {
                 script(&controller, "[...document.querySelectorAll('.text-element')].at(-1).dispatchEvent(new MouseEvent('dblclick', {bubbles:true})); return true;").await?;
             }
-            script(&controller, "const input = document.querySelector('.direct-editor textarea'); if (!input || document.activeElement !== input || !document.hasFocus()) throw new Error(`Canvas focus: textarea=${!!input}, active=${document.activeElement.tagName}, documentFocus=${document.hasFocus()}`); window.trustedInput = false; input.addEventListener('input', event => { window.trustedInput ||= event.isTrusted; }); return true;").await?;
+            script(&controller, "const input = document.querySelector('.inline-editor'); if (!input || document.activeElement !== input || !document.hasFocus()) throw new Error(`Canvas focus: textarea=${!!input}, active=${document.activeElement.tagName}, documentFocus=${document.hasFocus()}`); window.trustedInput = false; input.addEventListener('beforeinput', event => { window.trustedInput ||= event.isTrusted; }); return true;").await?;
             if gtk::prelude::RootExt::focus(&controller.window).as_ref() != Some(controller.workspace.borrow().stage.view.upcast_ref::<gtk::Widget>()) {
                 return Err("Native keyboard focus is outside the WebView".into());
             }
@@ -357,36 +373,54 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
                     .args(["dev/test-editor-input.py", &pid, "type"]).output())
                     .await.map_err(|_| "Input helper stopped")?.map_err(|error| error.to_string())?;
                 if !outcome.status.success() { return Err(format!("Keyboard helper failed: {}", String::from_utf8_lossy(&outcome.stderr))); }
-                script(&controller, "if (!window.trustedInput || document.querySelector('.direct-editor textarea').value !== 'typed by keyboard') throw new Error('Trusted keyboard input did not reach the textarea'); return true;").await?;
+                script(&controller, "if (!window.trustedInput || window.activeTextEditor.value !== 'typed by keyboard') throw new Error('Trusted keyboard input did not reach the textarea'); return true;").await?;
                 eprintln!("EDITOR CHECK: real X11 double-click and trusted keyboard input reached the canvas textarea");
             }
             script(&controller, r#"
-                const input = document.querySelector('.direct-editor textarea'); input.value = 'Heading'; input.setSelectionRange(0,7);
-                input.dispatchEvent(new KeyboardEvent('keydown', {key:'b',ctrlKey:true,bubbles:true}));
-                if (input.value !== '**Heading**') throw new Error('Ctrl+B failed');
-                input.dispatchEvent(new KeyboardEvent('keydown', {key:'i',ctrlKey:true,bubbles:true}));
-                if (input.value !== '***Heading***') throw new Error('Ctrl+I failed');
+                const editor = window.activeTextEditor, input = editor.root;
+                editor.value = 'Heading'; editor.select(0,7);
+                input.dispatchEvent(new KeyboardEvent('keydown',{key:'b',ctrlKey:true,bubbles:true}));
+                if (editor.value !== '**Heading**') throw new Error('Ctrl+B failed');
+                input.dispatchEvent(new KeyboardEvent('keydown',{key:'i',ctrlKey:true,bubbles:true}));
+                if (editor.value !== '***Heading***') throw new Error('Ctrl+I failed');
+                if (!input.querySelector('.md-syntax')) throw new Error('Active markers missing');
+                editor.select(editor.value.length);
                 return true;
             "#).await?;
-            script(&controller, "if (!document.querySelector('.live-preview strong em')) throw new Error('Combined live formatting failed'); return true;").await?;
+            script(&controller, "const root = window.activeTextEditor.root; if (root.querySelector('.md-syntax') || !root.querySelector('strong em')) throw new Error('Inactive span is not rendered'); const text = document.querySelector('.element.selected > .text-element'); if (getComputedStyle(root).fontSize !== getComputedStyle(text).fontSize || getComputedStyle(root).fontFamily !== getComputedStyle(text).fontFamily) throw new Error('Inline typography differs from selected text'); return true;").await?;
             script(&controller, r#"
-                const input = document.querySelector('.direct-editor textarea');
-                input.value = 'Tasks\n- A bullet\n- [ ] Pending\n- [x] Done';
-                input.dispatchEvent(new InputEvent('input', {bubbles:true})); return true;
+                const editor = window.activeTextEditor;
+                editor.value = 'before **bold** after'; editor.select(11);
+                getSelection().modify('move','forward','character');
+                await new Promise(resolve=>setTimeout(resolve,50));
+                if (!editor.root.querySelector('.md-syntax')) throw new Error('Caret lost active markers');
+                editor.select(15);
+                editor.root.dispatchEvent(new InputEvent('beforeinput',{inputType:'insertText',data:'!',bubbles:true,cancelable:true}));
+                if (editor.value !== 'before **bold**! after') throw new Error('Boundary typing changed the wrong source position');
+                editor.root.dispatchEvent(new KeyboardEvent('keydown',{key:'a',ctrlKey:true,bubbles:true}));
+                editor.root.dispatchEvent(new InputEvent('beforeinput',{inputType:'insertText',data:'replacement',bubbles:true,cancelable:true}));
+                if (editor.value !== 'replacement') throw new Error('Ctrl+A left hidden Markdown behind');
+                return true;
             "#).await?;
-            script(&controller, "if (document.querySelectorAll('.live-preview li').length !== 3 || document.querySelectorAll('.live-preview [role=checkbox]').length !== 2) throw new Error('Live lists/tasks failed'); return true;").await?;
+            script(&controller, r#"
+                const editor = window.activeTextEditor;
+                editor.value = 'Tasks\n- A bullet\n- [ ] Pending\n- [x] Done'; editor.select(editor.value.length);
+                return true;
+            "#).await?;
+            script(&controller, "const root = window.activeTextEditor.root; if (root.querySelectorAll('.md-list-line').length !== 1 || root.querySelectorAll('.md-task-line').length !== 2) throw new Error('Inline lists/tasks failed'); return true;").await?;
             snapshot(&controller.window, "milestone3-live")?;
             script(&controller, r#"
-                const input = document.querySelector('.direct-editor textarea');
-                input.value = '**Direct edit** café <script>bad()</script>';
-                input.dispatchEvent(new InputEvent('input', {bubbles:true}));
-                input.dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true}));
+                const editor = window.activeTextEditor;
+                editor.value = '**Direct edit** café <script>bad()</script>'; editor.select(editor.value.length);
+                editor.root.dispatchEvent(new InputEvent('beforeinput',{inputType:'insertText',data:'!',bubbles:true,cancelable:true}));
+                if (!editor.value.endsWith('!')) throw new Error('beforeinput typing failed');
+                editor.root.dispatchEvent(new InputEvent('beforeinput',{inputType:'deleteContentBackward',bubbles:true,cancelable:true}));
                 return true;
             "#).await?;
             if !matches!(&controller.deck_snapshot().slides[0].elements.last().unwrap().content, Content::Text { text, .. } if text.starts_with("**Direct edit**")) {
                 return Err("Live typing has not reached Rust before finishing".into());
             }
-            script(&controller, "if (!document.querySelector('.live-preview strong')) throw new Error('Live Markdown preview missing'); return true;").await?;
+            script(&controller, "if (!document.querySelector('.inline-editor strong')) throw new Error('Live Markdown preview missing'); return true;").await?;
             if !controller.workspace.borrow().stage.editing.get() || controller.workspace.borrow().stage.index() != 0 {
                 return Err("Text editing did not protect navigation".into());
             }
@@ -412,8 +446,8 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
             }
             script(&controller, "if (window.diagnosticDocument !== 'same document') throw new Error('Undo/redo navigated the WebView'); return true;").await?;
             script(&controller, "[...document.querySelectorAll('.element')].at(-1).dispatchEvent(new MouseEvent('dblclick', {bubbles:true})); return true;").await?;
-            script(&controller, "const input = document.querySelector('.direct-editor textarea'); input.value = 'Cancelled session'; input.dispatchEvent(new InputEvent('input', {bubbles:true})); return true;").await?;
-            script(&controller, "document.querySelector('.direct-editor textarea').dispatchEvent(new KeyboardEvent('keydown', {key:'Escape',bubbles:true})); return true;").await?;
+            script(&controller, "window.activeTextEditor.value = 'Cancelled session'; return true;").await?;
+            script(&controller, "document.querySelector('.inline-editor').dispatchEvent(new KeyboardEvent('keydown', {key:'Escape',bubbles:true})); return true;").await?;
             wait(&controller).await?;
             if controller.deck_snapshot() != edited { return Err("Cancel did not restore the live-edit baseline".into()); }
             // Add-slide uses a rebuilt native list and the same renderer; undo it.
@@ -476,6 +510,56 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
             Ok(()) => { failed.set(false); eprintln!("EDITOR CHECK PASSED"); }
             Err(error) => { let _ = snapshot(&controller.window, "milestone3-failure"); eprintln!("EDITOR CHECK FAILED: {error}"); } ,
         }
+        controller.finish_diagnostic();
+    });
+}
+
+/// A 24-slide document tests viewport scrolling independently of editing.
+pub fn many_deck() -> lectern::model::Deck {
+    let mut deck = lectern::samples::deck();
+    let sample = deck.slides[0].clone();
+    deck.slides = (0..24).map(|index| {
+        let mut slide = sample.clone(); slide.id = lectern::model::new_id(); slide.title = format!("Slide {}", index+1);
+        for element in &mut slide.elements { element.id = lectern::model::new_id(); }
+        slide
+    }).collect();
+    deck
+}
+
+pub fn run_many(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<Cell<bool>>) {
+    let controller = controller.clone();
+    glib::spawn_future_local(async move {
+        let result: Result<(), String> = async {
+            for _ in 0..600 {
+                glib::timeout_future(Duration::from_millis(100)).await;
+                if controller.workspace.borrow().prepared.get() && controller.workspace.borrow().stage.is_ready() { break; }
+            }
+            glib::timeout_future(Duration::from_millis(300)).await;
+            let workspace = controller.workspace.borrow().clone();
+            if !workspace.prepared.get() { return Err("Many-slide preview preparation timed out".into()); }
+            let mut heights = Vec::new(); let mut images = HashSet::new();
+            for picture in &workspace.previews {
+                let frame = picture.parent().ok_or("No thumbnail frame")?;
+                if frame.height() < 80 || frame.width() < 120 || picture.paintable().is_none() {
+                    return Err(format!("Thumbnail compressed or missing: {}x{}",frame.width(),frame.height()));
+                }
+                let texture = picture.paintable().unwrap().downcast::<gtk::gdk::Texture>().map_err(|_| "Thumbnail is not a texture")?;
+                images.insert(texture.save_to_png_bytes().as_ref().to_vec());
+                heights.push(frame.height());
+            }
+            if images.len() != heights.len() { return Err("Many-slide thumbnails contain duplicate stale captures".into()); }
+            if heights.iter().max().unwrap() - heights.iter().min().unwrap() > 2 { return Err(format!("Thumbnail heights differ across rows: {heights:?}")); }
+            let scroll = workspace.slides.ancestor(gtk::ScrolledWindow::static_type()).and_then(|widget| widget.downcast::<gtk::ScrolledWindow>().ok()).ok_or("No overview scroller")?;
+            let adjustment = scroll.vadjustment();
+            if adjustment.upper() <= adjustment.page_size()*2.0 { return Err("Overview does not scroll through its slides".into()); }
+            adjustment.set_value(adjustment.upper()-adjustment.page_size());
+            glib::timeout_future(Duration::from_millis(200)).await;
+            let mode = std::env::var("LECTERN_VERIFY_APPEARANCE").unwrap_or_else(|_| "system".into());
+            snapshot(&controller.window,&format!("milestone3-many-{mode}"))?;
+            eprintln!("MANY SLIDES CHECK PASSED: {} equal-size thumbnails, height {}, scroll range {}",heights.len(),heights[0],adjustment.upper());
+            Ok(())
+        }.await;
+        match result { Ok(()) => failed.set(false), Err(error) => { let _ = snapshot(&controller.window,"milestone3-many-failure"); eprintln!("MANY SLIDES CHECK FAILED: {error}"); } }
         controller.finish_diagnostic();
     });
 }

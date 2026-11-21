@@ -1100,3 +1100,110 @@ changes were needed. Milestone 3 refinements await user acceptance. Stop before
 Milestone 4. Future polish: nested/numbered Markdown lists, clicking task boxes
 to toggle source, and drag-and-drop slide ordering; the requested basic versions
 are implemented now.
+
+## 2026-11-21 — Project, inline Markdown, fonts and overview refinements
+
+The user confirmed all five prior tests pass, then requested six more refinements.
+They explicitly selected active-span-only Markdown markers when asked. Recorded
+this in SPEC.md section 17; Milestone 4 remains unstarted pending retest.
+
+Added read-only named collision inspection and a Cancel-default native overwrite
+prompt for First Save/Save As. Approval replaces only deck.json using the existing
+lock/atomic save/revision checks; other files remain. Named symlinks, unrelated
+folders and external edits after confirmation are rejected. Rename continues to
+refuse colliding destinations instead of merging assets from two folders.
+
+Added schema-2 presentation font and optional per-text-box family overrides,
+validated explicit operations and schema-1 in-memory migration. Opening legacy
+files does not write them. Added native family pickers, inheritance control and
+B/I/Code inspector buttons. Text rendering resolves the shared default rather
+than copying it to every box; exact box typography is copied into the inline view.
+No external font is downloaded or embedded; missing installed fonts fall back.
+
+Added assets/stage/inline-editor.js with source-offset mapped contenteditable
+views, active Markdown spans, plain-data paste/copy, composition completion,
+source-aware selections, Ctrl+A and formatting/local history, and DOM text-node
+construction for user text. Rust still validates every live text request and
+records one undo snapshot per finished session. The former split textarea/preview
+is replaced by editing at the original box position and dimensions. Resource
+routing admits only this new bundled script alongside the existing allowlist.
+
+Changed sidebars/header to the window surface and the center to the view surface;
+no host theme settings changed. Added minimum aspect-driven thumbnail row heights,
+a top-aligned overview list and uniform slide-number width. Native many-slide
+checks use 24 fixtures and app-only light/dark overrides. The first many-slide run
+reported differing row heights; normalized the number column and added a layout
+settling interval before its next check.
+
+Observed so far: 31 Rust tests passed, including legacy non-writing migration,
+font inheritance/override rendering/history/serialization, and confirmed named
+overwrite preserving assets/unrelated files, stale revisions, symlinks and
+unrelated-folder rejection. JavaScript token/shortcut tests passed with
+`node --test dev/tests/inline-editor.test.cjs`; syntax/whitespace checks passed.
+Offline builds completed without warnings. The first native active-span/font
+check passed, including exact typography, active/inactive marker transitions,
+source typing/deletion, history and fresh-process save validation. Reviewed its
+app-only capture: text edits in its actual font on the paper without a split pane.
+Further caret-boundary/Select All and many-slide checks follow below.
+
+No package/dependency fetch, software installation, system setting, launcher or
+cleanup removal-list change occurred. Build isolation and the chat's broader read
+visibility remain as documented in SPEC.md section 10.
+
+### Final project/editor refinement verification
+
+The 24-slide test initially found different row heights; assigning a fixed-width
+slide-number column and allowing the layout to settle made all 24 paper frames
+102 pixels tall. Both app-only light and dark runs passed with a scroll range of
+3600 pixels. Reviewed their app-only captures: the final rows remain full size,
+the overview scrolls, dark sidebars are lighter than the center, and header/sidebar
+surfaces align. Light mode remains readable. No host appearance settings changed.
+
+A later run stalled during initial preview preparation before reaching editing.
+The verification/capture path awaited animation frames without a timeout. Added
+window.afterPaint with a bounded timer fallback, retaining font-readiness checks,
+geometry validation and existing bounded native-preview retries. The final
+many-slide test also requires 24 distinct texture captures, so a stale frame
+cannot count as passing just because its dimensions are correct.
+
+The next native editor run exposed an intermittent stale window-blur race when
+opening from a focused native field. Removed blur-based completion; an actual
+DOM outside click, a native click outside the stage within Lectern, Done or the
+optional Ctrl+Enter finishes the session. App deactivation keeps the editor open.
+This avoids turning delayed focus notifications into commits. Added source-boundary
+checks and explicit Ctrl+A handling so hidden markup is included in replacement;
+active list items expose their own source prefix for task-marker editing.
+
+After these fixes, `bash dev/cargo.sh test --locked` passed all 31 Rust tests and
+`bash dev/cargo.sh build --locked` completed without warnings. JavaScript syntax,
+`node --test dev/tests/inline-editor.test.cjs` and `git diff --check` passed.
+The final manually approved desktop batch was:
+
+```bash
+G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 ./target/debug/lectern && G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_MANY=1 LECTERN_VERIFY_APPEARANCE=dark ./target/debug/lectern && G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_SWITCHES=1 LECTERN_VERIFY_PROJECT=.cache/milestone2-roundtrip ./target/debug/lectern && G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 ./target/debug/lectern
+```
+
+All four diagnostics exited zero, without GTK criticals, D-Bus or preview warnings.
+Editor checks verified presentation font updates preserve an explicit box-family
+override, the inline font family/size equal the rendered box, active markers show
+and inactive markers hide, browser caret movement retains source mappings,
+boundary typing inserts outside the intended Markdown token, Ctrl+A replacement
+leaves no hidden delimiters, formatting/list input stays escaped, cancellation
+and grouped undo restore exact model snapshots, and schema-2 edited data survives
+save/reopen with fresh-process validation. Final ignored fixture:
+`.cache/milestone3-check-816575c3-a558-4e03-9427-0e336f8f5fdf`.
+The many-slide check verified 24 distinct equal-size captures and scrolling.
+The lifecycle check passed three New/Open cycles using the original renderer
+and schema-1 fixture (migrated in memory), with geometry, KaTeX/fonts and six
+internal resource requests per load. The original renderer diagnostic passed
+distinct previews, arrow navigation, 16:9 geometry and divider resizing.
+
+The actual overwrite confirmation/file-dialog choices, installed-font dialogs,
+physical typing/caret/paste and native formatting buttons remain user acceptance
+items; automated checks cover the shared overwrite/CAS functions, font properties,
+source operations and synthetic DOM/key events. No claim of physical input
+coverage is made for this new inline implementation. Prior user success with the
+old editor remains recorded above. See the six concrete tests in
+`docs/VISUAL_EDITOR.md`. Milestone 3 remains pending this retest; stop before
+Milestone 4. Existing projects open without rewriting; saving now uses schema 2
+for font metadata, which older schema-1-only builds cannot read.

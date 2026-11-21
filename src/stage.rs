@@ -20,7 +20,7 @@ fn route(uri: &str, count: usize) -> Option<Route<'_>> {
     }
     let mime = match path {
         "stage/stage.css" | "vendor/katex/katex.min.css" => "text/css",
-        "stage/stage.js" | "vendor/katex/katex.min.js" => "application/javascript",
+        "stage/stage.js" | "stage/inline-editor.js" | "vendor/katex/katex.min.js" => "application/javascript",
         _ => {
             let name = path.strip_prefix("vendor/katex/fonts/KaTeX_")?;
             if name.contains("..") || !name.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)) {
@@ -247,7 +247,10 @@ impl Stage {
     }
     pub fn focus_text(&self) {
         self.view.grab_focus();
-        self.view.evaluate_javascript("document.querySelector('.direct-editor textarea')?.focus()", None, None, gio::Cancellable::NONE, |_| {});
+        self.view.evaluate_javascript("window.activeTextEditor?.focus()", None, None, gio::Cancellable::NONE, |_| {});
+    }
+    pub fn finish_inline(&self) {
+        self.view.evaluate_javascript("window.finishTextEditing?.()", None, None, gio::Cancellable::NONE, |_| {});
     }
     pub fn reload(&self) { self.show(self.index()); }
 
@@ -299,7 +302,7 @@ impl Stage {
             let picture = picture.clone();
             let session = session.clone();
             stage.view.call_async_javascript_function(
-                "document.body.classList.add('capturing'); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return true;",
+                "document.body.classList.add('capturing'); await window.afterPaint(); return true;",
                 None, None, None, gio::Cancellable::NONE, move |result| {
                     if *capture.session.borrow() != session { done(); return; }
                     if result.is_ok() { if let Ok(texture) = capture.thumbnail() { picture.set_paintable(Some(&texture)); } }

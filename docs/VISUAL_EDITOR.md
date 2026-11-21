@@ -37,7 +37,8 @@ the selection. Add text object inserts a new text box.
 X, Y, width, height, font size and hex color commit on **Enter or focus loss**.
 There is no timer and no Apply button: pausing while typing 310 cannot commit 31.
 The multiline Text field commits on focus loss; Enter inserts a newline there.
-Ctrl+B/Ctrl+I toggle bold/italic delimiters around its selection or at the caret.
+The B, I and Code buttons above the text field apply Markdown formatting to the
+selection or insert markers at the caret. Ctrl+B/Ctrl+I also work.
 
 The swatch beside the color code previews valid colors and opens a native basic
 color picker. Choosing a color commits it. Codes use #RRGGBB. Invalid codes show
@@ -46,12 +47,30 @@ invalid properties likewise retain the validated deck and show an inline error.
 
 ## Direct text editing and Markdown
 
-Double-click text to edit on the paper. The source and a formatted live preview
-appear together. Typing updates Rust's validated text immediately without
-replacing the active editor. Click outside or Done to finish; Ctrl+Enter is an
-optional shortcut, not required. Escape/Cancel restores the text from before
-that editing session. One completed session is one document undo step. Document
-actions and slide navigation wait until the session finishes; arrows edit text.
+Double-click text to edit in place. The text keeps the exact family, size, weight,
+color and spacing chosen for that box. Markdown markers appear only around the
+formatted span containing the caret (or selection); other spans render normally
+on the same line. There is no separate source/preview pane. Arrowing or clicking
+out of a span hides its markers while retaining its formatting.
+
+Typing edits Markdown source and updates validated Rust state. Ctrl+A includes
+hidden markers; copy/paste uses plain Markdown. Click outside the text box within
+Lectern or Done to finish; switching to another app keeps the session open.
+Ctrl+Enter is optional. Escape/Cancel restores the pre-session text. A completed
+session is one document undo step; Ctrl+Z/Ctrl+Y inside the active editor handles
+local typing history. Document actions/navigation wait for the session to finish.
+The editor preserves input composition until it ends, then updates the source.
+
+### Fonts
+
+Presentation font is always available at the top of the inspector. It changes
+all text boxes using the default. For a selected text box, uncheck Use presentation
+font and choose a family to override it; recheck to inherit again. The picker
+selects families, while font size and Markdown styles remain separate controls.
+Changing the default preserves explicit box overrides. These settings survive
+save/reopen and support undo/redo. Fonts must be installed on the current machine;
+unavailable families fall back to sans-serif. New saves use schema 2 for this
+metadata, and existing schema-1 projects open without being rewritten on load.
 
 Ctrl+B and Ctrl+I toggle formatting in both text editors. Supported source:
 
@@ -77,8 +96,11 @@ per direction (at least one snapshot). New edits clear redo. Rename is separate.
 Undo/redo retains the workspace and caches; initial loading and New/Open can
 still show Preparing slides. Brief rendering/preview pauses remain possible.
 
-Named project folders, Save As, rename-on-save and conflict checking retain
-Milestone 2 behavior. Saving stores validated Rust data, never the live editor
+Named project folders, rename-on-save and conflict checking remain. First Save
+and Save As now ask before overwriting a readable project with the same name;
+Cancel is the default, and overwriting replaces presentation data while keeping
+other folder contents. An external edit after confirmation blocks the save.
+Unrelated folders and symlinks are refused; Rename still does not merge folders. Saving stores validated Rust data, never the live editor
 or rendered HTML. Undoing back to the saved data clears the unsaved marker.
 
 ## Native diagnostic
@@ -98,20 +120,23 @@ projects. Synthetic events do not establish physical input delivery.
 
 ## User tests before Milestone 4
 
-1. Select a sample slide and move it up/down. Check selected identity, overview
-   order and footer number; undo/redo, then save/reopen to confirm the order.
-2. In Width, type 31 and pause two seconds: the slide must stay unchanged. Finish
-   310 and press Enter; it should apply once. Repeat with focus loss instead of
-   Enter. Confirm Apply Now is absent.
-3. Enter red in Color and leave it: expect only Invalid color code, with no
-   color change. Correct the hex code, then use the swatch/picker to choose a
-   different color. Check the code, swatch, canvas and reopened project agree.
-4. Double-click text, select a word and use Ctrl+B/Ctrl+I. Type more text and
-   check the preview updates while the caret remains usable. Click outside
-   without Ctrl+Enter, then undo/redo the whole session. Escape should cancel a
-   second session. Repeat shortcuts in the inspector, then leave that field.
-5. Enter the bullets and task examples above. Check dots and checked/unchecked
-   boxes, then save/restart/reopen and compare content, order and geometry.
+1. Save a disposable project, then use Save As with the same name and parent.
+   Confirm Cancel keeps it unchanged; repeat and Overwrite, then reopen and check
+   the new text. Keep any extra test file in that folder and confirm it survives.
+2. Enter `before **bold** after` and edit directly on the canvas. Move the caret
+   into/out of bold: only that span should reveal its markers. Ctrl+B should let
+   you type between markers; Ctrl+A then replacement must leave no stray markers.
+   Test arrows, click placement, Enter, Backspace, paste, undo and Escape.
+3. Make 15–24 slides. Check the overview has equal-size papers and scrolls to the
+   last slide, rather than shrinking them. Resize the divider and repeat.
+4. In normal GNOME dark mode, inspect sidebars against the darker center and their
+   transition into the header. Also check light mode when convenient; the app's
+   diagnostic can force its own mode without changing system settings.
+5. Select a word in the inspector and use B, I and Code. The buttons should apply
+   syntax, and the canvas should render it after leaving the multiline field.
+6. Choose a presentation font, override one text box, then change the presentation
+   font again. Inheriting boxes should change and the override should stay. Edit
+   inline to check exact typography, undo/redo, then save/restart/reopen.
 
 Report the numbered step, observed behavior and any terminal warnings. Stop for
 user acceptance before Milestone 4.
@@ -137,3 +162,18 @@ Treat this helper as experimental, not a passing acceptance check. The default
 Wayland native diagnostic checks native/DOM focus and synthetic event handlers;
 it does not establish physical input behavior on every desktop/backend. The user
 acceptance steps above remain necessary for the normal GNOME launch.
+
+## Many-slide and appearance diagnostic
+
+After separate desktop approval:
+
+```bash
+G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_MANY=1 LECTERN_VERIFY_APPEARANCE=dark ./target/debug/lectern
+G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_MANY=1 LECTERN_VERIFY_APPEARANCE=light ./target/debug/lectern
+```
+
+Each run uses 24 generated test slides, checks thumbnail dimensions and scrolling,
+and captures only Lectern to `.cache/screenshots/milestone3-many-dark.png` or
+`milestone3-many-light.png`. Overrides apply only to that diagnostic app process;
+no host settings change. Expected: MANY SLIDES CHECK PASSED and exit zero.
+Pure source/token tests run with `node --test dev/tests/inline-editor.test.cjs`.

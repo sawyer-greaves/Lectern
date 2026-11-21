@@ -32,13 +32,14 @@ impl ProjectWindow {
     pub fn new(app: &adw::Application, initial: Option<Loaded>) -> Rc<Self> {
         let (data, location) = match initial {
             Some(loaded) => (loaded.deck, Some(loaded.location)),
-            None => (lectern::samples::deck(), None),
+            None => (if std::env::var_os("LECTERN_VERIFY_MANY").is_some() { crate::verification::many_deck() } else { lectern::samples::deck() }, None),
         };
         let saved = RefCell::new(data.clone());
         let deck = Rc::new(RefCell::new(data));
         let workspace = Workspace::new(deck.clone());
         let title = adw::WindowTitle::new("", "");
         let header = adw::HeaderBar::builder().title_widget(&title).build();
+        header.add_css_class("flat");
         for (icon, tooltip, action) in [("document-new-symbolic", "New presentation (Ctrl+N)", "win.new"),
             ("document-open-symbolic", "Open project folder (Ctrl+O)", "win.open")] {
             let button = gtk::Button::from_icon_name(icon);
@@ -65,6 +66,7 @@ impl ProjectWindow {
         let window = adw::ApplicationWindow::builder().application(app).title("Lectern")
             .default_width(1280).default_height(800).width_request(940).height_request(540)
             .content(&content).build();
+        window.add_css_class("lectern-window");
         let keys = crate::navigation::install(&window, &workspace.slides, workspace.prepared.clone(), deck.borrow().slides.len());
         let this = Rc::new(Self { window, workspace: RefCell::new(workspace), deck, location: RefCell::new(location),
             title, content, keys: RefCell::new(keys), actions: RefCell::new(Vec::new()),
@@ -99,6 +101,19 @@ impl ProjectWindow {
             this.start(Command::Close);
             glib::Propagation::Stop
         });
+        let outside = gtk::GestureClick::new(); outside.set_button(1);
+        outside.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let weak = Rc::downgrade(&this);
+        outside.connect_pressed(move |_, _, x, y| {
+            let Some(this) = weak.upgrade() else { return; };
+            let stage = this.workspace.borrow().stage.clone();
+            if !stage.editing.get() { return; }
+            if stage.view.compute_bounds(&this.window).is_some_and(|bounds|
+                !bounds.contains_point(&gtk::graphene::Point::new(x as f32,y as f32))) {
+                stage.finish_inline();
+            }
+        });
+        this.window.add_controller(outside);
         this.refresh();
         this.window.present();
         this
@@ -150,6 +165,15 @@ impl ProjectWindow {
         let weak = Rc::downgrade(self);
         workspace.inspector.connect_commits(move || {
             if let Some(this) = weak.upgrade() { this.commit_inspector(false); }
+        });
+        let weak = Rc::downgrade(self);
+        workspace.inspector.set_presentation_font(&self.deck.borrow().default_font);
+        workspace.inspector.connect_presentation_font(move |family| {
+            let Some(this) = weak.upgrade() else { return; };
+            if !this.can_edit() || this.deck.borrow().default_font == family { return; }
+            let before = this.deck.borrow().clone();
+            let result = this.history.borrow_mut().apply(&mut this.deck.borrow_mut(), Operation::SetDefaultFont { family });
+            match result { Ok(true) => this.sync_edited_slides(&before, None), Err(error) => this.workspace.borrow().inspector.error.set_label(&error), _ => () }
         });
         for (button, forward) in [(workspace.move_up.clone(), false), (workspace.move_down.clone(), true)] {
             let weak = Rc::downgrade(self);
@@ -325,7 +349,7 @@ impl ProjectWindow {
     fn sync_edited_slides(self: &Rc<Self>, before: &Deck, target: Option<usize>) {
         let after = self.deck.borrow().clone();
         let current = self.workspace.borrow().stage.index();
-        let structural = before.slides.iter().map(|slide| &slide.id).ne(after.slides.iter().map(|slide| &slide.id));
+        let structural = before.default_font != after.default_font || before.slides.iter().map(|slide| &slide.id).ne(after.slides.iter().map(|slide| &slide.id));
         let changed = after.slides.iter().enumerate().find(|(_, slide)| before.slides.iter()
             .find(|old| old.id == slide.id).is_none_or(|old| old != *slide)).map(|(index, _)| index);
         let retained = before.slides.get(current).and_then(|slide| after.slides.iter().position(|item| item.id == slide.id));
@@ -380,6 +404,7 @@ impl ProjectWindow {
 
         self.keys.borrow().set_propagation_phase(if self.busy.get() { gtk::PropagationPhase::None } else { gtk::PropagationPhase::Capture });
         let data = self.deck.borrow();
+        workspace.inspector.set_presentation_font(&data.default_font);
         let mark = if self.dirty.get() { " •" } else { "" };
         self.title.set_title(&format!("{}{mark}", data.title));
         self.window.set_title(Some(&format!("{}{mark} — Lectern", data.title)));
@@ -424,7 +449,7 @@ impl ProjectWindow {
     fn start(self: &Rc<Self>, command: Command) {
         self.commit_inspector(false);
         if self.workspace.borrow().stage.editing.get() {
-            self.workspace.borrow().stage.status().set_label("Apply or cancel canvas text before continuing.");
+            self.workspace.borrow().stage.status().set_label("Finish or cancel text editing before continuing.");
             return;
         }
         if self.busy.replace(true) { return; }
@@ -493,7 +518,17 @@ impl ProjectWindow {
             let Some(parent) = self.choose_folder(true).await? else { return Ok(false); };
             deck.title = name;
             let candidate = deck.clone();
-            io(move || project::create_named(&parent, &candidate)).await?
+            let checked_parent = parent.clone(); let checked_name = deck.title.clone();
+            let collision = io(move || project::named_collision(&checked_parent, &checked_name)).await?;
+            if let Some(location) = collision {
+                let dialog = adw::AlertDialog::new(Some("Overwrite this presentation?"), Some(&format!(
+                    "{} already contains a Lectern project. Replace its presentation data? Other files in this folder will be kept.", location.directory.display())));
+                dialog.add_responses(&[("cancel", "Cancel"), ("replace", "Overwrite")]);
+                dialog.set_response_appearance("replace", adw::ResponseAppearance::Destructive);
+                dialog.set_close_response("cancel"); dialog.set_default_response(Some("cancel"));
+                if dialog.choose_future(Some(&self.window)).await != "replace" { return Ok(false); }
+                io(move || project::replace_confirmed(&location, &candidate)).await?
+            } else { io(move || project::create_named(&parent, &candidate)).await? }
         } else {
             let previous = previous.unwrap();
             let renaming = self.rename_folder.get() && previous.directory.file_name().is_none_or(|name| name != deck.title.as_str());

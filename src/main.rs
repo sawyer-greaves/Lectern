@@ -35,7 +35,14 @@ fn main() -> adw::glib::ExitCode {
     let app = adw::Application::builder().application_id(APP_ID)
         .flags(if verify { gio::ApplicationFlags::NON_UNIQUE | gio::ApplicationFlags::HANDLES_OPEN } else { gio::ApplicationFlags::HANDLES_OPEN })
         .build();
-    app.connect_startup(|_| {
+    app.connect_startup(move |_| {
+        if verify {
+            match std::env::var("LECTERN_VERIFY_APPEARANCE").as_deref() {
+                Ok("dark") => adw::StyleManager::default().set_color_scheme(adw::ColorScheme::ForceDark),
+                Ok("light") => adw::StyleManager::default().set_color_scheme(adw::ColorScheme::ForceLight),
+                _ => (),
+            }
+        }
         let css = gtk::CssProvider::new();
         css.load_from_resource("/org/lectern/app/ui.css");
         if let Some(display) = gtk::gdk::Display::default() {
@@ -51,7 +58,9 @@ fn main() -> adw::glib::ExitCode {
             lectern::project::load(std::path::Path::new(&path)).expect("Load verification project"));
         let controller = project_ui::ProjectWindow::new(app, initial);
         if verify {
-            if std::env::var_os("LECTERN_VERIFY_EDITOR").is_some() {
+            if std::env::var_os("LECTERN_VERIFY_MANY").is_some() {
+                verification::run_many(&controller, check_result.clone());
+            } else if std::env::var_os("LECTERN_VERIFY_EDITOR").is_some() {
                 verification::run_editor(&controller, check_result.clone());
             } else if std::env::var_os("LECTERN_VERIFY_SWITCHES").is_some() {
                 verification::run_switches(&controller, check_result.clone());

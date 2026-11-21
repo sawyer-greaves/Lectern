@@ -1,0 +1,221 @@
+"use strict";
+// Source offsets are UTF-16, matching DOM Selection and beforeinput. DOM nodes
+// are views only: every mutation edits source and sends a bounded Rust request.
+(() => {
+  function tokens(source, base = 0, depth = 0) {
+    if (depth > 8) return [{type:'text', text:source, start:base, end:base+source.length}];
+    const output = [];
+    let i = 0, plain = 0;
+    while (i < source.length) {
+      const marker = ['***','**','*','`'].find(marker => source.startsWith(marker, i));
+      const end = marker ? source.indexOf(marker, i+marker.length) : -1;
+      if (marker && end > i+marker.length) {
+        if (i > plain) output.push({type:'text', text:source.slice(plain,i), start:base+plain, end:base+i});
+        const inner = source.slice(i+marker.length,end);
+        output.push({type:marker, start:base+i, end:base+end+marker.length,
+          children:marker === '`' ? [{type:'text',text:inner,start:base+i+1,end:base+end}] : tokens(inner,base+i+marker.length,depth+1)});
+        i = end+marker.length; plain = i;
+      } else i++;
+    }
+    if (plain < source.length || !output.length) output.push({type:'text',text:source.slice(plain),start:base+plain,end:base+source.length});
+    return output;
+  }
+  function toggle(source, a, b, marker) {
+    const before = source.slice(0,a), after = source.slice(b);
+    const boldBoundary = marker === '*' && before.endsWith('**') && !before.endsWith('***');
+    if (!boldBoundary && before.endsWith(marker) && after.startsWith(marker)) {
+      return {source:before.slice(0,-marker.length)+source.slice(a,b)+after.slice(marker.length), a:a-marker.length,b:b-marker.length};
+    }
+    return {source:before+marker+source.slice(a,b)+marker+after,a:a+marker.length,b:b+marker.length};
+  }
+  function visibleOffset(source, offset) {
+    const positions = [];
+    function append(parts) { for (const part of parts) {
+      if (part.type === 'text') for (let i=0;i<part.text.length;i++) positions.push(part.start+i);
+      else append(part.children);
+    } }
+    if (/^(?:- |\* )/m.test(source)) {
+      let start = 0;
+      for (const line of source.split('\n')) {
+        const prefix = /^(?:- |\* )(?:\[[ xX]\] )?/.exec(line)?.[0] || '';
+        if (prefix.length > 2) positions.push(start);
+        append(tokens(line.slice(prefix.length), start+prefix.length)); start += line.length+1;
+      }
+    } else append(tokens(source));
+    return positions[offset] ?? source.length;
+  }
+  function create(root, initial, changed, finish) {
+    let source = initial, a = 0, b = 0, rendering = false, disposed = false, composition = null;
+    let nodes = [], maps = new WeakMap(), expectedSelection = null;
+    const undo = [], redo = [];
+    root.contentEditable = 'true'; root.spellcheck = false;
+    root.setAttribute('role','textbox'); root.setAttribute('aria-multiline','true');
+    root.setAttribute('aria-label','Slide text · Markdown live editing');
+    const valid = text => !text.includes('\0') && new TextEncoder().encode(text).length <= 100000;
+    const snapshot = () => ({source,a,b});
+    function leaf(parent, text, start, end = start+text.length) {
+      const node = document.createTextNode(text || '\u200b');
+      parent.append(node);
+      const positions = text.length === end-start ? Array.from({length:node.length+1},(_,i)=>start+Math.min(i,text.length))
+        : [start,...Array.from({length:node.length},()=>end)];
+      maps.set(node, positions); nodes.push(node);
+    }
+    function syntax(parent, text, start) {
+      const span = document.createElement('span'); span.className = 'md-syntax';
+      parent.append(span); leaf(span,text,start);
+    }
+    const active = token => (b > token.start && b < token.end) || (a !== b && Math.min(a,b) < token.end && Math.max(a,b) > token.start);
+    function paint(parent, parts) {
+      for (const token of parts) {
+        if (token.type === 'text') { leaf(parent,token.text,token.start,token.end); continue; }
+        const marker = token.type;
+        if (active(token)) syntax(parent,marker,token.start);
+        let tag = marker === '`' ? 'code' : marker === '*' ? 'em' : 'strong';
+        let element = document.createElement(tag); parent.append(element);
+        if (marker === '***') { const italic = document.createElement('em'); element.append(italic); element = italic; }
+        paint(element,token.children);
+        if (active(token)) syntax(parent,marker,token.end-marker.length);
+      }
+    }
+    function locate(offset) {
+      let best = null, distance = Infinity;
+      for (const node of nodes) {
+        const positions = maps.get(node);
+        for (let i = 0; i < positions.length; i++) {
+          const delta = Math.abs(positions[i]-offset);
+          if (delta < distance) { best = [node,i]; distance = delta; }
+          if (delta === 0) return best;
+        }
+      }
+      return best;
+    }
+    function position(node, offset) {
+      if (!node || !root.contains(node)) return null;
+      if (maps.has(node)) return maps.get(node)[Math.min(offset,node.length)];
+      const child = node.childNodes[offset];
+      if (child) {
+        const first = nodes.find(leaf => child === leaf || child.contains(leaf));
+        if (first) return maps.get(first)[0];
+      }
+      for (let i = nodes.length-1; i >= 0; i--) {
+        if (node === root || node.contains(nodes[i])) return maps.get(nodes[i]).at(-1);
+      }
+      return null;
+    }
+    function read() {
+      const selection = getSelection();
+      if (expectedSelection && selection.anchorNode === expectedSelection[0] && selection.anchorOffset === expectedSelection[1]
+          && selection.focusNode === expectedSelection[2] && selection.focusOffset === expectedSelection[3]) return true;
+      expectedSelection = null;
+      const start = position(selection.anchorNode,selection.anchorOffset), end = position(selection.focusNode,selection.focusOffset);
+      if (start === null || end === null) return false;
+      a = start; b = end; return true;
+    }
+    function render() {
+      if (disposed || composition) return;
+      rendering = true; nodes = []; maps = new WeakMap(); root.replaceChildren();
+      if (!/^(?:- |\* )/m.test(source)) paint(root,tokens(source));
+      else {
+        let offset = 0;
+        for (const line of source.split('\n')) {
+          const row = document.createElement('div'); row.className = 'md-line'; root.append(row);
+          const bullet = /^(?:- |\* )/.exec(line);
+          const task = /^(?:- |\* )\[([ xX])\] /.exec(line);
+          const prefix = task ? task[0] : bullet ? bullet[0] : '';
+          if (prefix) {
+            row.classList.add(task ? 'md-task-line' : 'md-list-line');
+            if ((b >= offset && b <= offset+line.length) || (a !== b && Math.min(a,b) <= offset && Math.max(a,b) > offset)) syntax(row,prefix,offset);
+            else leaf(row,task ? (task[1] === ' ' ? '☐ ' : '☑ ') : '• ',offset,offset+prefix.length);
+          }
+          paint(row,tokens(line.slice(prefix.length),offset+prefix.length));
+          offset += line.length+1;
+        }
+      }
+      const start = locate(a), end = locate(b);
+      if (start && end && document.activeElement === root) {
+        getSelection().setBaseAndExtent(...start,...end); expectedSelection = [...start,...end];
+      }
+      rendering = false;
+    }
+    function change(next, start, end = start, remember = true) {
+      if (!valid(next)) { root.setAttribute('aria-invalid','true'); return; }
+      root.removeAttribute('aria-invalid');
+      if (remember && next !== source) { undo.push(snapshot()); if (undo.length > 50) undo.shift(); redo.length = 0; }
+      source = next; a = start; b = end; render(); changed(source);
+    }
+    function replace(text, start = Math.min(a,b), end = Math.max(a,b)) {
+      change(source.slice(0,start)+text+source.slice(end),start+text.length);
+    }
+    function step(back) {
+      const stack = back ? undo : redo, other = back ? redo : undo;
+      const state = stack.pop(); if (!state) return;
+      other.push(snapshot()); change(state.source,state.a,state.b,false);
+    }
+    function boundary(offset, backwards) {
+      if (globalThis.Intl?.Segmenter) {
+        const segments = [...new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(source)].map(item=>item.index);
+        segments.push(source.length);
+        return backwards ? (segments.filter(index=>index<offset).at(-1) ?? 0) : (segments.find(index=>index>offset) ?? source.length);
+      }
+      const char = backwards ? [...source.slice(0,offset)].at(-1) : [...source.slice(offset)][0];
+      return offset+(backwards?-1:1)*(char?.length || 0);
+    }
+    root.addEventListener('pointerdown', () => { expectedSelection = null; });
+    root.addEventListener('beforeinput', event => {
+      if (composition || event.isComposing) return;
+      read();
+      if (event.inputType === 'insertFromPaste') { event.preventDefault(); return; } // paste handles plain data
+      event.preventDefault();
+      const lo = Math.min(a,b), hi = Math.max(a,b);
+      if (['insertText','insertReplacementText'].includes(event.inputType)) replace(event.data || '');
+      else if (['insertParagraph','insertLineBreak'].includes(event.inputType)) replace('\n');
+      else if (event.inputType.startsWith('delete')) {
+        if (lo !== hi) replace('');
+        else if (event.inputType.includes('Backward')) replace('',boundary(lo,true),lo);
+        else replace('',hi,boundary(hi,false));
+      } else if (event.inputType === 'historyUndo') step(true);
+      else if (event.inputType === 'historyRedo') step(false);
+    });
+    root.addEventListener('paste', event => { event.preventDefault(); read(); replace(event.clipboardData.getData('text/plain')); });
+    root.addEventListener('copy', event => { if (!read()) return; event.preventDefault(); event.clipboardData.setData('text/plain',source.slice(Math.min(a,b),Math.max(a,b))); });
+    root.addEventListener('cut', event => { if (!read()) return; event.preventDefault(); event.clipboardData.setData('text/plain',source.slice(Math.min(a,b),Math.max(a,b))); replace(''); });
+    root.addEventListener('compositionstart', () => { read(); composition = {source,a:Math.min(a,b),b:Math.max(a,b)}; });
+    root.addEventListener('compositionend', event => {
+      const before = composition; composition = null;
+      if (before) { source = before.source; a = before.a; b = before.b; replace(event.data || ''); }
+    });
+    root.addEventListener('keydown', event => {
+      read();
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
+        event.preventDefault(); event.stopPropagation(); a = 0; b = source.length; render(); return;
+      }
+      if ((event.ctrlKey || event.metaKey) && ['Home','End'].includes(event.key)) {
+        event.preventDefault(); event.stopPropagation(); a = b = event.key === 'Home' ? 0 : source.length; render(); return;
+      }
+      if ((event.ctrlKey || event.metaKey) && ['b','i','z','y'].includes(event.key.toLowerCase())) {
+        event.preventDefault(); event.stopPropagation();
+        const key = event.key.toLowerCase();
+        if (key === 'z' || key === 'y') step(key === 'z' && !event.shiftKey);
+        else { const next = toggle(source,Math.min(a,b),Math.max(a,b),key === 'b' ? '**' : '*'); change(next.source,next.a,next.b); }
+      } else if (event.key === 'Escape' || (event.key === 'Enter' && (event.ctrlKey || event.metaKey))) {
+        event.preventDefault(); event.stopPropagation(); finish(event.key === 'Enter');
+      }
+    });
+    const selectionChanged = () => {
+      if (disposed || rendering || composition || document.activeElement !== root) return;
+      const oldA = a, oldB = b;
+      if (read() && (a !== oldA || b !== oldB)) render();
+    };
+    document.addEventListener('selectionchange',selectionChanged);
+    render();
+    return {
+      root,
+      get value() { return source; },
+      set value(text) { change(text,Math.min(b,text.length)); },
+      select(start,end = start) { a = start; b = end; root.focus(); render(); },
+      focus() { root.focus(); render(); },
+      destroy() { disposed = true; document.removeEventListener('selectionchange',selectionChanged); }
+    };
+  }
+  globalThis.LecternInline = {tokens,toggle,visibleOffset,create};
+})();

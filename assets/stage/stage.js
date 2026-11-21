@@ -1,5 +1,10 @@
 "use strict";
 const slide = document.querySelector(".slide");
+// Covered/background windows can pause animation frames; never await them forever.
+window.afterPaint = () => Promise.race([
+  new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  new Promise(resolve => setTimeout(resolve, 200))
+]);
 const fitSlide = () => {
   const scale = Math.max(0.01, Math.min((innerWidth - 64) / slide.offsetWidth, (innerHeight - 64) / slide.offsetHeight));
   slide.style.transform = `translate(-50%, -50%) scale(${scale})`;
@@ -65,8 +70,10 @@ window.editorRender = async (html, session) => {
   const paper = new DOMParser().parseFromString(html, 'text/html').querySelector('.slide');
   if (!paper) throw new Error('Missing slide content');
   slide.replaceChildren(...paper.childNodes);
+  slide.style.fontFamily = paper.style.fontFamily;
   slide.dataset.macros = paper.dataset.macros;
   slide.dataset.session = session;
+  if (window.activeTextEditor) { window.activeTextEditor.destroy(); window.activeTextEditor = null; }
   editing = false; closeText = null;
   addHandles();
   window.editorSelect(selected);
@@ -124,74 +131,51 @@ window.editorPreview = (id, source, html) => {
   const text = element?.querySelector('.text-element');
   if (!text) return;
   text.dataset.source = source; text.innerHTML = html;
-  const preview = document.querySelector('.live-preview');
-  if (preview) preview.innerHTML = html;
+
 };
 document.addEventListener('pointerdown', event => {
   if (editing && !event.target.closest('.direct-editor')) {
     event.preventDefault(); event.stopPropagation(); closeText(true);
   }
 }, true);
-window.addEventListener('blur', () => {
-  // A queued blur from the previously focused native field can arrive after
-  // double-click opened the editor. Close only if focus is still outside.
-  setTimeout(() => { if (editing && !document.hasFocus()) closeText(true); }, 0);
-});
+window.finishTextEditing = () => { if (editing && closeText) closeText(true); };
 slide.addEventListener('dblclick', event => {
   if (!window.editorEnabled || editing) return;
   const element = event.target.closest('.element');
   const text = element?.querySelector('.text-element');
   if (!text) return;
-  select(element.dataset.id);
-  editing = true;
-  send({kind: 'editing', active: true});
+  let visible = 0;
+  const caret = document.caretRangeFromPoint(event.clientX,event.clientY);
+  if (caret && text.contains(caret.startContainer)) {
+    const walker = document.createTreeWalker(text,NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      if (walker.currentNode === caret.startContainer) { visible += caret.startOffset; break; }
+      visible += walker.currentNode.length;
+    }
+  }
+  const initial = text.dataset.source;
+  select(element.dataset.id); editing = true;
+  send({kind:'editing',active:true});
   const panel = document.createElement('div'); panel.className = 'direct-editor';
-  panel.style.fontSize = `${Math.max(24, Math.min(48, parseFloat(getComputedStyle(text).fontSize)))}px`;
-  const [x, y, width, height] = rectangle(element);
-  const editWidth = Math.min(slide.offsetWidth, Math.max(600, width)), editHeight = Math.min(slide.offsetHeight, Math.max(400, height));
-  Object.assign(panel.style, {left: `${Math.min(x, slide.offsetWidth - editWidth)}px`,
-    top: `${Math.min(y, slide.offsetHeight - editHeight)}px`, width: `${editWidth}px`, height: `${editHeight}px`});
-  const input = document.createElement('textarea'); input.value = text.dataset.source;
-  input.setAttribute('aria-label', 'Text source');
-  const preview = document.createElement('div'); preview.className = 'live-preview text-element'; preview.innerHTML = text.innerHTML;
-  const error = document.createElement('span'); error.className = 'edit-error';
-  const valid = () => !input.value.includes('\0') && new TextEncoder().encode(input.value).length <= 100000;
-  const changed = () => {
-    error.textContent = valid() ? '' : 'Text is too long or contains invalid characters';
-    if (valid()) send({kind: 'text', id: element.dataset.id, text: input.value});
-  };
+  const root = document.createElement('div'); root.className = 'inline-editor text-element';
+  const style = getComputedStyle(text);
+  for (const key of ['fontFamily','fontSize','fontWeight','fontStyle','lineHeight','letterSpacing','color','textAlign']) root.style[key] = style[key];
+  const [x,y,width,height] = rectangle(element);
+  Object.assign(panel.style,{left:`${x}px`,top:`${y}px`,width:`${width}px`,height:`${height}px`});
+  text.style.visibility = 'hidden';
   const controls = document.createElement('nav');
   const done = document.createElement('button'); done.textContent = 'Done';
   const cancel = document.createElement('button'); cancel.textContent = 'Cancel (Esc)';
+  if (y+height+40 > slide.offsetHeight) controls.style.bottom = '100%'; else controls.style.top = '100%';
+  panel.append(root,controls); slide.append(panel);
   closeText = accept => {
-    if (accept && !valid()) { changed(); return; }
-    if (accept) changed();
-    editing = false;
-    send(accept ? {kind: 'editing', active: false} : {kind:'cancel_editing'});
-    panel.remove(); closeText = null;
+    editing = false; window.activeTextEditor.destroy(); window.activeTextEditor = null;
+    send(accept ? {kind:'editing',active:false} : {kind:'cancel_editing'});
+    text.style.visibility = ''; panel.remove(); closeText = null;
   };
-  done.addEventListener('click', () => closeText(true)); cancel.addEventListener('click', () => closeText(false));
-  input.addEventListener('input', changed);
-  input.addEventListener('keydown', event => {
-    if ((event.ctrlKey || event.metaKey) && ['b','i'].includes(event.key.toLowerCase())) {
-      event.preventDefault(); event.stopPropagation();
-      const marker = event.key.toLowerCase() === 'b' ? '**' : '*';
-      const a = input.selectionStart, b = input.selectionEnd;
-      const before = input.value.slice(0,a), after = input.value.slice(b);
-      const boldBoundary = marker === '*' && before.endsWith('**') && !before.endsWith('***');
-      if (!boldBoundary && before.endsWith(marker) && after.startsWith(marker)) {
-        input.setRangeText(input.value.slice(a,b), a-marker.length, b+marker.length, 'select');
-      } else {
-        input.setRangeText(marker + input.value.slice(a,b) + marker, a, b, 'select');
-        input.setSelectionRange(a+marker.length, b+marker.length);
-      }
-      changed(); return;
-    }
-    if (event.key === 'Escape' || (event.key === 'Enter' && (event.ctrlKey || event.metaKey))) {
-      event.preventDefault(); event.stopPropagation(); closeText(event.key === 'Enter');
-    }
-  });
-  controls.append(done, cancel, error); panel.append(input, preview, controls); slide.append(panel); input.focus();
+  window.activeTextEditor = LecternInline.create(root,initial,source => send({kind:'text',id:element.dataset.id,text:source}),accept=>closeText(accept));
+  done.addEventListener('click',()=>closeText(true)); cancel.addEventListener('click',()=>closeText(false));
+  window.activeTextEditor.select(LecternInline.visibleOffset(initial,visible));
 });
 document.addEventListener('keydown', event => {
   if (!window.editorEnabled || editing) return;

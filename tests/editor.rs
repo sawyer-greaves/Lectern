@@ -132,3 +132,20 @@ fn unicode_format_shortcuts_toggle_and_live_sessions_group_undo() {
     assert!(history.undo(&mut deck)); assert_eq!(deck, baseline); assert!(!history.can_undo());
     history.redo(&mut deck); assert_eq!(deck, finished);
 }
+
+#[test]
+fn presentation_fonts_inherit_override_validate_and_roundtrip() {
+    let mut deck = lectern::samples::deck(); let id = deck.slides[0].id.clone();
+    let mut element = deck.slides[0].elements[0].clone();
+    if let Content::Text { style, .. } = &mut element.content { style.font_family = Some("DejaVu Serif".into()); }
+    deck.apply(Operation::Replace { slide_id:id, element }).unwrap();
+    let before = deck.clone(); let mut history = History::default();
+    history.apply(&mut deck, Operation::SetDefaultFont { family:"DejaVu Sans Mono".into() }).unwrap();
+    let html = render::document(&deck,0).unwrap();
+    assert!(html.contains("font-family:&quot;DejaVu Serif&quot;"));
+    assert!(html.contains("font-family:&quot;DejaVu Sans Mono&quot;"));
+    assert_eq!(serde_json::from_str::<Deck>(&serde_json::to_string(&deck).unwrap()).unwrap(),deck);
+    history.undo(&mut deck); assert_eq!(deck,before);
+    assert!(deck.apply(Operation::SetDefaultFont { family:"x\";background:url(https://bad)".into() }).is_err());
+    assert_eq!(deck,before);
+}

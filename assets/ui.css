@@ -1,4 +1,5 @@
-.slides-panel, .inspector-panel { background: @view_bg_color; }
+.lectern-window, .lectern-window headerbar, .slides-panel, .inspector-panel { background: @window_bg_color; }
+.lectern-window headerbar { box-shadow: none; border: none; }
 .panel-heading { font-weight: 700; margin: 18px 18px 12px; }
 .slide-list { background: transparent; padding: 0 8px; }
 .slide-list row { border-radius: 10px; padding: 9px 7px; margin-bottom: 7px; }
@@ -7,7 +8,7 @@
 row:selected .slide-thumbnail { outline: 2px solid @accent_bg_color; outline-offset: 1px; }
 .slide-caption { font-size: 11px; margin-top: 7px; }
 .slide-number { font-size: 11px; margin-right: 7px; }
-.stage-area { background: @window_bg_color; }
+.stage-area { background: @view_bg_color; }
 .stage-status { font-size: 11px; padding: 8px 18px; border-top: 1px solid alpha(@borders, .55); }
 .inspector-content { padding: 4px 18px 18px; }
 .inspector-placeholder { padding: 24px 4px; }

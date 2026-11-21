@@ -2,7 +2,7 @@
 use std::{collections::{BTreeMap, HashSet}, path::{Component, Path}};
 use serde::{Deserialize, Serialize};
 
-pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION: u32 = 2;
 pub const MAX_SLIDES: usize = 256;
 pub const MAX_ELEMENTS: usize = 10_000;
 
@@ -14,6 +14,8 @@ pub struct Deck {
     pub schema_version: u32,
     pub id: String,
     pub title: String,
+    #[serde(default = "default_font")]
+    pub default_font: String,
     pub dimensions: Dimensions,
     pub theme_id: String,
     pub template: Template,
@@ -73,6 +75,8 @@ pub enum Diagram { Gaussian }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TextStyle {
+    #[serde(default)]
+    pub font_family: Option<String>,
     pub font_size: f64,
     pub weight: u16,
     pub color: String,
@@ -84,7 +88,7 @@ pub struct TextStyle {
 
 impl Default for TextStyle {
     fn default() -> Self {
-        Self { font_size: 24.0, weight: 400, color: "#223a3c".into(), line_height: 1.4,
+        Self { font_family: None, font_size: 24.0, weight: 400, color: "#223a3c".into(), line_height: 1.4,
             letter_spacing: 0.0, align: Alignment::Left, italic: false }
     }
 }
@@ -115,6 +119,7 @@ pub enum AssetSource { Project { path: String }, External { path: String } }
 
 #[derive(Clone, Debug)]
 pub enum Operation {
+    SetDefaultFont { family: String },
     Replace { slide_id: String, element: Element },
     Add { slide_id: String, element: Element },
     Remove { slide_id: String, element_id: String },
@@ -140,6 +145,12 @@ pub fn valid_color(value: &str) -> bool {
     value.len() == 7 && value.starts_with('#') && value[1..].bytes().all(|c| c.is_ascii_hexdigit())
 }
 
+pub fn default_font() -> String { "Adwaita Sans".into() }
+pub fn valid_font(family: &str) -> bool {
+    !family.is_empty() && family.len() <= 128 && family.trim() == family
+        && family.chars().all(|ch| ch.is_alphanumeric() || " -_.".contains(ch))
+}
+
 fn between(value: f64, min: f64, max: f64) -> bool { value.is_finite() && value >= min && value <= max }
 
 pub fn safe_project_path(value: &str) -> bool {
@@ -152,7 +163,7 @@ pub fn safe_project_path(value: &str) -> bool {
 
 impl Deck {
     pub fn blank() -> Self {
-        Self { schema_version: SCHEMA_VERSION, id: new_id(), title: "Untitled presentation".into(),
+        Self { schema_version: SCHEMA_VERSION, id: new_id(), title: "Untitled presentation".into(), default_font: default_font(),
             dimensions: Dimensions { width: 1280, height: 720 }, theme_id: "lectern-default".into(),
             template: Template { id: "blank".into(), institution: String::new(), department: String::new(), logo_asset_id: None },
             sections: Vec::new(), assets: Vec::new(), math_macros: BTreeMap::new(),
@@ -165,6 +176,7 @@ impl Deck {
         }
         if !identifier(&self.id) { return Err("The presentation ID is invalid.".into()); }
         text(&self.title, 512, "Presentation title")?;
+        if !valid_font(&self.default_font) { return Err("Invalid presentation font.".into()); }
         let size = self.dimensions;
         if size.width < 320 || size.width > 16384 || size.height < 180 || size.height > 9216
             || u64::from(size.width) * 9 != u64::from(size.height) * 16 {
@@ -221,6 +233,7 @@ impl Deck {
                 match &element.content {
                     Content::Text { text: content, style } => {
                         text(content, 100_000, "Text element")?;
+                        if style.font_family.as_ref().is_some_and(|font| !valid_font(font)) { return Err("Invalid text font.".into()); }
                         if !between(style.font_size, 4.0, 512.0) || !(100..=900).contains(&style.weight)
                             || !between(style.line_height, 0.8, 3.0) || !between(style.letter_spacing, -5.0, 20.0) || !valid_color(&style.color) {
                             return Err(format!("Element {} has invalid text styling.", element.id));
@@ -244,6 +257,7 @@ impl Deck {
     pub fn apply(&mut self, operation: Operation) -> Result<(), String> {
         let mut candidate = self.clone();
         match operation {
+            Operation::SetDefaultFont { family } => candidate.default_font = family,
             Operation::ReorderSlide { slide_id, index } => {
                 if index >= candidate.slides.len() { return Err("Invalid slide position.".into()); }
                 let old = candidate.slides.iter().position(|slide| slide.id == slide_id).ok_or("The slide no longer exists.")?;

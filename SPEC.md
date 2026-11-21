@@ -212,3 +212,22 @@ Ctrl+Enter; Ctrl+B/Ctrl+I; and Markdown bullets/task boxes. These remain Milesto
 buttons initially. Flat lists and source-controlled checked/unchecked markers
 are sufficient initially; drag reordering and richer Markdown can follow later.
 Do not change the project schema or add dependencies for these refinements.
+
+## 17. Project/editor refinement feedback — 2026-11-21
+
+The user confirmed all five preceding refinement tests pass. They requested
+confirmation before overwriting a same-named project; true in-place Markdown
+editing with actual text typography; scrollable equal-size thumbnails for large
+decks; lighter dark-mode sidebars with a unified header transition; actionable
+formatting controls; and a presentation font with per-box overrides. They chose
+“Show markers for the active span only” when asked about inline editing.
+
+Continue within Milestone 3 and stop for acceptance before Milestone 4. Use a
+Cancel-default overwrite prompt for existing readable Lectern projects, replacing
+only deck data and preserving other files with revision conflict checking.
+Keep unrelated folders/symlinks protected. Add validated font metadata and schema-1
+read compatibility with schema-2 saves; this replaces section 16's no-schema-change
+constraint for the newly requested font feature. Changing the presentation font
+updates inheriting boxes and preserves explicit overrides. Use existing GTK and
+bundled code without new downloaded dependencies. Fonts are selected from those
+installed, with portable embedding left for export work.

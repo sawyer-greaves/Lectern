@@ -13,13 +13,15 @@ pub struct Saved { pub location: Location, pub durability_warning: Option<String
 
 pub fn decode(data: &[u8]) -> Result<Deck, String> {
     if data.len() > MAX_DECK_BYTES { return Err("The deck is larger than this app can safely open (8 MiB).".into()); }
-    let value: serde_json::Value = serde_json::from_slice(data).map_err(|error|
+    let mut value: serde_json::Value = serde_json::from_slice(data).map_err(|error|
         format!("Invalid deck JSON at line {}, column {}: {}", error.line(), error.column(), error))?;
     let version = value.get("schema_version").and_then(|value| value.as_u64())
         .ok_or("The deck is missing a valid schema_version.")?;
-    if version != u64::from(SCHEMA_VERSION) {
+    if version != 1 && version != u64::from(SCHEMA_VERSION) {
         return Err(format!("Unsupported deck schema {version}. This app supports schema {SCHEMA_VERSION}; the project was not changed."));
     }
+    // Upgrade only in memory. Opening a legacy project never rewrites its file.
+    if version == 1 { value["schema_version"] = SCHEMA_VERSION.into(); }
     let deck: Deck = serde_json::from_value(value).map_err(|error| format!("Invalid deck structure: {error}"))?;
     deck.validate()?;
     Ok(deck)
@@ -132,6 +134,25 @@ pub fn create_named(parent: &Path, deck: &Deck) -> Result<Saved, String> {
         });
     }
     Ok(saved)
+}
+
+/// Read-only collision inspection; never follows a named child symlink.
+pub fn named_collision(parent: &Path, name: &str) -> Result<Option<Location>, String> {
+    validate_name(name)?;
+    let target = folder(parent)?.join(name);
+    match fs::symlink_metadata(&target) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(format!("Could not inspect the project location: {error}")),
+        Ok(metadata) if metadata.file_type().is_dir() => load(&target).map(|loaded| Some(loaded.location)),
+        Ok(_) => Err("The destination must be a project folder, not a link or file.".into()),
+    }
+}
+
+/// Replace only deck.json after explicit UI approval of this exact revision.
+pub fn replace_confirmed(location: &Location, deck: &Deck) -> Result<Saved, String> {
+    let metadata = fs::symlink_metadata(&location.directory).map_err(|error| format!("Could not inspect destination: {error}"))?;
+    if !metadata.file_type().is_dir() { return Err("The destination is no longer a regular project folder.".into()); }
+    save(&location.directory, deck, Some(&location.revision))
 }
 
 pub fn save(directory: &Path, deck: &Deck, expected: Option<&[u8]>) -> Result<Saved, String> {

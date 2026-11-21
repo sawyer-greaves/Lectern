@@ -1,5 +1,5 @@
 await window.slideReady;
-await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+await window.afterPaint();
 if (document.documentElement.dataset.renderState !== "ready") throw new Error("Slide not ready");
 const expected = JSON.parse(expectedJson);
 const paper = document.querySelector(".slide");

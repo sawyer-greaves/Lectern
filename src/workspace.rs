@@ -39,6 +39,7 @@ fn slide_list(deck: &Deck) -> (gtk::Box, gtk::ListBox, Vec<gtk::Picture>, gtk::B
     let list = gtk::ListBox::new();
     list.add_css_class("slide-list");
     list.set_selection_mode(gtk::SelectionMode::Single);
+    list.set_valign(gtk::Align::Start);
     let mut pictures = Vec::new();
     for (index, slide) in deck.slides.iter().enumerate() {
         pictures.push(append_slide(&list, index, slide));
@@ -57,6 +58,14 @@ fn append_slide(list: &gtk::ListBox, index: usize, slide: &lectern::model::Slide
     aspect.add_css_class("slide-thumbnail");
     aspect.set_overflow(gtk::Overflow::Hidden);
     aspect.set_child(Some(&picture));
+    aspect.set_vexpand(false); aspect.set_valign(gtk::Align::Start);
+    // A vertical viewport must scroll natural rows, never compress the papers.
+    aspect.add_tick_callback(|aspect, _| {
+        let width = aspect.width().max(100);
+        let height = ((width as f64 / (16.0/9.0)).ceil() as i32).max(56);
+        if aspect.height_request() != height { aspect.set_height_request(height); }
+        adw::glib::ControlFlow::Continue
+    });
 
     let caption = gtk::Label::new(Some(&slide.title));
     caption.set_xalign(0.0);
@@ -67,7 +76,7 @@ fn append_slide(list: &gtk::ListBox, index: usize, slide: &lectern::model::Slide
     preview.append(&aspect);
     preview.append(&caption);
     let number = gtk::Label::new(Some(&format!("{:02}", index + 1)));
-    number.set_valign(gtk::Align::Start);
+    number.set_valign(gtk::Align::Start); number.set_width_chars(3); number.set_xalign(0.0);
     number.add_css_class("dim-label");
     number.add_css_class("slide-number");
     let row_content = gtk::Box::new(gtk::Orientation::Horizontal, 0);

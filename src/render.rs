@@ -63,8 +63,8 @@ pub fn document(deck: &Deck, index: usize) -> Option<String> {
     deck.validate().ok()?;
     let slide = deck.slides.get(index)?;
     let macros = escape(&serde_json::to_string(&deck.math_macros).ok()?);
-    let mut body = format!("<article class=\"slide\" aria-label=\"{}\" data-macros=\"{macros}\" data-width=\"{}\" data-height=\"{}\" style=\"width:{}px;height:{}px\">",
-        escape(&slide.title), deck.dimensions.width, deck.dimensions.height, deck.dimensions.width, deck.dimensions.height);
+    let mut body = format!("<article class=\"slide\" aria-label=\"{}\" data-macros=\"{macros}\" data-width=\"{}\" data-height=\"{}\" style=\"width:{}px;height:{}px;font-family:&quot;{}&quot;,sans-serif\">",
+        escape(&slide.title), deck.dimensions.width, deck.dimensions.height, deck.dimensions.width, deck.dimensions.height, escape(&deck.default_font));
     if deck.template.id == "academic" {
         let section = deck.sections.iter().find(|section| Some(&section.id) == slide.section_id.as_ref())
             .map(|section| section.title.as_str()).unwrap_or("");
@@ -80,8 +80,8 @@ pub fn document(deck: &Deck, index: usize) -> Option<String> {
         match &element.content {
             Content::Text { text, style } => {
                 let align = match style.align { Alignment::Left => "left", Alignment::Center => "center", Alignment::Right => "right" };
-                write!(body, "<div class=\"text-element\" data-source=\"{}\" style=\"font-size:{}px;font-weight:{};color:{};line-height:{};letter-spacing:{}px;text-align:{align};font-style:{}\">{}</div>",
-                    escape(text), style.font_size, style.weight, style.color, style.line_height, style.letter_spacing,
+                write!(body, "<div class=\"text-element\" data-source=\"{}\" style=\"font-family:&quot;{}&quot;,sans-serif;font-size:{}px;font-weight:{};color:{};line-height:{};letter-spacing:{}px;text-align:{align};font-style:{}\">{}</div>",
+                    escape(text), escape(style.font_family.as_deref().unwrap_or(&deck.default_font)), style.font_size, style.weight, style.color, style.line_height, style.letter_spacing,
                     if style.italic { "italic" } else { "normal" }, markdown(text)).ok()?;
             }
             Content::Math { latex, caption, style } => {

@@ -228,3 +228,47 @@ fn project_names_cannot_escape_the_selected_parent_and_optional_folders_are_chec
     assert_eq!(fs::read(first.location.directory.join("deck.json")).unwrap(), first.location.revision);
     assert_eq!(fs::read_dir(&outside.0).unwrap().count(), 0);
 }
+
+#[test]
+fn schema_one_opens_without_writing_and_upgrades_fonts_on_save() {
+    let dir = TestFolder::new();
+    let expected = samples::deck();
+    let mut legacy = serde_json::to_value(&expected).unwrap();
+    legacy["schema_version"] = 1.into(); legacy.as_object_mut().unwrap().remove("default_font");
+    for slide in legacy["slides"].as_array_mut().unwrap() {
+        for element in slide["elements"].as_array_mut().unwrap() {
+            if let Some(style) = element["content"].get_mut("style") { style.as_object_mut().unwrap().remove("font_family"); }
+        }
+    }
+    let bytes = serde_json::to_vec(&legacy).unwrap(); std::fs::write(dir.0.join("deck.json"),&bytes).unwrap();
+    let loaded = project::load(&dir.0).unwrap(); assert_eq!(loaded.deck,expected);
+    assert_eq!(std::fs::read(dir.0.join("deck.json")).unwrap(),bytes);
+    project::save(&dir.0,&loaded.deck,Some(&loaded.location.revision)).unwrap();
+    assert_eq!(project::load(&dir.0).unwrap().deck,expected);
+    let value: serde_json::Value = serde_json::from_slice(&std::fs::read(dir.0.join("deck.json")).unwrap()).unwrap();
+    assert_eq!(value["schema_version"],2);
+}
+
+#[test]
+fn confirmed_named_overwrite_preserves_files_and_rechecks_revision() {
+    let parent = TestFolder::new(); let mut first = Deck::blank(); first.title = "Same project".into();
+    assert!(project::named_collision(&parent.0,&first.title).unwrap().is_none());
+    let saved = project::create_named(&parent.0,&first).unwrap();
+    std::fs::create_dir(saved.location.directory.join("assets")).unwrap();
+    std::fs::write(saved.location.directory.join("assets/keep.svg"),b"keep image").unwrap();
+    std::fs::write(saved.location.directory.join("notes.txt"),b"keep notes").unwrap();
+    let approved = project::named_collision(&parent.0,&first.title).unwrap().unwrap();
+    // Inspection / Cancel performs no write.
+    assert_eq!(std::fs::read(approved.directory.join("deck.json")).unwrap(),approved.revision);
+    let mut replacement = Deck::blank(); replacement.title = first.title.clone(); replacement.default_font = "DejaVu Serif".into();
+    let replaced = project::replace_confirmed(&approved,&replacement).unwrap();
+    assert_eq!(project::load(&replaced.location.directory).unwrap().deck,replacement);
+    assert_eq!(std::fs::read(approved.directory.join("assets/keep.svg")).unwrap(),b"keep image");
+    assert_eq!(std::fs::read(approved.directory.join("notes.txt")).unwrap(),b"keep notes");
+    assert!(project::replace_confirmed(&approved,&first).is_err());
+    assert_eq!(project::load(&approved.directory).unwrap().deck,replacement);
+    symlink(&approved.directory,parent.0.join("Alias")).unwrap();
+    assert!(project::named_collision(&parent.0,"Alias").is_err());
+    std::fs::create_dir(parent.0.join("Unrelated")).unwrap();
+    assert!(project::named_collision(&parent.0,"Unrelated").is_err());
+}
