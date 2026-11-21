@@ -1,0 +1,252 @@
+//! Authoritative, versioned presentation data. No rendered HTML is persisted.
+use std::{collections::{BTreeMap, HashSet}, path::{Component, Path}};
+use serde::{Deserialize, Serialize};
+
+pub const SCHEMA_VERSION: u32 = 1;
+pub const MAX_SLIDES: usize = 256;
+pub const MAX_ELEMENTS: usize = 10_000;
+
+pub fn new_id() -> String { adw::glib::uuid_string_random().to_string() }
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Deck {
+    pub schema_version: u32,
+    pub id: String,
+    pub title: String,
+    pub dimensions: Dimensions,
+    pub theme_id: String,
+    pub template: Template,
+    pub sections: Vec<Section>,
+    pub assets: Vec<LinkedAsset>,
+    pub math_macros: BTreeMap<String, String>,
+    pub slides: Vec<Slide>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Dimensions { pub width: u32, pub height: u32 }
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Template {
+    pub id: String,
+    pub institution: String,
+    pub department: String,
+    pub logo_asset_id: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Section { pub id: String, pub title: String }
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Slide {
+    pub id: String,
+    pub title: String,
+    pub section_id: Option<String>,
+    pub elements: Vec<Element>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rect { pub x: f64, pub y: f64, pub width: f64, pub height: f64 }
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Element { pub id: String, pub rect: Rect, pub content: Content }
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Content {
+    Text { text: String, style: TextStyle },
+    Math { latex: String, caption: String, style: MathStyle },
+    Diagram { diagram: Diagram, caption: String },
+    Figure { asset_id: String },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Diagram { Gaussian }
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TextStyle {
+    pub font_size: f64,
+    pub weight: u16,
+    pub color: String,
+    pub line_height: f64,
+    pub letter_spacing: f64,
+    pub align: Alignment,
+    pub italic: bool,
+}
+
+impl Default for TextStyle {
+    fn default() -> Self {
+        Self { font_size: 24.0, weight: 400, color: "#223a3c".into(), line_height: 1.4,
+            letter_spacing: 0.0, align: Alignment::Left, italic: false }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Alignment { Left, Center, Right }
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MathStyle { pub font_size: f64, pub color: String, pub panel: bool }
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LinkedAsset {
+    pub id: String,
+    pub media_type: MediaType,
+    pub source: AssetSource,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MediaType { Png, Jpeg, Svg }
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum AssetSource { Project { path: String }, External { path: String } }
+
+#[derive(Clone, Debug)]
+pub enum Operation {
+    Move { slide_id: String, element_id: String, x: f64, y: f64 },
+    Resize { slide_id: String, element_id: String, width: f64, height: f64 },
+}
+
+fn text(value: &str, limit: usize, field: &str) -> Result<(), String> {
+    if value.len() > limit || value.contains('\0') { return Err(format!("{field} is too long or contains a null character.")); }
+    Ok(())
+}
+
+fn identifier(value: &str) -> bool {
+    !value.is_empty() && value.len() <= 128 && value.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
+}
+
+fn color(value: &str) -> bool {
+    value.len() == 7 && value.starts_with('#') && value[1..].bytes().all(|c| c.is_ascii_hexdigit())
+}
+
+fn between(value: f64, min: f64, max: f64) -> bool { value.is_finite() && value >= min && value <= max }
+
+pub fn safe_project_path(value: &str) -> bool {
+    let path = Path::new(value);
+    !value.is_empty() && !value.contains(['\0', '\\']) && value.len() <= 4096
+        && !path.is_absolute()
+        && path.components().all(|part| matches!(part, Component::Normal(_)))
+        && path.starts_with("assets") && path.components().count() >= 2
+}
+
+impl Deck {
+    pub fn blank() -> Self {
+        Self { schema_version: SCHEMA_VERSION, id: new_id(), title: "Untitled presentation".into(),
+            dimensions: Dimensions { width: 1280, height: 720 }, theme_id: "lectern-default".into(),
+            template: Template { id: "blank".into(), institution: String::new(), department: String::new(), logo_asset_id: None },
+            sections: Vec::new(), assets: Vec::new(), math_macros: BTreeMap::new(),
+            slides: vec![Slide { id: new_id(), title: "Blank slide".into(), section_id: None, elements: Vec::new() }] }
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        if self.schema_version != SCHEMA_VERSION {
+            return Err(format!("Unsupported deck schema {}. This app supports schema {SCHEMA_VERSION}.", self.schema_version));
+        }
+        if !identifier(&self.id) { return Err("The presentation ID is invalid.".into()); }
+        text(&self.title, 512, "Presentation title")?;
+        let size = self.dimensions;
+        if size.width < 320 || size.width > 16384 || size.height < 180 || size.height > 9216
+            || u64::from(size.width) * 9 != u64::from(size.height) * 16 {
+            return Err("Slide dimensions must be a supported 16:9 size.".into());
+        }
+        if self.theme_id != "lectern-default" || !["blank", "academic"].contains(&self.template.id.as_str()) {
+            return Err("This presentation references an unsupported theme or template.".into());
+        }
+        text(&self.template.institution, 512, "Institution")?;
+        text(&self.template.department, 512, "Department")?;
+        if self.slides.is_empty() || self.slides.len() > MAX_SLIDES {
+            return Err(format!("A presentation must contain between 1 and {MAX_SLIDES} slides."));
+        }
+        if self.sections.len() > MAX_SLIDES || self.assets.len() > MAX_ELEMENTS || self.math_macros.len() > 256 {
+            return Err("The presentation contains too much metadata.".into());
+        }
+        let mut ids = HashSet::new();
+        ids.insert(self.id.clone());
+        let mut add_id = |id: &str| -> Result<(), String> {
+            if !identifier(id) || !ids.insert(id.to_string()) { return Err(format!("Invalid or duplicate ID: {id}")); }
+            Ok(())
+        };
+        for section in &self.sections { add_id(&section.id)?; text(&section.title, 512, "Section title")?; }
+        for asset in &self.assets {
+            add_id(&asset.id)?;
+            let valid = match &asset.source {
+                AssetSource::Project { path } => safe_project_path(path),
+                AssetSource::External { path } => path.len() <= 4096 && !path.contains('\0') && Path::new(path).is_absolute(),
+            };
+            if !valid { return Err(format!("Asset {} has an invalid path.", asset.id)); }
+        }
+        let asset_exists = |id: &str| self.assets.iter().any(|asset| asset.id == id);
+        if self.template.logo_asset_id.as_deref().is_some_and(|id| !asset_exists(id)) {
+            return Err("The template references an unknown logo asset.".into());
+        }
+        for (name, value) in &self.math_macros { text(name, 128, "Macro name")?; text(value, 8192, "Macro definition")?; }
+        let mut elements = 0;
+        for slide in &self.slides {
+            add_id(&slide.id)?;
+            text(&slide.title, 512, "Slide title")?;
+            if slide.section_id.as_deref().is_some_and(|id| !self.sections.iter().any(|section| section.id == id)) {
+                return Err(format!("Slide {} references an unknown section.", slide.title));
+            }
+            elements += slide.elements.len();
+            if elements > MAX_ELEMENTS { return Err("The presentation has too many elements.".into()); }
+            for element in &slide.elements {
+                add_id(&element.id)?;
+                let r = element.rect;
+                if !between(r.x, 0.0, size.width as f64) || !between(r.y, 0.0, size.height as f64)
+                    || !between(r.width, 1.0, size.width as f64) || !between(r.height, 1.0, size.height as f64)
+                    || r.x + r.width > size.width as f64 || r.y + r.height > size.height as f64 {
+                    return Err(format!("Element {} has invalid or out-of-bounds geometry.", element.id));
+                }
+                match &element.content {
+                    Content::Text { text: content, style } => {
+                        text(content, 100_000, "Text element")?;
+                        if !between(style.font_size, 4.0, 512.0) || !(100..=900).contains(&style.weight)
+                            || !between(style.line_height, 0.8, 3.0) || !between(style.letter_spacing, -5.0, 20.0) || !color(&style.color) {
+                            return Err(format!("Element {} has invalid text styling.", element.id));
+                        }
+                    }
+                    Content::Math { latex, caption, style } => {
+                        text(latex, 100_000, "Equation")?; text(caption, 4096, "Equation caption")?;
+                        if !between(style.font_size, 4.0, 512.0) || !color(&style.color) {
+                            return Err(format!("Element {} has invalid math styling.", element.id));
+                        }
+                    }
+                    Content::Diagram { caption, .. } => text(caption, 4096, "Diagram caption")?,
+                    Content::Figure { asset_id } if !asset_exists(asset_id) => return Err("Figure references an unknown asset.".into()),
+                    Content::Figure { .. } => (),
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub fn apply(&mut self, operation: Operation) -> Result<(), String> {
+        let mut candidate = self.clone();
+        let (slide_id, element_id) = match &operation {
+            Operation::Move { slide_id, element_id, .. } | Operation::Resize { slide_id, element_id, .. } => (slide_id, element_id),
+        };
+        let element = candidate.slides.iter_mut().find(|slide| &slide.id == slide_id)
+            .and_then(|slide| slide.elements.iter_mut().find(|element| &element.id == element_id))
+            .ok_or("The element no longer exists.")?;
+        match operation {
+            Operation::Move { x, y, .. } => { element.rect.x = x; element.rect.y = y; }
+            Operation::Resize { width, height, .. } => { element.rect.width = width; element.rect.height = height; }
+        }
+        candidate.validate()?;
+        *self = candidate;
+        Ok(())
+    }
+}

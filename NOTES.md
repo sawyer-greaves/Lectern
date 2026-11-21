@@ -627,3 +627,25 @@ credential volumes are excluded. No credentials are included in the checkpoint.
 The first checkpoint contains the approved Milestone 1 implementation and its
 existing verified results. Milestone 2 code will be committed separately after
 its model/persistence tests and native integration checks pass.
+
+
+### Git checkpoint and Milestone 2 storage core
+
+Created and pushed `34f68c6` (`Build native workspace with offline slide
+rendering`) to `origin/main`. Verified the remote main hash equals the local
+commit. This includes the pre-existing placeholder README deletion.
+
+Added the schema-1 Rust deck model and bounded, validated project I/O, with
+stable IDs, explicit geometry operations, metadata and styles. Serde and
+serde_json (with exact float round trips) and their two new transitive packages
+were fetched into the development container cache after manual tool approval;
+no host package was installed. Saves use a same-directory temporary file,
+file sync, atomic rename, directory sync reporting, a per-project advisory lock,
+and optimistic revision checking. No project asset files are read yet.
+
+Executed `bash dev/cargo.sh test --locked` in the existing offline rootless
+container: seven existing unit tests and nine new project integration tests
+passed. The latter cover three slides with fractional coordinates through a
+save and fresh process, unchanged IDs, validation, malformed/newer formats,
+conflicts, read-only/busy/oversized projects and unsafe asset paths. Native
+save/load UI and model-driven rendering are the next integration step.

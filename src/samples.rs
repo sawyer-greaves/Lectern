@@ -1,4 +1,5 @@
-//! Temporary, read-only fixtures. The versioned deck model belongs to Milestone 2.
+//! A starter deck expressed in the same versioned model as user projects.
+use crate::model::*;
 
 pub struct SampleSlide {
     pub label: &'static str,
@@ -32,6 +33,34 @@ pub const SLIDES: [SampleSlide; 3] = [
         note: "Integration offers a common language for area, accumulation, and expectation.",
     },
 ];
+
+pub fn deck() -> Deck {
+    let mut deck = Deck::blank();
+    deck.title = "Sample presentation".into();
+    deck.template.id = "academic".into();
+    deck.sections = ["Introduction", "Methods", "Discussion"].into_iter().enumerate()
+        .map(|(index, title)| Section { id: format!("section-{index}"), title: title.into() }).collect();
+    deck.slides = SLIDES.iter().enumerate().map(|(index, sample)| {
+        let prefix = format!("slide-{index}");
+        let text = |name: &str, value: &str, rect: Rect, style: TextStyle| Element {
+            id: format!("{prefix}-{name}"), rect, content: Content::Text { text: value.into(), style },
+        };
+        Slide { id: prefix.clone(), title: sample.label.into(), section_id: Some(format!("section-{index}")), elements: vec![
+            text("kicker", "RESEARCH, CLEARLY PRESENTED", Rect { x: 64.0, y: 128.0, width: 640.0, height: 24.0 },
+                TextStyle { font_size: 11.0, weight: 750, color: "#3f796b".into(), letter_spacing: 2.0, ..TextStyle::default() }),
+            text("title", sample.title, Rect { x: 64.0, y: 178.0, width: 660.0, height: 116.0 },
+                TextStyle { font_size: 48.0, weight: 650, line_height: 1.12, letter_spacing: -1.7, ..TextStyle::default() }),
+            text("description", sample.description, Rect { x: 64.0, y: 310.0, width: 590.0, height: 94.0 },
+                TextStyle { font_size: 19.0, color: "#63706c".into(), line_height: 1.55, ..TextStyle::default() }),
+            Element { id: format!("{prefix}-diagram"), rect: Rect { x: 752.0, y: 154.0, width: 430.0, height: 278.0 },
+                content: Content::Diagram { diagram: Diagram::Gaussian, caption: "CONTINUOUS IDEAS. CLEAR CONNECTIONS.".into() } },
+            Element { id: format!("{prefix}-equation"), rect: Rect { x: 64.0, y: 445.0, width: 1152.0, height: 142.0 },
+                content: Content::Math { latex: sample.equation.into(), caption: sample.note.into(),
+                    style: MathStyle { font_size: 27.0, color: "#223a3c".into(), panel: true } } },
+        ] }
+    }).collect();
+    deck
+}
 
 pub fn escape_html(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")

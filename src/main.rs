@@ -2,7 +2,7 @@ use adw::prelude::*;
 use adw::{gio, gtk};
 use std::{cell::Cell, rc::Rc};
 
-mod samples;
+use lectern::samples;
 mod stage;
 mod workspace;
 mod verification;
@@ -13,6 +13,21 @@ mod thumbnails;
 const APP_ID: &str = "org.example.Lectern.Devel";
 
 fn main() -> adw::glib::ExitCode {
+    let arguments: Vec<_> = std::env::args_os().collect();
+    if arguments.get(1).is_some_and(|argument| argument == "--check-project") {
+        if arguments.len() != 3 {
+            eprintln!("Usage: lectern --check-project <project-folder-or-deck.json>");
+            return adw::glib::ExitCode::FAILURE;
+        }
+        return match lectern::project::load(std::path::Path::new(&arguments[2])) {
+            Ok(project) => {
+                println!("Valid project: schema {}; {} slides; {} elements", project.deck.schema_version,
+                    project.deck.slides.len(), project.deck.slides.iter().map(|slide| slide.elements.len()).sum::<usize>());
+                adw::glib::ExitCode::SUCCESS
+            }
+            Err(error) => { eprintln!("{error}"); adw::glib::ExitCode::FAILURE }
+        };
+    }
     gio::resources_register_include!("lectern.gresource").expect("Register bundled UI and mathematics resources");
     let verify = std::env::var_os("LECTERN_VERIFY_RENDER").is_some();
     let failed = Rc::new(Cell::new(verify));

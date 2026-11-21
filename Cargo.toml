@@ -9,3 +9,5 @@ description = "A native GNOME presentation editor for academics"
 [dependencies]
 adw = { package = "libadwaita", version = "=0.9.2", features = ["v1_4", "gtk_v4_10"] }
 webkit6 = { version = "=0.6.1", features = ["v2_42"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0", features = ["float_roundtrip"] }
