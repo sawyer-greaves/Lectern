@@ -1,0 +1,16 @@
+<svg viewBox="0 0 400 250" role="img" aria-labelledby="curve-title">
+          <title id="curve-title">A continuous curve and its shaded area</title>
+          <defs>
+            <linearGradient id="area" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#639d8e" stop-opacity=".45"/>
+              <stop offset="1" stop-color="#639d8e" stop-opacity=".08"/>
+            </linearGradient>
+          </defs>
+          <path class="grid" d="M25 65H375 M25 120H375 M25 175H375"/>
+          <path class="area" fill="url(#area)" d="M30 220C85 220 94 211 124 172C154 133 157 43 200 43C243 43 246 133 276 172C306 211 315 220 370 220Z"/>
+          <path class="curve" d="M30 220C85 220 94 211 124 172C154 133 157 43 200 43C243 43 246 133 276 172C306 211 315 220 370 220"/>
+          <path class="axis" d="M20 221H380 M200 228V30"/>
+          <circle cx="200" cy="43" r="5"/>
+          <text x="204" y="246">0</text>
+          <text x="364" y="242">x</text>
+        </svg>

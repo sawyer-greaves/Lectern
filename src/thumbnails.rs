@@ -15,7 +15,7 @@ pub fn prepare(stage: &Stage, pictures: Vec<gtk::Picture>, list: &gtk::ListBox,
     glib::timeout_add_local(Duration::from_millis(100), move || {
         if stage.view.root().is_none() { return glib::ControlFlow::Break; }
         ticks += 1;
-        if ticks > 300 {
+        if ticks > 300 + pictures.len() * 30 {
             eprintln!("Slide preview preparation timed out");
             complete.set(true);
             cover.set_visible(false);
@@ -23,7 +23,7 @@ pub fn prepare(stage: &Stage, pictures: Vec<gtk::Picture>, list: &gtk::ListBox,
             stage.show(0);
             return glib::ControlFlow::Break;
         }
-        if busy.get() || !stage.is_ready() { return glib::ControlFlow::Continue; }
+        if busy.get() { return glib::ControlFlow::Continue; }
         let index = next.get();
         if index == pictures.len() {
             complete.set(true);
@@ -31,6 +31,13 @@ pub fn prepare(stage: &Stage, pictures: Vec<gtk::Picture>, list: &gtk::ListBox,
             list.set_sensitive(true);
             return glib::ControlFlow::Break;
         }
+        if stage.has_failed() {
+            eprintln!("Slide {} could not be previewed", index + 1);
+            next.set(index + 1);
+            stage.show(if index + 1 < pictures.len() { index + 1 } else { 0 });
+            return glib::ControlFlow::Continue;
+        }
+        if !stage.is_ready() { return glib::ControlFlow::Continue; }
         busy.set(true);
         let capture = stage.clone();
         let picture = pictures[index].clone();

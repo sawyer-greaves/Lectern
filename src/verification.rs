@@ -37,6 +37,7 @@ pub fn run(window: &adw::ApplicationWindow, workspace: Workspace, failed: Rc<Cel
         if busy.get() || !workspace.prepared.get() || !workspace.stage.is_ready() {
             return glib::ControlFlow::Continue;
         }
+        let count = workspace.previews.len();
         let step = phase.get();
         if step >= 4 { return glib::ControlFlow::Break; }
         if step == 0 {
@@ -92,7 +93,7 @@ pub fn run(window: &adw::ApplicationWindow, workspace: Workspace, failed: Rc<Cel
             };
             eprintln!("WORKSPACE CHECK {step}: {report}");
             if step <= 1 {
-                let filename = if step == 0 { "milestone1" } else { "milestone1-resized" };
+                let filename = if step == 0 { "milestone2" } else { "milestone2-resized" };
                 if let Err(error) = snapshot(&window, filename) {
                     eprintln!("WORKSPACE CHECK FAILED: snapshot: {error}");
                     window.close();
@@ -110,11 +111,11 @@ pub fn run(window: &adw::ApplicationWindow, workspace: Workspace, failed: Rc<Cel
                     inner.set_position(744);
                     view.grab_focus();
                     crate::navigation::select(&slides, gtk::gdk::Key::Down,
-                        gtk::gdk::ModifierType::empty(), crate::samples::SLIDES.len());
+                        gtk::gdk::ModifierType::empty(), count);
                 }
                 2 => {
                     crate::navigation::select(&slides, gtk::gdk::Key::Right,
-                        gtk::gdk::ModifierType::empty(), crate::samples::SLIDES.len());
+                        gtk::gdk::ModifierType::empty(), count);
                 }
                 _ => {
                     failed.set(false);

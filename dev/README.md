@@ -260,7 +260,7 @@ LECTERN_VERIFY_RENDER=1 ./target/debug/lectern
 It opens briefly, verifies real KaTeX/MathML/font rendering and 16:9 viewport
 geometry, moves the dividers, visits all samples, prints results, and exits
 nonzero on failure. It saves only this app's widget tree as
-`.cache/screenshots/milestone1.png` and `milestone1-resized.png`; it does not
+`.cache/screenshots/milestone2.png` and `milestone2-resized.png`; it does not
 capture the desktop or other applications. Native WebKit resource callbacks
 check that observed requests use the internal resource allowlist.
 The check also requires three distinct 640×360 preview textures, saves them as
@@ -340,3 +340,77 @@ The real script has been exercised in preview mode only. The apply path was
 tested with fakes, never with real removals. APT's simulation semantics and
 confirmation flags are documented in the
 [Ubuntu apt-get manual](https://manpages.ubuntu.com/manpages/resolute/man8/apt-get.8.html).
+
+
+## 7. Milestone 2 projects
+
+Builds remain offline in the existing rootless container:
+
+```bash
+bash dev/cargo.sh test --locked
+bash dev/cargo.sh build --locked
+```
+
+Launch the updated executable after desktop approval:
+
+```bash
+./target/debug/lectern
+```
+
+The startup sample has three slides. Save (Ctrl+S) selects a **project folder**,
+creating `deck.json`, `assets/`, and `exports/` there. Use the chooser's New Folder
+control to create a dedicated folder. The menu provides Save As (Ctrl+Shift+S)
+and Rename Presentation (F2). New (Ctrl+N) starts one blank slide; Open (Ctrl+O)
+selects a project folder. Unsaved renames display a dot in the title and prompt
+before New, Open, or Close. Cancel keeps the current presentation. Slide and
+object editing are deferred to Milestone 3.
+
+To reopen in a fresh process, close Lectern, then launch and use Open, or pass
+the folder (or its `deck.json`) as an argument:
+
+```bash
+./target/debug/lectern /absolute/path/to/my-project
+```
+
+No desktop file association has been installed. A headless validation command
+works without opening a window and never rewrites the project:
+
+```bash
+./target/debug/lectern --check-project /absolute/path/to/my-project
+```
+
+Success reports schema, slide count, and element count. Malformed JSON, unsupported
+schemas, invalid references/geometry/styles, and oversized files report an error.
+On an open failure the existing window remains available. A conflicting save
+preserves the external change; reopen it or choose Save As. On write failure keep
+the app open and choose another writable folder. See `docs/PROJECT_FORMAT.md`
+for schema limits, save guarantees, and current linked-asset limitations.
+
+For repeatable native geometry checks, build the developer-only fixture helper
+and choose two paths that do not already exist (parent folders must exist):
+
+```bash
+bash dev/cargo.sh build --locked --examples --bin lectern
+./target/debug/examples/roundtrip_fixture .cache/milestone2-roundtrip
+./target/debug/examples/roundtrip_fixture .cache/milestone2-blank blank
+```
+
+The helper refuses to replace an existing folder and compares the reopened deck
+with its input, including fractional coordinates. After desktop approval, each
+of these opens a separate fresh native process and closes automatically:
+
+```bash
+LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_PROJECT=.cache/milestone2-roundtrip ./target/debug/lectern
+LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_PROJECT=.cache/milestone2-blank ./target/debug/lectern
+```
+
+The diagnostic checks each element's computed rectangle against stored geometry,
+math/fonts (when present), the internal-resource allowlist, previews, navigation,
+and divider resizing. It captures only Lectern widgets. Snapshots are overwritten
+by each run. It does not exercise physical keyboard input or native file-dialog
+selection; the user checks those in acceptance.
+
+Milestone 2 acceptance: save the three sample slides to a new project folder,
+rename and save, close the app, restart it, and reopen the folder. Confirm all
+three slides, math, thumbnails, and positions match. Also try New, Open, Save As,
+and cancelling an unsaved-change prompt. Stop for user approval before Milestone 3.

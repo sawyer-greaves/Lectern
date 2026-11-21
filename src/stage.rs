@@ -1,7 +1,7 @@
 use std::{cell::{Cell, RefCell}, collections::BTreeSet, rc::Rc};
 use adw::{gdk, gio, glib, gtk};
 use webkit6::prelude::*;
-use crate::samples;
+use lectern::{model::Deck, render};
 
 const ORIGIN: &str = "lectern://app/";
 
@@ -11,11 +11,11 @@ enum Route<'a> {
     Asset(&'a str, &'static str),
 }
 
-fn route(uri: &str) -> Option<Route<'_>> {
+fn route(uri: &str, count: usize) -> Option<Route<'_>> {
     let path = uri.strip_prefix(ORIGIN)?;
     if let Some(number) = path.strip_prefix("slides/") {
         let index = number.parse::<usize>().ok()?;
-        return (index < samples::SLIDES.len() && number == index.to_string())
+        return (index < count && number == index.to_string())
             .then_some(Route::Slide(index));
     }
     let mime = match path {
@@ -35,10 +35,10 @@ fn route(uri: &str) -> Option<Route<'_>> {
     Some(Route::Asset(path, mime))
 }
 
-fn respond(request: &webkit6::URISchemeRequest) {
+fn respond(request: &webkit6::URISchemeRequest, deck: &Deck) {
     let uri = request.uri().unwrap_or_default();
-    let result = match route(&uri) {
-        Some(Route::Slide(index)) => samples::document(index)
+    let result = match route(&uri, deck.slides.len()) {
+        Some(Route::Slide(index)) => render::document(deck, index)
             .map(|html| (glib::Bytes::from_owned(html.into_bytes()), "text/html")),
         Some(Route::Asset(path, mime)) => gio::resources_lookup_data(
             &format!("/org/lectern/app/{path}"), gio::ResourceLookupFlags::NONE,
@@ -58,14 +58,17 @@ pub struct Stage {
     pub view: webkit6::WebView,
     selected: Rc<Cell<usize>>,
     ready: Rc<Cell<bool>>,
+    failed: Rc<Cell<bool>>,
     requests: Rc<RefCell<BTreeSet<String>>>,
     status: gtk::Label,
+    deck: Rc<RefCell<Deck>>,
 }
 
 impl Stage {
-    pub fn new(status: &gtk::Label) -> Self {
+    pub fn new(status: &gtk::Label, deck: Rc<RefCell<Deck>>) -> Self {
         let context = webkit6::WebContext::new();
-        context.register_uri_scheme("lectern", respond);
+        let content = deck.clone();
+        context.register_uri_scheme("lectern", move |request| respond(request, &content.borrow()));
         if let Some(security) = context.security_manager() {
             security.register_uri_scheme_as_secure("lectern");
             security.register_uri_scheme_as_cors_enabled("lectern");
@@ -95,6 +98,7 @@ impl Stage {
         view.connect_context_menu(|_, _, _| true);
         let selected = Rc::new(Cell::new(0));
         let ready = Rc::new(Cell::new(false));
+        let failed = Rc::new(Cell::new(false));
         let current = selected.clone();
         view.connect_decide_policy(move |_, decision, kind| {
             if kind == webkit6::PolicyDecisionType::NavigationAction {
@@ -117,13 +121,15 @@ impl Stage {
         view.connect_resource_load_started(move |_, _, request| {
             if let Some(uri) = request.uri() { observed.borrow_mut().insert(uri.to_string()); }
         });
-        let stage = Self { view, selected, ready, requests, status: status.clone() };
+        let stage = Self { view, selected, ready, failed, requests, status: status.clone(), deck };
         let status = stage.status.clone();
         let ready = stage.ready.clone();
+        let failed = stage.failed.clone();
         stage.view.connect_load_changed(move |view, event| {
             if event != webkit6::LoadEvent::Finished { return; }
             let status = status.clone();
             let ready = ready.clone();
+            let failed = failed.clone();
             let expected_uri = view.uri();
             let weak = view.downgrade();
             view.call_async_javascript_function(
@@ -135,6 +141,7 @@ impl Stage {
                     match result {
                         Ok(value) if value.to_boolean() => { ready.set(true); status.set_label("Ready"); }
                         other => {
+                            failed.set(true);
                             status.set_label("Slide could not be rendered");
                             eprintln!("Slide rendering failed: {other:?}");
                         }
@@ -143,15 +150,19 @@ impl Stage {
             );
         });
         let status = stage.status.clone();
+        let failed = stage.failed.clone();
         stage.view.connect_load_failed(move |_, _, _, error| {
             if !error.matches(webkit6::NetworkError::Cancelled) {
+                failed.set(true);
                 status.set_label("Slide could not be loaded");
                 eprintln!("Slide load failed: {error}");
             }
             true
         });
         let status = stage.status.clone();
+        let failed = stage.failed.clone();
         stage.view.connect_web_process_terminated(move |_, reason| {
+            failed.set(true);
             status.set_label("Slide renderer stopped. Reopen the window to retry.");
             eprintln!("WebKit process terminated: {reason:?}");
         });
@@ -159,9 +170,10 @@ impl Stage {
     }
 
     pub fn show(&self, index: usize) -> bool {
-        if index >= samples::SLIDES.len() { return false; }
+        if index >= self.deck.borrow().slides.len() { return false; }
         self.selected.set(index);
         self.ready.set(false);
+        self.failed.set(false);
         self.requests.borrow_mut().clear();
         self.status.set_label("Loading slide…");
         self.view.load_uri(&format!("{ORIGIN}slides/{index}"));
@@ -169,14 +181,16 @@ impl Stage {
     }
 
     pub fn is_ready(&self) -> bool { self.ready.get() }
+    pub fn has_failed(&self) -> bool { self.failed.get() }
 
     /// Crop the actual rendered paper and cache a fixed 16:9 preview texture.
     pub fn thumbnail(&self) -> Result<gdk::Texture, String> {
         let width = self.view.width() as f32;
         let height = self.view.height() as f32;
-        let scale = ((width - 64.0) / 1280.0).min((height - 64.0) / 720.0).max(0.01);
-        let paper_width = 1280.0 * scale;
-        let paper_height = 720.0 * scale;
+        let dimensions = self.deck.borrow().dimensions;
+        let scale = ((width - 64.0) / dimensions.width as f32).min((height - 64.0) / dimensions.height as f32).max(0.01);
+        let paper_width = dimensions.width as f32 * scale;
+        let paper_height = dimensions.height as f32 * scale;
         let paper = gtk::graphene::Rect::new((width - paper_width) / 2.0,
             (height - paper_height) / 2.0, paper_width, paper_height);
         let paintable = gtk::WidgetPaintable::new(Some(&self.view));
@@ -195,6 +209,7 @@ impl Stage {
     /// Fixed native diagnostic, never an imported script or JavaScript edit bridge.
     pub fn verify(&self, callback: impl FnOnce(Result<String, String>) + 'static) {
         let requests = self.requests.clone();
+        let count = self.deck.borrow().slides.len();
         self.view.call_async_javascript_function(
             include_str!("../assets/stage/verify.js"), None, None,
             Some("lectern://app/verification"), gio::Cancellable::NONE,
@@ -202,7 +217,7 @@ impl Stage {
                 let result = result.map(|value| value.to_str().to_string()).map_err(|error| error.to_string());
                 let checked = {
                     let requested = requests.borrow();
-                    if requested.is_empty() || requested.iter().any(|uri| route(uri).is_none()) {
+                    if requested.is_empty() || requested.iter().any(|uri| route(uri, count).is_none()) {
                         Err("Unexpected or missing native resource requests".into())
                     } else {
                         result.map(|report| format!("{report}; {} internal resource requests", requested.len()))
@@ -225,16 +240,19 @@ mod tests {
             "lectern://app/../ui.css", "lectern://app/slides/99", "lectern://app/slides/00",
             "lectern://app/slides/0?url=file:///etc/passwd", "lectern://app/%2e%2e/secret",
             "lectern://app/vendor/katex/fonts/KaTeX_../../secret.woff2"] {
-            assert_eq!(route(uri), None, "{uri}");
+            assert_eq!(route(uri, 3), None, "{uri}");
         }
     }
 
     #[test]
     fn routing_allows_only_the_known_stage_assets_and_sample_indices() {
-        assert_eq!(route("lectern://app/slides/0"), Some(Route::Slide(0)));
-        assert_eq!(route("lectern://app/vendor/katex/fonts/KaTeX_Main-Regular.woff2"),
+        assert_eq!(route("lectern://app/slides/0", 3), Some(Route::Slide(0)));
+        assert_eq!(route("lectern://app/slides/0", 0), None);
+        assert_eq!(route("lectern://app/slides/1", 1), None);
+        assert_eq!(route("lectern://app/slides/3", 4), Some(Route::Slide(3)));
+        assert_eq!(route("lectern://app/vendor/katex/fonts/KaTeX_Main-Regular.woff2", 3),
             Some(Route::Asset("vendor/katex/fonts/KaTeX_Main-Regular.woff2", "font/woff2")));
-        assert_eq!(route("lectern://app/stage/stage.js"), Some(Route::Asset("stage/stage.js", "application/javascript")));
-        assert_eq!(route("lectern://app/stage/verify.js"), None);
+        assert_eq!(route("lectern://app/stage/stage.js", 3), Some(Route::Asset("stage/stage.js", "application/javascript")));
+        assert_eq!(route("lectern://app/stage/verify.js", 3), None);
     }
 }

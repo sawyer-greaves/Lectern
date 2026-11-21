@@ -23,7 +23,7 @@ pub fn select(slides: &gtk::ListBox, key: gdk::Key, modifiers: gdk::ModifierType
     glib::Propagation::Stop
 }
 
-pub fn install(window: &adw::ApplicationWindow, slides: &gtk::ListBox, prepared: Rc<Cell<bool>>, count: usize) {
+pub fn install(window: &adw::ApplicationWindow, slides: &gtk::ListBox, prepared: Rc<Cell<bool>>, count: usize) -> gtk::EventControllerKey {
     let keys = gtk::EventControllerKey::new();
     keys.set_propagation_phase(gtk::PropagationPhase::Capture);
     let slides = slides.clone();
@@ -38,7 +38,8 @@ pub fn install(window: &adw::ApplicationWindow, slides: &gtk::ListBox, prepared:
         // Milestone 3 must also gate viewer shortcuts while canvas text is being edited.
         select(&slides, key, modifiers, count)
     });
-    window.add_controller(keys);
+    window.add_controller(keys.clone());
+    keys
 }
 
 #[cfg(test)]

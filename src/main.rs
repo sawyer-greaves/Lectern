@@ -1,9 +1,9 @@
 use adw::prelude::*;
 use adw::{gio, gtk};
-use std::{cell::Cell, rc::Rc};
+use std::{cell::{Cell, RefCell}, rc::Rc};
 
-use lectern::samples;
 mod stage;
+mod project_ui;
 mod workspace;
 mod verification;
 mod navigation;
@@ -32,7 +32,7 @@ fn main() -> adw::glib::ExitCode {
     let verify = std::env::var_os("LECTERN_VERIFY_RENDER").is_some();
     let failed = Rc::new(Cell::new(verify));
     let app = adw::Application::builder().application_id(APP_ID)
-        .flags(if verify { gio::ApplicationFlags::NON_UNIQUE } else { gio::ApplicationFlags::FLAGS_NONE })
+        .flags(if verify { gio::ApplicationFlags::NON_UNIQUE | gio::ApplicationFlags::HANDLES_OPEN } else { gio::ApplicationFlags::HANDLES_OPEN })
         .build();
     app.connect_startup(|_| {
         let css = gtk::CssProvider::new();
@@ -41,36 +41,25 @@ fn main() -> adw::glib::ExitCode {
             gtk::style_context_add_provider_for_display(&display, &css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
         }
     });
+    let active: Rc<RefCell<Option<Rc<project_ui::ProjectWindow>>>> = Rc::new(RefCell::new(None));
+    let session = active.clone();
     let check_result = failed.clone();
-    app.connect_activate(move |app| build_window(app, verify, check_result.clone()));
+    app.connect_activate(move |app| {
+        if let Some(controller) = session.borrow().as_ref() { controller.window.present(); return; }
+        let initial = std::env::var_os("LECTERN_VERIFY_PROJECT").map(|path|
+            lectern::project::load(std::path::Path::new(&path)).expect("Load verification project"));
+        let controller = project_ui::ProjectWindow::new(app, initial);
+        if verify { verification::run(&controller.window, controller.workspace.borrow().clone(), check_result.clone()); }
+        *session.borrow_mut() = Some(controller);
+    });
+    let session = active.clone();
+    app.connect_open(move |app, files, _| {
+        app.activate();
+        if let Some(controller) = session.borrow().as_ref() {
+            if let Some(path) = files.first().and_then(|file| file.path()) { controller.open_path(path); }
+        }
+    });
     let result = app.run();
+    active.borrow_mut().take();
     if failed.get() { adw::glib::ExitCode::FAILURE } else { result }
-}
-
-fn build_window(app: &adw::Application, verify: bool, failed: Rc<Cell<bool>>) {
-    if let Some(window) = app.active_window() {
-        window.present();
-        return;
-    }
-
-    let workspace = workspace::Workspace::new();
-    let title = adw::WindowTitle::new("Lectern", "Sample presentation");
-    let header = adw::HeaderBar::builder().title_widget(&title).build();
-    let content = adw::ToolbarView::new();
-    content.add_top_bar(&header);
-    content.set_content(Some(&workspace.root));
-
-    // Libadwaita's default style manager follows the system appearance.
-    let window = adw::ApplicationWindow::builder()
-        .application(app)
-        .title("Lectern")
-        .default_width(1280)
-        .default_height(800)
-        .width_request(940)
-        .height_request(540)
-        .content(&content)
-        .build();
-    window.present();
-    navigation::install(&window, &workspace.slides, workspace.prepared.clone(), samples::SLIDES.len());
-    if verify { verification::run(&window, workspace, failed); }
 }

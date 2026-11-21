@@ -649,3 +649,59 @@ passed. The latter cover three slides with fractional coordinates through a
 save and fresh process, unchanged IDs, validation, malformed/newer formats,
 conflicts, read-only/busy/oversized projects and unsafe asset paths. Native
 save/load UI and model-driven rendering are the next integration step.
+
+
+### Milestone 2 native integration and verification
+
+Committed the tested model/storage core as `f1d9a6a` (`Add versioned deck model
+and atomic project storage`). Added model-driven HTML rendering and workspace
+construction, so persisted dimensions, text, styles, sections, template metadata,
+element IDs and rectangles drive the displayed deck. No HTML is persisted.
+The starter deck has three slides; New creates one blank slide. Existing viewer
+navigation and true rendered previews use each deck's actual slide count.
+Failed math rendering no longer stalls preview preparation until its timeout.
+
+Added native New/Open Project Folder/Save/Save As/Rename actions and accelerators,
+unsaved-title markers, and Save/Discard/Cancel prompts for New/Open/Close. Native
+folder dialogs keep the project-folder format explicit. File I/O runs on the Gio
+worker pool; document actions and viewer keys are suspended during modal/file
+operations. Invalid open leaves the current document available. Save As confirms
+existing-deck replacement and rechecks the approved revision. Relative asset
+links block Save As to another folder until asset copying is implemented.
+Command-line opening accepts a project folder or deck.json; --check-project is
+headless and read-only.
+
+Changed the existing Libadwaita feature flag from v1_4 to v1_5 for its native
+AlertDialog API; both inspected host and container runtimes are 1.9.1. This used
+the cached crate and installed libraries, with no additional software download
+or host installation. An initial compile caught four missing Option wrappers
+on choose_future parents; corrected them. The subsequent test run passed 15 Rust
+tests (six unit tests and nine storage/operation integration tests). The replaced
+static sample HTML tests are covered by the model-driven rendering test.
+
+Executed `bash dev/cargo.sh build --locked --examples --bin lectern` in the
+existing offline rootless container: completed without warnings. Added the
+reviewable `examples/roundtrip_fixture.rs` helper, which refuses an existing
+folder, creates a sample/blank fixture, and compares its reopened data. Used it
+in .cache/milestone2-roundtrip and .cache/milestone2-blank. These fixtures are
+ignored and contain no user data. The sample varies fractional positions and
+one width to prevent a false pass from rendering hard-coded coordinates.
+
+After separate manual desktop approvals, launched fresh native processes with
+LECTERN_VERIFY_RENDER=1 and LECTERN_VERIFY_PROJECT pointing at each fixture.
+Both exited zero. The three-slide run verified five stored element rectangles
+per slide, one typeset equation per slide, four/five loaded math fonts, three
+populated distinct previews, internal-only requests, navigation and divider
+resizing. The blank run verified zero elements/math/fonts, a populated blank
+preview, navigation bounds and resizing. Reviewed the three-slide window capture
+and first thumbnail: math, colors, equation panel and illustration match. These
+captures contain only Lectern widgets, not the desktop; subsequent diagnostic
+runs overwrite them.
+
+Documented schema, limits, atomic-save boundaries, linked-asset scope and user
+commands in docs/PROJECT_FORMAT.md and dev/README.md. The existing future cleanup
+script needs no change: this milestone added no host tools. It was not run in
+removal mode. No desktop launcher, association, Flatpak or system setting was
+installed. Manual native file-dialog selection, rename, New/Open and real
+save/restart/reopen acceptance were requested from the user and remain pending.
+Stop for Milestone 2 acceptance before editing Milestone 3.

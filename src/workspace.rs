@@ -1,7 +1,9 @@
 use adw::{gtk, prelude::*};
-use std::{cell::Cell, rc::Rc};
-use crate::{samples::SLIDES, stage::Stage};
+use std::{cell::{Cell, RefCell}, rc::Rc};
+use crate::stage::Stage;
+use lectern::model::Deck;
 
+#[derive(Clone)]
 pub struct Workspace {
     pub root: gtk::Paned,
     pub inner: gtk::Paned,
@@ -18,7 +20,7 @@ fn heading(title: &str) -> gtk::Label {
     label
 }
 
-fn slide_list() -> (gtk::Box, gtk::ListBox, Vec<gtk::Picture>) {
+fn slide_list(deck: &Deck) -> (gtk::Box, gtk::ListBox, Vec<gtk::Picture>) {
     let panel = gtk::Box::new(gtk::Orientation::Vertical, 0);
     panel.add_css_class("slides-panel");
     panel.set_size_request(190, -1);
@@ -27,7 +29,7 @@ fn slide_list() -> (gtk::Box, gtk::ListBox, Vec<gtk::Picture>) {
     list.add_css_class("slide-list");
     list.set_selection_mode(gtk::SelectionMode::Single);
     let mut pictures = Vec::new();
-    for (index, slide) in SLIDES.iter().enumerate() {
+    for (index, slide) in deck.slides.iter().enumerate() {
         let picture = gtk::Picture::new();
         picture.set_can_shrink(true);
         picture.set_content_fit(gtk::ContentFit::Contain);
@@ -36,7 +38,7 @@ fn slide_list() -> (gtk::Box, gtk::ListBox, Vec<gtk::Picture>) {
         aspect.set_overflow(gtk::Overflow::Hidden);
         aspect.set_child(Some(&picture));
         pictures.push(picture);
-        let caption = gtk::Label::new(Some(slide.label));
+        let caption = gtk::Label::new(Some(&slide.title));
         caption.set_xalign(0.0);
         caption.set_ellipsize(gtk::pango::EllipsizeMode::End);
         caption.add_css_class("slide-caption");
@@ -53,7 +55,7 @@ fn slide_list() -> (gtk::Box, gtk::ListBox, Vec<gtk::Picture>) {
         row_content.append(&preview);
         let row = gtk::ListBoxRow::new();
         row.set_child(Some(&row_content));
-        row.set_tooltip_text(Some(slide.label));
+        row.set_tooltip_text(Some(&slide.title));
         list.append(&row);
     }
     let scroll = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never)
@@ -62,7 +64,7 @@ fn slide_list() -> (gtk::Box, gtk::ListBox, Vec<gtk::Picture>) {
     (panel, list, pictures)
 }
 
-fn inspector() -> (gtk::Box, gtk::Label) {
+fn inspector(deck: &Deck) -> (gtk::Box, gtk::Label) {
     let panel = gtk::Box::new(gtk::Orientation::Vertical, 0);
     panel.add_css_class("inspector-panel");
     panel.set_size_request(232, -1);
@@ -71,14 +73,14 @@ fn inspector() -> (gtk::Box, gtk::Label) {
     body.add_css_class("inspector-content");
     let group = adw::PreferencesGroup::new();
     group.set_title("Slide");
-    let title = gtk::Label::new(Some(SLIDES[0].label));
+    let title = gtk::Label::new(Some(&deck.slides[0].title));
     title.set_wrap(true);
     title.set_xalign(0.0);
     title.add_css_class("heading");
     body.append(&title);
     let format = adw::ActionRow::builder().title("Format").subtitle("Widescreen · 16:9").build();
     group.add(&format);
-    let size = adw::ActionRow::builder().title("Dimensions").subtitle("1280 × 720").build();
+    let size = adw::ActionRow::builder().title("Dimensions").subtitle(format!("{} × {}", deck.dimensions.width, deck.dimensions.height)).build();
     group.add(&size);
     body.append(&group);
     let placeholder = gtk::Box::new(gtk::Orientation::Vertical, 10);
@@ -100,12 +102,12 @@ fn inspector() -> (gtk::Box, gtk::Label) {
 }
 
 impl Workspace {
-    pub fn new() -> Self {
-        let (left, slides, previews) = slide_list();
-        let (right, inspected_title) = inspector();
+    pub fn new(deck: Rc<RefCell<Deck>>) -> Self {
+        let (left, slides, previews) = slide_list(&deck.borrow());
+        let (right, inspected_title) = inspector(&deck.borrow());
         let status = gtk::Label::new(Some("Loading slide…"));
         status.add_css_class("dim-label");
-        let counter = gtk::Label::new(Some("Slide 1 of 3"));
+        let counter = gtk::Label::new(Some(&format!("Slide 1 of {}", deck.borrow().slides.len())));
         let shape = gtk::Label::new(Some("16:9"));
         shape.set_hexpand(true);
         shape.set_halign(gtk::Align::End);
@@ -115,7 +117,7 @@ impl Workspace {
         status_bar.append(&counter);
         status_bar.append(&status);
         status_bar.append(&shape);
-        let stage = Stage::new(&status);
+        let stage = Stage::new(&status, deck.clone());
         let center = gtk::Box::new(gtk::Orientation::Vertical, 0);
         center.add_css_class("stage-area");
         center.set_size_request(320, 280);
@@ -151,10 +153,11 @@ impl Workspace {
         let selected_stage = stage.clone();
         slides.connect_row_selected(move |_, row| {
             let Some(index) = row.and_then(|row| usize::try_from(row.index()).ok()) else { return; };
-            let Some(slide) = SLIDES.get(index) else { return; };
+            let data = deck.borrow();
+            let Some(slide) = data.slides.get(index) else { return; };
             if selected_stage.show(index) {
-                counter.set_label(&format!("Slide {} of {}", index + 1, SLIDES.len()));
-                inspected_title.set_label(slide.label);
+                counter.set_label(&format!("Slide {} of {}", index + 1, data.slides.len()));
+                inspected_title.set_label(&slide.title);
             }
         });
         slides.select_row(slides.row_at_index(0).as_ref());
