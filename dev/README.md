@@ -1,14 +1,12 @@
-# Lectern development environment — Milestone 1
+# Lectern development environment
 
 Active workflow: edit from the existing desktop chat and build inside rootless
 Podman. A second Codex login is not required. The development container and its
 actual mounts have been verified; see below for the app build and desktop test.
-Milestone 0 is approved. The Milestone 1 workspace builds successfully and its
-native rendering diagnostic passes; final user acceptance is recorded in
-`NOTES.md`. Work stops before Milestone 2 until the user approves.
-The user verified offline rendering, panel/window resizing, arrow-key
-navigation, and matching rendered thumbnails. Milestone 1 is ready for approval.
-See `NOTES.md` for observed results, image IDs, and failed attempts.
+Milestones 0, 1 and 2 are accepted. Milestone 3 is in progress; see
+[visual editor workflow](../docs/VISUAL_EDITOR.md) and `NOTES.md` for current
+commands, controls, verified results and remaining acceptance checks. Historical
+Milestone 1/2 setup sections below describe the original checkpoints.
 Run host commands in a normal terminal from the Lectern repository. Do not run
 Podman as root. Commands run by the desktop agent may need a narrowly approved
 exception to its command sandbox so Podman can use its own runtime/storage.
@@ -217,8 +215,8 @@ bash dev/cargo.sh test --locked
 ```
 
 The stage serves only embedded documents, CSS, scripts, and fonts through the
-`lectern://app/` scheme. There is no filesystem-serving endpoint or native edit
-bridge. Navigation/permission/download policies and the document CSP restrict
+`lectern://app/` scheme. There is no filesystem-serving endpoint. Milestone 3 adds a bounded typed
+edit-request bridge; Rust validates all state changes. Navigation/permission/download policies and the document CSP restrict
 the WebView; its network session is ephemeral and WebKit's process sandbox
 remains enabled. The stage's source files need not be present beside the built
 executable for rendering to work.
@@ -441,3 +439,10 @@ slides/math/thumbnails/positions match. Also try New/Open, Save As, a colliding
 name (must leave the other project intact), and cancelling an unsaved-change
 prompt. Report any terminal warnings, including when they occurred. Stop for user
 approval before Milestone 3.
+
+## 8. Milestone 3 visual editor
+
+See [Visual editor](../docs/VISUAL_EDITOR.md) for current controls, history limits,
+the native diagnostic, and the user acceptance checklist. Use the same offline
+build commands and separately approved host desktop launch described above.
+No additional dependency or host tool is required.

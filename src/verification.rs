@@ -186,3 +186,178 @@ pub fn run_switches(controller: &Rc<crate::project_ui::ProjectWindow>, failed: R
         glib::ControlFlow::Continue
     });
 }
+
+/// Native integration using the real inspector, DOM event handlers and bridge.
+/// Synthetic DOM events do not establish physical mouse/keyboard delivery.
+pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<Cell<bool>>) {
+    use webkit6::prelude::*;
+    use lectern::model::Content;
+    async fn wait(controller: &crate::project_ui::ProjectWindow) -> Result<(), String> {
+        for _ in 0..300 {
+            glib::timeout_future(Duration::from_millis(100)).await;
+            let workspace = controller.workspace.borrow();
+            if workspace.prepared.get() && workspace.stage.is_ready() { return Ok(()); }
+        }
+        Err("Editor did not become ready.".into())
+    }
+    async fn script(controller: &crate::project_ui::ProjectWindow, source: &str) -> Result<(), String> {
+        let view = controller.workspace.borrow().stage.view.clone();
+        view.call_async_javascript_function_future(source, None, None, Some("lectern://app/editor-check"))
+            .await.map_err(|error| error.to_string())?;
+        // Let ordered bridge messages reach the GTK main loop before inspecting state.
+        glib::timeout_future(Duration::from_millis(200)).await;
+        Ok(())
+    }
+    let controller = controller.clone();
+    glib::spawn_future_local(async move {
+        let result: Result<(), String> = async {
+            wait(&controller).await?;
+            let original = controller.deck_snapshot();
+            controller.workspace.borrow().inspector.add.emit_clicked();
+            wait(&controller).await?;
+            let created = controller.deck_snapshot();
+            created.slides[0].elements.last().ok_or("No added object")?;
+            if created.slides[0].elements.len() != original.slides[0].elements.len() + 1 { return Err("Add did not update the deck".into()); }
+            eprintln!("EDITOR CHECK: native Add created a validated text object");
+            {
+                let inspector = controller.workspace.borrow().inspector.clone();
+                inspector.text.buffer().set_text("**Milestone 3**\n*Visual editing* and `code`");
+                inspector.rect[0].set_value(91.125); inspector.rect[1].set_value(210.5);
+                inspector.font.set_value(30.0); inspector.color.set_text("#205040");
+                inspector.apply.emit_clicked();
+            }
+            wait(&controller).await?;
+            let inspected = controller.deck_snapshot();
+            let object = inspected.slides[0].elements.last().unwrap();
+            if object.rect.x != 91.125 || !matches!(&object.content, Content::Text { text, style } if text.starts_with("**Milestone 3**") && style.font_size == 30.0 && style.color == "#205040") {
+                return Err("Inspector properties differ from the model".into());
+            }
+            // Synthetic pointer events exercise scale conversion and the actual bridge.
+            script(&controller, r#"
+                const element = [...document.querySelectorAll('.element')].at(-1);
+                const paper = document.querySelector('.slide');
+                const scale = paper.getBoundingClientRect().width / paper.offsetWidth;
+                element.dispatchEvent(new PointerEvent('pointerdown', {bubbles:true, button:0, pointerId:71, clientX:100, clientY:100}));
+                paper.dispatchEvent(new PointerEvent('pointermove', {bubbles:true, pointerId:71, clientX:100+24*scale, clientY:100+18*scale}));
+                paper.dispatchEvent(new PointerEvent('pointerup', {bubbles:true, pointerId:71}));
+                return true;
+            "#).await?;
+            wait(&controller).await?;
+            let moved = controller.deck_snapshot();
+            let r = moved.slides[0].elements.last().unwrap().rect;
+            if (r.x - 115.125).abs() > 0.01 || (r.y - 228.5).abs() > 0.01 { return Err(format!("Drag conversion failed: {r:?}")); }
+            script(&controller, r#"
+                const handle = [...document.querySelectorAll('.resize-handle')].at(-1);
+                const paper = document.querySelector('.slide');
+                const scale = paper.getBoundingClientRect().width / paper.offsetWidth;
+                handle.dispatchEvent(new PointerEvent('pointerdown', {bubbles:true, button:0, pointerId:72, clientX:100, clientY:100}));
+                paper.dispatchEvent(new PointerEvent('pointermove', {bubbles:true, pointerId:72, clientX:100+40*scale, clientY:100+20*scale}));
+                paper.dispatchEvent(new PointerEvent('pointerup', {bubbles:true, pointerId:72}));
+                return true;
+            "#).await?;
+            wait(&controller).await?;
+            let resized = controller.deck_snapshot();
+            let r = resized.slides[0].elements.last().unwrap().rect;
+            if (r.width - 520.0).abs() > 0.01 || (r.height - 180.0).abs() > 0.01 { return Err(format!("Resize conversion failed: {r:?}")); }
+            script(&controller, r#"
+                const element = [...document.querySelectorAll('.element')].at(-1);
+                const paper = document.querySelector('.slide');
+                const geometry = () => ['left', 'top', 'width', 'height'].map(key => parseFloat(element.style[key])).join(',');
+                const before = geometry();
+                for (const [pointerId, delta, end] of [[74, 0.5, 'pointerup'], [75, 20, 'pointercancel']]) {
+                    element.dispatchEvent(new PointerEvent('pointerdown', {bubbles:true, button:0, pointerId, clientX:100, clientY:100}));
+                    paper.dispatchEvent(new PointerEvent('pointermove', {bubbles:true, pointerId, clientX:100+delta, clientY:100+delta}));
+                    paper.dispatchEvent(new PointerEvent(end, {bubbles:true, pointerId}));
+                }
+                if (geometry() !== before) throw new Error('Click jitter or cancelled drag changed geometry');
+                return true;
+            "#).await?;
+            if controller.deck_snapshot() != resized { return Err("Click jitter or cancelled drag mutated the deck".into()); }
+            eprintln!("EDITOR CHECK: inspector, scaled drag and resize reached the Rust model");
+            script(&controller, r#"
+                [...document.querySelectorAll('.text-element')].at(-1).dispatchEvent(new MouseEvent('dblclick', {bubbles:true}));
+                const input = document.querySelector('.direct-editor textarea');
+                if (!input) throw new Error('No direct text editor');
+                input.value = '**Direct edit** café <script>bad()</script>';
+                input.dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true}));
+                return true;
+            "#).await?;
+            if !controller.workspace.borrow().stage.editing.get() || controller.workspace.borrow().stage.index() != 0 {
+                return Err("Text editing did not protect navigation".into());
+            }
+            if controller.window.lookup_action("save").unwrap().is_enabled() { return Err("Save enabled with an uncommitted direct draft".into()); }
+            script(&controller, "document.querySelector('.direct-editor textarea').dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', ctrlKey:true, bubbles:true})); return true;").await?;
+            wait(&controller).await?;
+            let edited = controller.deck_snapshot();
+            if !matches!(&edited.slides[0].elements.last().unwrap().content, Content::Text { text, .. } if text == "**Direct edit** café <script>bad()</script>") {
+                return Err("Direct edit was not committed".into());
+            }
+            script(&controller, "if (!document.querySelector('.element.selected strong')) throw new Error('Missing Markdown preview'); if (document.querySelector('.element.selected script')) throw new Error('Unescaped HTML'); return true;").await?;
+            // Stale document messages must not change selection or state.
+            script(&controller, "window.webkit.messageHandlers.editor.postMessage(JSON.stringify({session:'stale',kind:'delete'})); return true;").await?;
+            if controller.deck_snapshot() != edited { return Err("Stale bridge message mutated the deck".into()); }
+            controller.window.lookup_action("undo").unwrap().activate(None);
+            wait(&controller).await?;
+            if controller.deck_snapshot() != resized { return Err("Undo differs from the pre-edit deck".into()); }
+            controller.window.lookup_action("redo").unwrap().activate(None);
+            wait(&controller).await?;
+            if controller.deck_snapshot() != edited { return Err("Redo differs from the edited deck".into()); }
+            // Add-slide uses a rebuilt native list and the same renderer; undo it.
+            let add_slide = controller.workspace.borrow().inspector.add_slide.clone();
+            add_slide.emit_clicked();
+            wait(&controller).await?;
+            if controller.deck_snapshot().slides.len() != edited.slides.len() + 1
+                || controller.workspace.borrow().stage.index() != edited.slides.len() {
+                return Err("Add slide did not select the appended blank slide".into());
+            }
+            controller.window.lookup_action("undo").unwrap().activate(None);
+            wait(&controller).await?;
+            if controller.deck_snapshot() != edited { return Err("Undo slide creation changed other content".into()); }
+            // Arrange the diagnostic text in unused space for the review capture.
+            { let workspace = controller.workspace.borrow(); workspace.slides.select_row(workspace.slides.row_at_index(0).as_ref()); }
+            wait(&controller).await?;
+            script(&controller, r#"
+                const element = [...document.querySelectorAll('.element')].at(-1);
+                element.dispatchEvent(new PointerEvent('pointerdown', {bubbles:true, button:0, pointerId:73, clientX:100, clientY:100}));
+                document.querySelector('.slide').dispatchEvent(new PointerEvent('pointerup', {bubbles:true, pointerId:73}));
+                return true;
+            "#).await?;
+            {
+                let inspector = controller.workspace.borrow().inspector.clone();
+                inspector.rect[0].set_value(80.0); inspector.rect[1].set_value(620.0);
+                inspector.rect[2].set_value(1100.0); inspector.rect[3].set_value(60.0);
+                inspector.font.set_value(24.0); inspector.apply.emit_clicked();
+            }
+            wait(&controller).await?;
+            eprintln!("EDITOR CHECK: add-slide selection, cross-slide undo and preview refresh passed");
+            // The same atomic persistence used by native Save, reopened in a fresh process.
+            let parent = std::path::Path::new(".cache");
+            let mut deck = controller.deck_snapshot();
+            deck.title = format!("milestone3-check-{}", lectern::model::new_id());
+            let saved = lectern::project::create_named(parent, &deck)?;
+            let reopened = lectern::project::load(&saved.location.directory)?;
+            if reopened.deck != deck { return Err("Editor save/reopen differs".into()); }
+            let checked = std::process::Command::new(std::env::current_exe().map_err(|error| error.to_string())?)
+                .arg("--check-project").arg(&saved.location.directory).output().map_err(|error| error.to_string())?;
+            if !checked.status.success() { return Err("Fresh-process validation failed".into()); }
+            eprintln!("EDITOR CHECK: direct text, literal HTML, stale-message rejection, undo/redo and fresh-process reopen passed; fixture {}", saved.location.directory.display());
+            let workspace = controller.workspace.borrow().clone();
+            // Full model-to-DOM geometry verification after redo/reload.
+            let (sender, receiver) = std::sync::mpsc::channel();
+            workspace.stage.verify(move |result| { let _ = sender.send(result); });
+            let mut verified = false;
+            for _ in 0..100 {
+                if let Ok(result) = receiver.try_recv() { result?; verified = true; break; }
+                glib::timeout_future(Duration::from_millis(100)).await;
+            }
+            if !verified { return Err("Geometry verification timed out".into()); }
+            snapshot(&controller.window, "milestone3")?;
+            Ok(())
+        }.await;
+        match result {
+            Ok(()) => { failed.set(false); eprintln!("EDITOR CHECK PASSED"); }
+            Err(error) => eprintln!("EDITOR CHECK FAILED: {error}"),
+        }
+        controller.finish_diagnostic();
+    });
+}

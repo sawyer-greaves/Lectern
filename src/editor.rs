@@ -1,0 +1,70 @@
+//! Validated edits and bounded session history; saved decks contain no history.
+use std::collections::VecDeque;
+use crate::model::{Deck, Operation};
+
+#[derive(Default)]
+pub struct History {
+    undo: VecDeque<Deck>,
+    redo: VecDeque<Deck>,
+}
+impl History {
+    // A single large deck can exceed the budget; retain at most that one entry.
+    fn trim(stack: &mut VecDeque<Deck>) {
+        while stack.len() > 50 || (stack.len() > 1 && stack.iter()
+            .map(|deck| serde_json::to_vec(deck).map_or(0, |bytes| bytes.len())).sum::<usize>() > 16 * 1024 * 1024) {
+            stack.pop_front();
+        }
+    }
+    pub fn apply(&mut self, deck: &mut Deck, operation: Operation) -> Result<bool, String> {
+        let mut candidate = deck.clone();
+        candidate.apply(operation)?;
+        if candidate == *deck { return Ok(false); }
+        self.undo.push_back(std::mem::replace(deck, candidate));
+        Self::trim(&mut self.undo);
+        self.redo.clear();
+        Ok(true)
+    }
+    pub fn rebase_title(&mut self, title: &str) {
+        for deck in self.undo.iter_mut().chain(self.redo.iter_mut()) { deck.title = title.into(); }
+    }
+    pub fn can_undo(&self) -> bool { !self.undo.is_empty() }
+    pub fn can_redo(&self) -> bool { !self.redo.is_empty() }
+    pub fn undo(&mut self, deck: &mut Deck) -> bool {
+        let Some(previous) = self.undo.pop_back() else { return false; };
+        self.redo.push_back(std::mem::replace(deck, previous));
+        Self::trim(&mut self.redo);
+        true
+    }
+    pub fn redo(&mut self, deck: &mut Deck) -> bool {
+        let Some(next) = self.redo.pop_back() else { return false; };
+        self.undo.push_back(std::mem::replace(deck, next));
+        Self::trim(&mut self.undo);
+        true
+    }
+}
+
+/// Only these messages may cross the stage boundary. Unknown fields fail closed.
+#[derive(Debug)]
+pub struct Message { pub session: String, pub request: Request }
+#[derive(Debug, serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Request {
+    Select { id: Option<String> },
+    Rect { id: String, rect: crate::model::Rect },
+    Text { id: String, text: String },
+    Editing { active: bool },
+    Undo, Redo, Delete, Previous, Next,
+}
+pub fn parse_message(value: &str) -> Result<Message, String> {
+    if value.len() > 650_000 { return Err("Editor message is too large.".into()); }
+    let invalid = || "Invalid editor request.".to_string();
+    let mut fields = serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(value).map_err(|_| invalid())?;
+    let session = fields.remove("session").and_then(|value| value.as_str().map(str::to_owned))
+        .filter(|value| !value.is_empty() && value.len() <= 128).ok_or_else(invalid)?;
+    if fields.get("kind").and_then(|value| value.as_str()).is_some_and(|kind|
+        ["undo", "redo", "delete", "previous", "next"].contains(&kind)) && fields.len() != 1 {
+        return Err(invalid());
+    }
+    let request = serde_json::from_value(serde_json::Value::Object(fields)).map_err(|_| invalid())?;
+    Ok(Message { session, request })
+}

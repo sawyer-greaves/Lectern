@@ -35,11 +35,11 @@ fn route(uri: &str, count: usize) -> Option<Route<'_>> {
     Some(Route::Asset(path, mime))
 }
 
-fn respond(request: &webkit6::URISchemeRequest, deck: &Deck) {
+fn respond(request: &webkit6::URISchemeRequest, deck: &Deck, session: &str) {
     let uri = request.uri().unwrap_or_default();
     let result = match route(&uri, deck.slides.len()) {
         Some(Route::Slide(index)) => render::document(deck, index)
-            .map(|html| (glib::Bytes::from_owned(html.into_bytes()), "text/html")),
+            .map(|html| (glib::Bytes::from_owned(html.replace("class=\"slide\"", &format!("class=\"slide\" data-session=\"{session}\"")).into_bytes()), "text/html")),
         Some(Route::Asset(path, mime)) => gio::resources_lookup_data(
             &format!("/org/lectern/app/{path}"), gio::ResourceLookupFlags::NONE,
         ).ok().map(|bytes| (bytes, mime)),
@@ -56,6 +56,11 @@ fn respond(request: &webkit6::URISchemeRequest, deck: &Deck) {
 #[derive(Clone)]
 pub struct Stage {
     pub view: webkit6::WebView,
+    pub editing: Rc<Cell<bool>>,
+    pub selection: Rc<RefCell<Option<String>>>,
+    enabled: Rc<Cell<bool>>,
+    session: Rc<RefCell<String>>,
+    handler: Rc<RefCell<Option<Rc<dyn Fn(lectern::editor::Request)>>>>,
     selected: Rc<Cell<usize>>,
     ready: Rc<Cell<bool>>,
     failed: Rc<Cell<bool>>,
@@ -69,14 +74,16 @@ impl Stage {
     pub fn new(status: &gtk::Label, deck: Rc<RefCell<Deck>>) -> Self {
         let context = webkit6::WebContext::new();
         let content = deck.clone();
-        context.register_uri_scheme("lectern", move |request| respond(request, &content.borrow()));
+        let session = Rc::new(RefCell::new(lectern::model::new_id()));
+        let resource_session = session.clone();
+        context.register_uri_scheme("lectern", move |request| respond(request, &content.borrow(), &resource_session.borrow()));
         if let Some(security) = context.security_manager() {
             security.register_uri_scheme_as_secure("lectern");
             security.register_uri_scheme_as_cors_enabled("lectern");
             security.register_uri_scheme_as_display_isolated("lectern");
         }
-        let session = webkit6::NetworkSession::new_ephemeral();
-        session.connect_download_started(|_, download| download.cancel());
+        let network_session = webkit6::NetworkSession::new_ephemeral();
+        network_session.connect_download_started(|_, download| download.cancel());
         let settings = webkit6::Settings::builder()
             .enable_javascript(true)
             .allow_file_access_from_file_urls(false)
@@ -91,8 +98,10 @@ impl Stage {
             .javascript_can_access_clipboard(false)
             .javascript_can_open_windows_automatically(false)
             .build();
-        let view = webkit6::WebView::builder()
-            .web_context(&context).network_session(&session).settings(&settings)
+        let manager = webkit6::UserContentManager::new();
+        assert!(manager.register_script_message_handler("editor", None));
+        let view = webkit6::WebView::builder().user_content_manager(&manager)
+            .web_context(&context).network_session(&network_session).settings(&settings)
             .hexpand(true).vexpand(true).build();
         view.set_background_color(&gdk::RGBA::new(0.0, 0.0, 0.0, 0.0));
         view.connect_permission_request(|_, request| { request.deny(); true });
@@ -122,28 +131,51 @@ impl Stage {
         view.connect_resource_load_started(move |_, _, request| {
             if let Some(uri) = request.uri() { observed.borrow_mut().insert(uri.to_string()); }
         });
-        let stage = Self { view, selected, ready, failed, epoch: Rc::new(Cell::new(0)), requests, status: status.clone(), deck };
+        let stage = Self { view, editing: Rc::new(Cell::new(false)), selection: Rc::new(RefCell::new(None)),
+            enabled: Rc::new(Cell::new(false)), session, handler: Rc::new(RefCell::new(None)), selected, ready, failed, epoch: Rc::new(Cell::new(0)), requests, status: status.clone(), deck };
+        let weak_view = stage.view.downgrade();
+        let session = stage.session.clone();
+        let handler = stage.handler.clone();
+        manager.connect_script_message_received(Some("editor"), move |_, value| {
+            let Some(view) = weak_view.upgrade() else { return; };
+            if !view.uri().is_some_and(|uri| uri.starts_with("lectern://app/slides/")) || !value.is_string() { return; }
+            let Ok(message) = lectern::editor::parse_message(&value.to_str()) else { return; };
+            if message.session != *session.borrow() { return; }
+            let callback = handler.borrow().clone();
+            if let Some(callback) = callback { callback(message.request); }
+        });
         let status = stage.status.clone();
         let ready = stage.ready.clone();
         let failed = stage.failed.clone();
         let epoch = stage.epoch.clone();
+        let selection = stage.selection.clone();
+        let enabled = stage.enabled.clone();
+        let session = stage.session.clone();
         stage.view.connect_load_changed(move |view, event| {
             if event != webkit6::LoadEvent::Finished { return; }
+            let enabled = enabled.clone();
+            let selection = selection.clone();
             let status = status.clone();
             let ready = ready.clone();
             let failed = failed.clone();
             let expected_epoch = epoch.get();
             let epoch = epoch.clone();
             let expected_uri = view.uri();
+            let expected_session = session.borrow().clone();
+            let session = session.clone();
             let weak = view.downgrade();
             view.call_async_javascript_function(
                 "await window.slideReady; return document.documentElement.dataset.renderState === 'ready';",
                 None, None, Some("lectern://app/readiness"), gio::Cancellable::NONE,
                 move |result| {
                     let Some(view) = weak.upgrade() else { return; };
-                    if view.uri() != expected_uri || epoch.get() != expected_epoch { return; }
+                    if view.uri() != expected_uri || epoch.get() != expected_epoch || *session.borrow() != expected_session { return; }
                     match result {
-                        Ok(value) if value.to_boolean() => { ready.set(true); status.set_label("Ready"); }
+                        Ok(value) if value.to_boolean() => {
+                            ready.set(true); status.set_label("Ready");
+                            let id = serde_json::to_string(&*selection.borrow()).unwrap();
+                            view.evaluate_javascript(&format!("window.editorSelect({id}); window.editorEnabled = {}", enabled.get()), None, None, gio::Cancellable::NONE, |_| {});
+                        }
                         other => {
                             failed.set(true);
                             status.set_label("Slide could not be rendered");
@@ -173,10 +205,22 @@ impl Stage {
         stage
     }
 
+    pub fn set_handler(&self, handler: impl Fn(lectern::editor::Request) + 'static) {
+        *self.handler.borrow_mut() = Some(Rc::new(handler));
+    }
+    pub fn set_editing_enabled(&self, enabled: bool) {
+        self.enabled.set(enabled);
+        self.view.evaluate_javascript(&format!("window.editorEnabled = {enabled}"), None, None, gio::Cancellable::NONE, |_| {});
+    }
+    pub fn index(&self) -> usize { self.selected.get() }
+    pub fn reload(&self) { self.show(self.index()); }
+
     pub fn status(&self) -> gtk::Label { self.status.clone() }
     pub fn epoch(&self) -> u64 { self.epoch.get() }
 
     pub fn begin_document(&self) {
+        self.selection.borrow_mut().take();
+        self.editing.set(false);
         self.epoch.set(self.epoch.get().wrapping_add(1));
         self.view.stop_loading();
         self.ready.set(false);
@@ -185,6 +229,9 @@ impl Stage {
 
     pub fn show(&self, index: usize) -> bool {
         if index >= self.deck.borrow().slides.len() { return false; }
+        if self.selected.get() != index { self.selection.borrow_mut().take(); }
+        self.editing.set(false);
+        *self.session.borrow_mut() = lectern::model::new_id();
         self.selected.set(index);
         self.ready.set(false);
         self.failed.set(false);
@@ -196,6 +243,35 @@ impl Stage {
 
     pub fn is_ready(&self) -> bool { self.ready.get() }
     pub fn has_failed(&self) -> bool { self.failed.get() }
+
+    /// Refresh the edited slide's derived preview, excluding editing affordances.
+    pub fn refresh_preview(&self, picture: gtk::Picture, done: impl FnOnce() + 'static) {
+        let stage = self.clone();
+        let session = self.session.borrow().clone();
+        let mut ticks = 0;
+        let mut done = Some(done);
+        glib::timeout_add_local(std::time::Duration::from_millis(100), move || {
+            ticks += 1;
+            if *stage.session.borrow() != session || ticks > 100 || stage.has_failed() {
+                if let Some(done) = done.take() { done(); }
+                return glib::ControlFlow::Break;
+            }
+            if !stage.is_ready() { return glib::ControlFlow::Continue; }
+            let done = done.take().unwrap();
+            let capture = stage.clone();
+            let picture = picture.clone();
+            let session = session.clone();
+            stage.view.call_async_javascript_function(
+                "document.body.classList.add('capturing'); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return true;",
+                None, None, None, gio::Cancellable::NONE, move |result| {
+                    if *capture.session.borrow() != session { done(); return; }
+                    if result.is_ok() { if let Ok(texture) = capture.thumbnail() { picture.set_paintable(Some(&texture)); } }
+                    capture.view.evaluate_javascript("document.body.classList.remove('capturing')", None, None, gio::Cancellable::NONE, |_| {});
+                    done();
+                });
+            glib::ControlFlow::Break
+        });
+    }
 
     /// Crop the actual rendered paper and cache a fixed 16:9 preview texture.
     pub fn thumbnail(&self) -> Result<gdk::Texture, String> {
@@ -220,7 +296,7 @@ impl Stage {
         Ok(renderer.render_texture(&node, Some(&dimensions)))
     }
 
-    /// Fixed native diagnostic, never an imported script or JavaScript edit bridge.
+    /// Fixed native diagnostic, never an imported script.
     pub fn verify(&self, callback: impl FnOnce(Result<String, String>) + 'static) {
         let requests = self.requests.clone();
         let data = self.deck.borrow();

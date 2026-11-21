@@ -4,11 +4,11 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 
 ## Current authorization
 
-- Milestones 0 and 1 were accepted on 2026-11-20. Work on Milestone 2 only:
-  the versioned Rust deck model, validation, project save/load, and round-trip
-  acceptance checks. Stop for testing and approval before Milestone 3.
-  Software installation and
-  desktop integration remain subject to manual approval.
+- Milestones 0, 1 and 2 were accepted by the user on 2026-11-21.
+  Work on Milestone 3: selection, drag/resize, inspector, Markdown-like
+  preview, direct text editing and basic undo/redo. Stop for testing and
+  approval before Milestone 4. Software installation and desktop integration
+  remain subject to manual approval.
 - On 2026-11-20 the user approved the Milestone 0 file plan and rootless Podman
   approach. Software installation and desktop integration still require manual
   approval. Do not request the already granted file-plan approval again.

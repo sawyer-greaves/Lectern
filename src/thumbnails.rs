@@ -32,6 +32,7 @@ pub fn prepare(stage: &Stage, pictures: Vec<gtk::Picture>, list: &gtk::ListBox,
             list.set_sensitive(true);
             return glib::ControlFlow::Break;
         }
+        if stage.index() != index { stage.show(index); return glib::ControlFlow::Continue; }
         if stage.has_failed() {
             eprintln!("Slide {} could not be previewed", index + 1);
             next.set(index + 1);
@@ -45,6 +46,7 @@ pub fn prepare(stage: &Stage, pictures: Vec<gtk::Picture>, list: &gtk::ListBox,
         let next = next.clone();
         let busy = busy.clone();
         let count = pictures.len();
+        let list = list.clone();
         stage.verify(move |ready| {
             if capture.epoch() != epoch { return; }
             let result = ready.and_then(|_| capture.thumbnail());
@@ -54,7 +56,7 @@ pub fn prepare(stage: &Stage, pictures: Vec<gtk::Picture>, list: &gtk::ListBox,
             }
             next.set(index + 1);
             busy.set(false);
-            capture.show(if index + 1 < count { index + 1 } else { 0 });
+            capture.show(if index + 1 < count { index + 1 } else { list.selected_row().map_or(0, |row| row.index().max(0) as usize) });
         });
         glib::ControlFlow::Continue
     });

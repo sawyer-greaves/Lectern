@@ -1,6 +1,6 @@
 # Academic Presentation App — AI Agent Handoff
 
-**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestone 2 implemented; user acceptance pending
+**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–2 accepted; Milestone 3 implemented, acceptance pending
 
 > **AI agent:** Read this specification before acting. The user is an academic and a first-time app developer. Start with **Milestone 0 only**. Explain changes and request approval before installing software, writing code, or modifying the system. Stop after each milestone for user testing and approval.
 
@@ -179,3 +179,11 @@ Keep schema-1 project compatibility. Check repeated New/Open without recreating
 the WebKit renderer, and investigate the reported D-Bus shutdown warnings without
 silencing warnings or changing sandbox/system settings. Milestone 2 acceptance
 is still pending; do not start Milestone 3.
+
+## 14. Milestone 3 authorization — 2026-11-21
+
+The user confirmed that Milestones 0, 1 and 2 are implemented and accepted,
+and explicitly requested Milestone 3. This supersedes earlier milestone stop
+instructions. Implement the visual editor and stop for user testing and
+approval before Milestone 4. Existing container/Git authorization continues;
+software installation and desktop integration still require manual approval.

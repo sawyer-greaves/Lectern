@@ -7,6 +7,29 @@ pub fn escape(text: &str) -> String {
         .replace('"', "&quot;").replace('\'', "&#39;")
 }
 
+/// Deliberately small syntax: **bold**, *italic*, `code`, and newlines.
+/// Raw HTML and links stay literal. Unmatched delimiters stay literal too.
+pub fn markdown(source: &str) -> String {
+    let mut result = String::new();
+    let mut rest = source;
+    while !rest.is_empty() {
+        let marker = ["**", "*", "`"].into_iter().find(|marker| rest.starts_with(marker));
+        if let Some(marker) = marker {
+            if let Some(end) = rest[marker.len()..].find(marker).filter(|end| *end > 0) {
+                let content = &rest[marker.len()..marker.len() + end];
+                let tag = match marker { "**" => "strong", "*" => "em", _ => "code" };
+                result.push_str(&format!("<{tag}>{}</{tag}>", escape(content)));
+                rest = &rest[marker.len() * 2 + end..];
+                continue;
+            }
+        }
+        let ch = rest.chars().next().unwrap();
+        result.push_str(&escape(&ch.to_string()));
+        rest = &rest[ch.len_utf8()..];
+    }
+    result
+}
+
 pub fn document(deck: &Deck, index: usize) -> Option<String> {
     deck.validate().ok()?;
     let slide = deck.slides.get(index)?;
@@ -28,9 +51,9 @@ pub fn document(deck: &Deck, index: usize) -> Option<String> {
         match &element.content {
             Content::Text { text, style } => {
                 let align = match style.align { Alignment::Left => "left", Alignment::Center => "center", Alignment::Right => "right" };
-                write!(body, "<div class=\"text-element\" style=\"font-size:{}px;font-weight:{};color:{};line-height:{};letter-spacing:{}px;text-align:{align};font-style:{}\">{}</div>",
-                    style.font_size, style.weight, style.color, style.line_height, style.letter_spacing,
-                    if style.italic { "italic" } else { "normal" }, escape(text)).ok()?;
+                write!(body, "<div class=\"text-element\" data-source=\"{}\" style=\"font-size:{}px;font-weight:{};color:{};line-height:{};letter-spacing:{}px;text-align:{align};font-style:{}\">{}</div>",
+                    escape(text), style.font_size, style.weight, style.color, style.line_height, style.letter_spacing,
+                    if style.italic { "italic" } else { "normal" }, markdown(text)).ok()?;
             }
             Content::Math { latex, caption, style } => {
                 write!(body, "<section class=\"math-element {}\" style=\"color:{}\"><div data-equation=\"{}\" style=\"font-size:{}px\"></div><p>{}</p></section>",

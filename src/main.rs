@@ -3,6 +3,7 @@ use adw::{gio, gtk};
 use std::{cell::{Cell, RefCell}, rc::Rc};
 
 mod stage;
+mod inspector;
 mod project_ui;
 mod workspace;
 mod verification;
@@ -50,7 +51,9 @@ fn main() -> adw::glib::ExitCode {
             lectern::project::load(std::path::Path::new(&path)).expect("Load verification project"));
         let controller = project_ui::ProjectWindow::new(app, initial);
         if verify {
-            if std::env::var_os("LECTERN_VERIFY_SWITCHES").is_some() {
+            if std::env::var_os("LECTERN_VERIFY_EDITOR").is_some() {
+                verification::run_editor(&controller, check_result.clone());
+            } else if std::env::var_os("LECTERN_VERIFY_SWITCHES").is_some() {
                 verification::run_switches(&controller, check_result.clone());
             } else {
                 verification::run(&controller.window, controller.workspace.borrow().clone(), check_result.clone());

@@ -32,10 +32,9 @@ pub fn install(window: &adw::ApplicationWindow, slides: &gtk::ListBox, prepared:
         if !prepared.get() { return glib::Propagation::Proceed; }
         let Some(window) = weak.upgrade() else { return glib::Propagation::Proceed; };
         if gtk::prelude::RootExt::focus(&window).is_some_and(|widget|
-            widget.is::<gtk::Editable>() || widget.is::<gtk::TextView>()) {
+            widget.is::<gtk::Editable>() || widget.is::<gtk::TextView>() || widget.is::<webkit6::WebView>()) {
             return glib::Propagation::Proceed;
         }
-        // Milestone 3 must also gate viewer shortcuts while canvas text is being edited.
         select(&slides, key, modifiers, count)
     });
     window.add_controller(keys.clone());

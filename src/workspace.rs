@@ -10,6 +10,7 @@ pub struct Workspace {
     pub slides: gtk::ListBox,
     pub stage: Stage,
     pub previews: Vec<gtk::Picture>,
+    pub inspector: crate::inspector::Inspector,
     pub prepared: Rc<Cell<bool>>,
 }
 
@@ -64,49 +65,15 @@ fn slide_list(deck: &Deck) -> (gtk::Box, gtk::ListBox, Vec<gtk::Picture>) {
     (panel, list, pictures)
 }
 
-fn inspector(deck: &Deck) -> (gtk::Box, gtk::Label) {
-    let panel = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    panel.add_css_class("inspector-panel");
-    panel.set_size_request(232, -1);
-    panel.append(&heading("Inspector"));
-    let body = gtk::Box::new(gtk::Orientation::Vertical, 20);
-    body.add_css_class("inspector-content");
-    let group = adw::PreferencesGroup::new();
-    group.set_title("Slide");
-    let title = gtk::Label::new(Some(&deck.slides[0].title));
-    title.set_wrap(true);
-    title.set_xalign(0.0);
-    title.add_css_class("heading");
-    body.append(&title);
-    let format = adw::ActionRow::builder().title("Format").subtitle("Widescreen · 16:9").build();
-    group.add(&format);
-    let size = adw::ActionRow::builder().title("Dimensions").subtitle(format!("{} × {}", deck.dimensions.width, deck.dimensions.height)).build();
-    group.add(&size);
-    body.append(&group);
-    let placeholder = gtk::Box::new(gtk::Orientation::Vertical, 10);
-    placeholder.add_css_class("inspector-placeholder");
-    placeholder.append(&gtk::Image::from_icon_name("edit-select-all-symbolic"));
-    let empty = gtk::Label::new(Some("No object selected"));
-    empty.add_css_class("heading");
-    placeholder.append(&empty);
-    let detail = gtk::Label::new(Some("Object properties will appear here."));
-    detail.set_wrap(true);
-    detail.set_justify(gtk::Justification::Center);
-    detail.add_css_class("dim-label");
-    placeholder.append(&detail);
-    body.append(&placeholder);
-    let scroll = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never)
-        .vexpand(true).child(&body).build();
-    panel.append(&scroll);
-    (panel, title)
-}
-
 impl Workspace {
     pub fn new(deck: Rc<RefCell<Deck>>) -> Self { Self::with_stage(deck, None) }
 
     pub fn with_stage(deck: Rc<RefCell<Deck>>, existing: Option<Stage>) -> Self {
         let (left, slides, previews) = slide_list(&deck.borrow());
-        let (right, inspected_title) = inspector(&deck.borrow());
+        let inspector = crate::inspector::Inspector::new();
+        let right = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never)
+            .child(&inspector.root).width_request(250).build();
+        right.add_css_class("inspector-panel");
         let status = existing.as_ref().map(Stage::status).unwrap_or_else(|| gtk::Label::new(Some("Loading slide…")));
         if let Some(parent) = status.parent().and_then(|parent| parent.downcast::<gtk::Box>().ok()) {
             parent.remove(&status);
@@ -156,18 +123,19 @@ impl Workspace {
         root.set_shrink_end_child(false);
         root.set_position(244);
         let selected_stage = stage.clone();
+        let inspected = inspector.clone();
         slides.connect_row_selected(move |_, row| {
             let Some(index) = row.and_then(|row| usize::try_from(row.index()).ok()) else { return; };
             let data = deck.borrow();
-            let Some(slide) = data.slides.get(index) else { return; };
+            if data.slides.get(index).is_none() { return; }
             if selected_stage.show(index) {
                 counter.set_label(&format!("Slide {} of {}", index + 1, data.slides.len()));
-                inspected_title.set_label(&slide.title);
+                inspected.show(None);
             }
         });
         slides.select_row(slides.row_at_index(0).as_ref());
         let prepared = Rc::new(Cell::new(false));
         crate::thumbnails::prepare(&stage, previews.clone(), &slides, &cover, prepared.clone());
-        Self { root, inner, slides, stage, previews, prepared }
+        Self { root, inner, slides, stage, previews, prepared, inspector }
     }
 }

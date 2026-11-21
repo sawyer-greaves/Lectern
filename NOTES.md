@@ -1,7 +1,7 @@
 # Lectern development notes
 
-`SPEC.md` is authoritative. Status: **Milestones 0 and 1 approved; Milestone 2
-in progress**.
+`SPEC.md` is authoritative. Status: **Milestones 0, 1 and 2 accepted;
+Milestone 3 implemented, user acceptance pending**.
 Build-container isolation is verified; the desktop chat retains
 broader read access as recorded in `SPEC.md` section 10.
 Dates use the user's America/Denver timezone.
@@ -822,3 +822,105 @@ after the explicit-unlock fix: all passed, including immediate reacquisition,
 fresh-process reopen and folder rename cases. `git diff --check` passed. Asked
 the user to retest first Save, real folder rename on Save, fresh reopen, repeated
 New/Open and any terminal warnings. User acceptance remains pending.
+
+## 2026-11-21 — Milestone 3 authorized and visual editor implementation
+
+The user confirmed Milestones 0, 1 and 2 are implemented and accepted and
+explicitly requested Milestone 3. Updated AGENTS.md and SPEC.md section 14;
+older pending-acceptance entries above remain historical observations.
+Software installation and desktop integration still need separate approval.
+
+Implemented explicit validated Add/Remove/Replace/SetRect/SetText/SetTextStyle
+and AddSlide operations, keeping schema 1 compatible. History retains up to
+50 snapshots and a 16 MiB serialized snapshot budget per undo/redo stack
+(retaining one larger snapshot when necessary). Failed and no-op operations
+leave history unchanged; new edits clear redo. History is session-only and
+survives saves, with saved-state comparison for the unsaved marker. Project
+renames are outside object undo; snapshot titles follow Rename/Save.
+
+Added the typed bounded WebKit editing channel. It accepts only known requests,
+checks a fresh per-load token, and validates element IDs and candidate decks in
+Rust. There is no filesystem/network/eval endpoint. CSP, embedded resources,
+ephemeral session and WebKit sandbox remain. Added safe small Markdown preview
+(**bold**, *italic*, `code`, newlines); HTML and links remain literal. Existing
+text is interpreted with this small syntax; the persisted source is unchanged.
+
+The initial offline test attempt was blocked by the chat sandbox's read-only
+Podman runtime path. Reran with the normal narrow tool escalation; no sandbox
+bypass or new installation was used. The first compile caught a shadowed
+NetworkSession variable. The first bridge test caught Serde flatten/unknown-field
+behavior, and the next caught unit-variant extra fields being accepted. Replaced
+flatten parsing with an explicit bounded envelope and strict unit-field check.
+Subsequent `bash dev/cargo.sh test --locked` passed all 25 tests (7 existing unit,
+13 existing storage integration, 5 editor integration). New tests cover the
+create/edit/move/resize/delete/undo/redo/save/reopen path, fresh-process validation,
+invalid/no-op edits, redo branching, history bounds, Unicode, escaped HTML and
+strict bridge input. `bash dev/cargo.sh build --locked` completed without
+warnings. `git diff --check` and `node --check assets/stage/stage.js` passed.
+Small final changes and the native diagnostic still need verification below.
+
+No dependencies, host packages, desktop launchers, settings or file associations
+were added. The cleanup tool remains unchanged because no host tool was added.
+
+### Final Milestone 3 verification (observed)
+
+Tightened preview synchronization: after an edit, document/canvas navigation
+waits for its refreshed thumbnail, excluding selection handles from the cached
+image. Undo/redo rebuild all derived previews with the existing renderer and
+restore the selected slide where possible. Added a three-pixel drag threshold
+and cancellation restoration to preserve double-click editing under mouse jitter.
+Direct-source editing uses explicit Apply/Cancel; while it is open, slide
+selection and document actions are disabled to protect the uncommitted draft.
+Inspector property fields likewise need Apply; changing selection replaces those
+drafts. These boundaries are documented in docs/VISUAL_EDITOR.md.
+
+The final offline `bash dev/cargo.sh test --locked` passed all 25 Rust tests;
+subsequent changes were the small JavaScript drag threshold and diagnostic
+coverage. `bash dev/cargo.sh build --locked` after the final changes completed
+without warnings. `git diff --check` and `node --check assets/stage/stage.js`
+passed. No dependency fetch or installation occurred.
+
+After separate manual desktop command approvals, executed:
+
+```bash
+G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 ./target/debug/lectern
+G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_SWITCHES=1 LECTERN_VERIFY_PROJECT=.cache/milestone2-roundtrip ./target/debug/lectern
+```
+
+The final editor run exited zero with EDITOR CHECK PASSED. It used actual native
+Add/Apply buttons, synthetic DOM pointer events through the canvas handlers and
+typed bridge, and checked Rust data after scaled drag/resize. It also verified
+that click jitter and cancelled drags preserve geometry, direct editing protects
+navigation/save until Apply, Markdown previews and literal HTML work, stale
+messages cannot mutate state, undo/redo restore exact deck snapshots, and adding
+a blank slide selects it and can be undone from that slide. Atomic storage
+reopened the edited deck exactly, and a fresh process accepted the saved project.
+The diagnostic invokes the same storage functions as Save without selecting
+native file dialogs; physical input and manual Save remain user checks.
+
+Final ignored fixture:
+`.cache/milestone3-check-b7760667-c74a-430f-826f-3ac5fe4da105`.
+The model-to-DOM geometry/resource check passed after editing. Reviewed the
+fresh `.cache/screenshots/milestone3.png`: the selected text box, exact inspector
+properties, literal script text, Markdown emphasis, cached overview and original
+math/diagram render correctly, without clipped controls. Earlier diagnostic
+captures intentionally placed the new object over sample text; the final test
+arranges it in unused slide space for the review capture.
+
+The lifecycle run exited zero after three New/Open cycles, using the same
+WebView throughout and checking model geometry, equations, fonts and internal
+resources for each blank/sample transition. No GTK criticals or D-Bus warnings
+appeared in these runs. No warning filters or security/system changes were used.
+
+Files: authorization/status docs; src/model.rs and the new src/editor.rs core;
+src/render.rs, src/stage.rs, assets/stage/stage.js and stage.css; the new native
+src/inspector.rs plus workspace/controller/navigation/thumbnail wiring and
+src/main.rs/src/lib.rs; src/verification.rs; tests/editor.rs; and
+new docs/VISUAL_EDITOR.md with dev/README.md links and current commands.
+Cargo manifests, dependencies, project schema and cleanup tooling are unchanged.
+
+Milestone 3 is implemented and ready for user testing, not yet accepted. Follow
+the create/edit/move/resize/undo/save/restart/reopen checklist in
+`docs/VISUAL_EDITOR.md`. Optional snapping/guides remain unimplemented; object
+editing is basic and uses an explicit source Apply step. Do not begin Milestone 4
+before acceptance. No release publishing is authorized.

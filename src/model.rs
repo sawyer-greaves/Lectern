@@ -115,6 +115,13 @@ pub enum AssetSource { Project { path: String }, External { path: String } }
 
 #[derive(Clone, Debug)]
 pub enum Operation {
+    Replace { slide_id: String, element: Element },
+    Add { slide_id: String, element: Element },
+    Remove { slide_id: String, element_id: String },
+    SetRect { slide_id: String, element_id: String, rect: Rect },
+    SetText { slide_id: String, element_id: String, text: String },
+    SetTextStyle { slide_id: String, element_id: String, style: TextStyle },
+    AddSlide { slide: Slide },
     Move { slide_id: String, element_id: String, x: f64, y: f64 },
     Resize { slide_id: String, element_id: String, width: f64, height: f64 },
 }
@@ -235,15 +242,46 @@ impl Deck {
 
     pub fn apply(&mut self, operation: Operation) -> Result<(), String> {
         let mut candidate = self.clone();
-        let (slide_id, element_id) = match &operation {
-            Operation::Move { slide_id, element_id, .. } | Operation::Resize { slide_id, element_id, .. } => (slide_id, element_id),
-        };
-        let element = candidate.slides.iter_mut().find(|slide| &slide.id == slide_id)
-            .and_then(|slide| slide.elements.iter_mut().find(|element| &element.id == element_id))
-            .ok_or("The element no longer exists.")?;
         match operation {
-            Operation::Move { x, y, .. } => { element.rect.x = x; element.rect.y = y; }
-            Operation::Resize { width, height, .. } => { element.rect.width = width; element.rect.height = height; }
+            Operation::AddSlide { slide } => candidate.slides.push(slide),
+            Operation::Replace { slide_id, element } => {
+                let target = candidate.slides.iter_mut().find(|slide| slide.id == slide_id)
+                    .and_then(|slide| slide.elements.iter_mut().find(|item| item.id == element.id))
+                    .ok_or("The element no longer exists.")?;
+                *target = element;
+            }
+            Operation::Add { slide_id, element } => {
+                candidate.slides.iter_mut().find(|slide| slide.id == slide_id)
+                    .ok_or("The slide no longer exists.")?.elements.push(element);
+            }
+            operation => {
+                let (slide_id, element_id) = match &operation {
+                    Operation::Move { slide_id, element_id, .. } | Operation::Resize { slide_id, element_id, .. }
+                    | Operation::SetRect { slide_id, element_id, .. } | Operation::SetText { slide_id, element_id, .. }
+                    | Operation::SetTextStyle { slide_id, element_id, .. } | Operation::Remove { slide_id, element_id } => (slide_id, element_id),
+                    _ => unreachable!(),
+                };
+                let slide = candidate.slides.iter_mut().find(|slide| &slide.id == slide_id)
+                    .ok_or("The slide no longer exists.")?;
+                let index = slide.elements.iter().position(|element| &element.id == element_id)
+                    .ok_or("The element no longer exists.")?;
+                let element = &mut slide.elements[index];
+                match operation {
+                    Operation::Move { x, y, .. } => { element.rect.x = x; element.rect.y = y; }
+                    Operation::Resize { width, height, .. } => { element.rect.width = width; element.rect.height = height; }
+                    Operation::SetRect { rect, .. } => element.rect = rect,
+                    Operation::SetText { text, .. } => match &mut element.content {
+                        Content::Text { text: value, .. } => *value = text,
+                        _ => return Err("Select a text object to edit its text.".into()),
+                    },
+                    Operation::SetTextStyle { style, .. } => match &mut element.content {
+                        Content::Text { style: value, .. } => *value = style,
+                        _ => return Err("Select a text object to edit its style.".into()),
+                    },
+                    Operation::Remove { .. } => { slide.elements.remove(index); }
+                    _ => unreachable!(),
+                }
+            }
         }
         candidate.validate()?;
         *self = candidate;
