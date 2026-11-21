@@ -4,11 +4,10 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 
 ## Current authorization
 
-- Milestones 0, 1 and 2 were accepted by the user on 2026-11-21.
-  Work on Milestone 3: selection, drag/resize, inspector, Markdown-like
-  preview, direct text editing and basic undo/redo. Stop for testing and
-  approval before Milestone 4. Software installation and desktop integration
-  remain subject to manual approval.
+- Milestones 0–3 are accepted by the user as of 2026-11-21, including the final
+  inspector grouping and object-ordering closeout. The user will start a new
+  chat to authorize Milestone 4; do not begin it here. Software installation
+  and desktop integration remain subject to manual approval.
 - On 2026-11-20 the user approved the Milestone 0 file plan and rootless Podman
   approach. Software installation and desktop integration still require manual
   approval. Do not request the already granted file-plan approval again.

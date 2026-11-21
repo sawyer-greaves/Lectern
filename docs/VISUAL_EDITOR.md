@@ -1,5 +1,7 @@
 # Milestone 3 visual editor
 
+Accepted by the user on 2026-11-21. Milestone 4 starts in a new chat.
+
 Build/test in the existing offline rootless development image:
 
 ```bash
@@ -50,6 +52,21 @@ Finish editing and select the object to copy the entire box. The private object
 format is limited to 1 MiB and validated before changing the deck. Other apps
 receive a plain-text fallback. Clipboard ownership across application exit is
 subject to the desktop clipboard manager.
+
+## Inspector organization and object order
+
+The inspector has three main headings: **Defaults**, **Create**, and **Edit**.
+Defaults holds Default font and will house future theme/template settings.
+Create holds new slide/object actions. Edit holds all selected-object properties,
+including position, size, text, colors, font overrides, arranging and deletion.
+
+Under Edit, **Arrange** offers Backward/Forward (one object) and To Back/To Front
+(all the way). Buttons disable at the appropriate end. The selected object stays
+selected; geometry and content stay unchanged. Each change is one undo step,
+updates the thumbnail and survives save/reopen. New/pasted objects start in front.
+Template decorations are separate from the editable object stack; no layer list
+is needed. A completely covered object can be exposed by sending the covering
+object backward.
 
 ## Inspector properties
 
@@ -140,7 +157,7 @@ It creates a unique ignored `.cache/milestone3-check-*` fixture and captures onl
 Lectern to `.cache/screenshots/milestone3.png`. Retain failures; do not alter real
 projects. Synthetic events do not establish physical input delivery.
 
-## User tests before Milestone 4
+## Original Milestone 3 acceptance exercises (passed)
 
 1. Save a disposable project, then use Save As with the same name and parent.
    Confirm Cancel keeps it unchanged; repeat and Overwrite, then reopen and check
@@ -160,8 +177,8 @@ projects. Synthetic events do not establish physical input delivery.
    font again. Inheriting boxes should change and the override should stay. Edit
    inline to check exact typography, undo/redo, then save/restart/reopen.
 
-Report the numbered step, observed behavior and any terminal warnings. Stop for
-user acceptance before Milestone 4.
+These exercises were accepted by the user. When reporting a future regression,
+include the numbered step, observed behavior and any terminal warnings.
 
 ## Opt-in desktop input diagnostic
 
@@ -183,7 +200,7 @@ the compositor placed the pointer differently from the X11 coordinates requested
 Treat this helper as experimental, not a passing acceptance check. The default
 Wayland native diagnostic checks native/DOM focus and synthetic event handlers;
 it does not establish physical input behavior on every desktop/backend. The user
-acceptance steps above remain necessary for the normal GNOME launch.
+acceptance above supplies the physical-input evidence for the normal GNOME launch.
 
 ## Many-slide and appearance diagnostic
 
@@ -201,7 +218,7 @@ no host settings change. Expected: MANY SLIDES CHECK PASSED and exit zero.
 Pure source/token tests run with `node --test dev/tests/inline-editor.test.cjs`.
 
 
-## Final polish retest
+## Final polish acceptance exercises (passed)
 
 1. Select a text box without entering text edit mode. Ctrl+C, then Ctrl+V twice:
    two independent boxes should appear with offsets. Undo/redo each paste, paste
@@ -219,3 +236,14 @@ Pure source/token tests run with `node --test dev/tests/inline-editor.test.cjs`.
 
 The Add Object chooser, updated code/task styling, and optional visual alignment
 snapping/guides are recorded future work in SPEC.md section 18.
+
+
+## Optional closeout spot check
+
+Overlap two text boxes. Select the front one and try Backward and To Front:
+its stacking should change without movement or lost selection. With three or more
+objects, Forward/Backward move one slot while To Front/To Back move to the end.
+Undo/redo and save/reopen should preserve that order. Check Defaults/Create/Edit
+separate presentation defaults, creation actions and selected-object editing.
+The automated closeout check covers all four buttons, disabled limits, model/DOM
+order, preserved selection, undo/redo and persistent object order.

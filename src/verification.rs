@@ -15,6 +15,21 @@ fn snapshot(window: &adw::ApplicationWindow, filename: &str) -> Result<(), Strin
         .map_err(|error| error.to_string())
 }
 
+// GTK may invalidate the widget snapshot before the next frame is drawn.
+// Retry only that transient state; keep missing renderers and I/O failures fatal.
+async fn snapshot_after_frame(window: &adw::ApplicationWindow, filename: &str) -> Result<(),String> {
+    for _ in 0..20 {
+        match snapshot(window,filename) {
+            Err(error) if error=="The window has no rendered content" => {
+                window.queue_draw();
+                glib::timeout_future(Duration::from_millis(100)).await;
+            }
+            result => return result,
+        }
+    }
+    Err("The window has no rendered content after waiting for frames".into())
+}
+
 pub fn run(window: &adw::ApplicationWindow, workspace: Workspace, failed: Rc<Cell<bool>>) {
     if let Err(error) = std::fs::create_dir_all(".cache/screenshots") {
         eprintln!("WORKSPACE CHECK FAILED: screenshot directory: {error}");
@@ -276,6 +291,32 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
             created.slides[0].elements.last().ok_or("No added object")?;
             if created.slides[0].elements.len() != original.slides[0].elements.len() + 1 { return Err("Add did not update the deck".into()); }
             eprintln!("EDITOR CHECK: native Add created a validated text object");
+            let layer_id = created.slides[0].elements.last().unwrap().id.clone();
+            let last = created.slides[0].elements.len()-1;
+            for (button_index, target) in [(2,0),(1,1),(3,last),(0,last-1),(3,last)] {
+                let button = controller.workspace.borrow().inspector.layers[button_index].clone();
+                if !button.is_sensitive() { return Err("Arrange button unexpectedly disabled".into()); }
+                button.emit_clicked(); wait(&controller).await?;
+                if controller.deck_snapshot().slides[0].elements[target].id!=layer_id
+                    || controller.workspace.borrow().stage.selection.borrow().as_deref()!=Some(layer_id.as_str()) {
+                    return Err("Arrange lost object order or selection".into());
+                }
+                script(&controller,&format!("if(document.querySelectorAll('.element')[{target}].dataset.id!=={}) throw new Error('Canvas layer order stale'); return true;",serde_json::to_string(&layer_id).unwrap())).await?;
+                let inspector = controller.workspace.borrow().inspector.clone();
+                if target==0 && (inspector.layers[0].is_sensitive() || inspector.layers[2].is_sensitive()) {
+                    return Err("Back controls enabled for backmost object".into());
+                }
+                if target==last && (inspector.layers[1].is_sensitive() || inspector.layers[3].is_sensitive()) {
+                    return Err("Front controls enabled for frontmost object".into());
+                }
+            }
+            if controller.deck_snapshot()!=created { return Err("Arranging changed object content or geometry".into()); }
+            controller.window.lookup_action("undo").unwrap().activate(None); wait(&controller).await?;
+            if controller.deck_snapshot().slides[0].elements[last-1].id!=layer_id { return Err("Arrange undo failed".into()); }
+            controller.window.lookup_action("redo").unwrap().activate(None); wait(&controller).await?;
+            if controller.deck_snapshot()!=created { return Err("Arrange redo failed".into()); }
+            eprintln!("EDITOR CHECK: all four Arrange controls, boundaries, selection and undo/redo passed");
+
             {
                 let inspector = controller.workspace.borrow().inspector.clone();
                 inspector.font.grab_focus();
@@ -440,7 +481,7 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
                 return true;
             "#).await?;
             script(&controller, "const root = window.activeTextEditor.root; if (root.querySelectorAll('.md-list-line').length !== 1 || root.querySelectorAll('.md-task-line').length !== 2) throw new Error('Inline lists/tasks failed'); return true;").await?;
-            snapshot(&controller.window, "milestone3-live")?;
+            snapshot_after_frame(&controller.window, "milestone3-live").await?;
             script(&controller, r#"
                 const editor = window.activeTextEditor;
                 editor.value = '**Direct edit** café <script>bad()</script>'; editor.select(editor.value.length);
@@ -535,7 +576,7 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
                 glib::timeout_future(Duration::from_millis(100)).await;
             }
             if !verified { return Err("Geometry verification timed out".into()); }
-            snapshot(&controller.window, "milestone3")?;
+            snapshot_after_frame(&controller.window, "milestone3").await?;
             Ok(())
         }.await;
         match result {

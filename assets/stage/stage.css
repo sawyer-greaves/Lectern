@@ -60,3 +60,6 @@ body.capturing .resize-handle { display: none; }
 .inline-editor .md-list-line { padding-left: 1.4em; text-indent: -1em; }
 .inline-editor .md-task-line { padding-left: .2em; }
 .direct-editor nav { position: absolute; display: flex; width: max-content; background: #fffefb; color: #223a3c; border: 1px solid #3584e4; padding: 4px; z-index: 12; }
+
+/* Keep each object and its handles in its own saved stacking position. */
+.element { isolation: isolate; }

@@ -1,6 +1,6 @@
 # Academic Presentation App — AI Agent Handoff
 
-**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–2 accepted; Milestone 3 implemented, acceptance pending
+**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–3 accepted; awaiting a new chat for Milestone 4
 
 > **AI agent:** Read this specification before acting. The user is an academic and a first-time app developer. Start with **Milestone 0 only**. Explain changes and request approval before installing software, writing code, or modifying the system. Stop after each milestone for user testing and approval.
 
@@ -258,3 +258,25 @@ Future work explicitly requested by the user:
   merely by enabling snapping. Snapping is deferred, not implemented in this pass.
 
 Milestone 3 still requires user testing and approval before Milestone 4 begins.
+
+
+## 19. Milestone 3 acceptance and inspector closeout — 2026-11-21
+
+The user confirmed all four final-polish tests passed: whole-object clipboard,
+text clipboard context, immediate steppers/deferred numeric typing, and default
+font selection retention. They accepted Milestone 3 with two closing refinements:
+inspector organization and lightweight object stacking controls. Their final
+organization choice is three headings: Defaults, Create and Edit. Default font
+lives under Defaults, where future theme/template settings can also live. New
+slides and objects live under Create. All selected-object controls (position,
+size, text, color, font overrides, arranging and deletion) live under Edit.
+
+Add four compact Arrange actions: Backward/Forward by one object, To Back/To
+Front across the slide. Preserve selected identity/content/geometry, disable
+unavailable directions, support undo/redo and save/reopen. Store stacking through
+the existing element array, back to front; no layer browser or schema change.
+Shared template decorations remain separate from slide objects.
+
+Milestone 3 is complete after this validated closeout. The user will open a new
+chat to begin Milestone 4. Do not start mathematics work in this chat. The future
+work recorded in section 18 remains deferred, including optional snapping.

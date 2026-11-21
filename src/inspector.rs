@@ -23,12 +23,15 @@ pub struct Inspector {
     pub delete: gtk::Button,
     pub add: gtk::Button,
     pub add_slide: gtk::Button,
+    pub layers: [gtk::Button; 4],
 }
 impl Inspector {
     pub fn new() -> Self {
         let root = gtk::Box::new(gtk::Orientation::Vertical, 10);
         root.add_css_class("inspector-content");
         let title = gtk::Label::new(Some("Inspector")); title.add_css_class("heading"); root.append(&title);
+        let defaults_title = gtk::Label::new(Some("Defaults")); defaults_title.set_xalign(0.0);
+        defaults_title.add_css_class("heading"); root.append(&defaults_title);
         let defaults = gtk::Frame::new(Some("Default font"));
         let default_body = gtk::Box::new(gtk::Orientation::Vertical, 6);
         default_body.set_margin_start(10); default_body.set_margin_end(10); default_body.set_margin_top(8); default_body.set_margin_bottom(10);
@@ -40,6 +43,7 @@ impl Inspector {
         let create_title = gtk::Label::new(Some("Create")); create_title.set_xalign(0.0); create_title.add_css_class("heading"); root.append(&create_title);
         let add_slide = gtk::Button::with_label("Add blank slide"); root.append(&add_slide);
         let add = gtk::Button::with_label("Add text object"); root.append(&add);
+        let edit_title = gtk::Label::new(Some("Edit")); edit_title.set_xalign(0.0); edit_title.add_css_class("heading"); root.append(&edit_title);
         let label = gtk::Label::new(Some("Select an object on the slide")); label.set_wrap(true); root.append(&label);
         let fields = gtk::Box::new(gtk::Orientation::Vertical, 8); root.append(&fields);
         let rect = std::array::from_fn(|index| {
@@ -49,6 +53,15 @@ impl Inspector {
             input.set_digits(3); input.set_width_chars(8);
             row.append(&label); row.append(&input); fields.append(&row); input
         });
+        let arrange = gtk::Label::new(Some("Arrange")); arrange.set_xalign(0.0); arrange.add_css_class("heading"); fields.append(&arrange);
+        let layers = ["Backward", "Forward", "To Back", "To Front"].map(gtk::Button::with_label);
+        for (button, hint) in layers.iter().zip(["Move back one object", "Move forward one object", "Send behind all objects", "Bring ahead of all objects"]) {
+            button.set_tooltip_text(Some(hint)); button.set_hexpand(true); button.set_focus_on_click(false);
+        }
+        for pair in layers.chunks(2) {
+            let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+            for button in pair { row.append(button); } fields.append(&row);
+        }
         let text_fields = gtk::Box::new(gtk::Orientation::Vertical, 8); fields.append(&text_fields);
         let text_label = gtk::Label::new(Some("Text")); text_label.set_xalign(0.0); text_fields.append(&text_label);
         let formatting = gtk::Box::new(gtk::Orientation::Horizontal, 4);
@@ -79,7 +92,7 @@ impl Inspector {
             button.connect_clicked(move |_| { if let Some(view) = view.upgrade() { format_buffer(&view.buffer(), marker); view.grab_focus(); } });
         }
         fields.set_visible(false);
-        Self { root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_slide }
+        Self { root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_slide, layers }
     }
     pub fn connect_commits(&self, commit: impl Fn() + 'static) {
         let commit: Rc<dyn Fn()> = Rc::new(commit);

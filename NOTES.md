@@ -1286,3 +1286,70 @@ without reselecting them. The lifecycle check passed three New/Open cycles with
 the same renderer, preserved 16:9 geometry and internal offline resources.
 `git diff --check` passed. No physical keyboard/mouse coverage is claimed by
 these native-control and synthetic-DOM diagnostics.
+
+## 2026-11-21 — Milestone 3 acceptance and inspector closeout
+
+The user reported all four final-polish manual tests passed and accepted
+Milestone 3, asking for inspector headings and simple object stacking as closing
+refinements. Their subsequent clarification specified exactly three main
+headings: Defaults, Create and Edit. Implemented Defaults for the deck-wide font
+(and future theme/template controls), Create for slide/object creation, and Edit
+for every selected-object property/action. Arrange is a small subsection of Edit,
+not an object/layer browser.
+
+Changed `src/inspector.rs`, `src/project_ui.rs`, `src/model.rs`,
+`assets/stage/stage.css`, `tests/editor.rs`, `src/verification.rs`, `AGENTS.md`,
+`SPEC.md`, `docs/VISUAL_EDITOR.md` and this log. Added Backward/Forward one slot
+and To Back/To Front controls for any selected object. The existing element array
+is the authoritative back-to-front stack; a validated ReorderElement operation
+changes only array order, preserving object IDs/content/geometry. Unavailable
+directions disable at the ends. Undo/redo and saved JSON retain order without
+changing schema 2. Each element has an isolated CSS stacking context so handles
+and positioned descendants respect its saved order. Shared template decorations
+remain separate. No dependencies, software or desktop integrations were added.
+
+Observed commands:
+- `bash dev/cargo.sh test --locked` passed all 37 Rust tests using the existing
+  offline rootless container. The new meaningful stacking test checks order,
+  rendered object sequence, exact object preservation, undo/redo, no-ops,
+  invalid-operation atomicity and save/reopen. This run preceded only the user's
+  final Edit-heading label addition; the subsequent build includes that label.
+- `bash dev/cargo.sh build --locked` then completed without warnings and includes
+  the final Defaults/Create/Edit layout. Success means an updated
+  `target/debug/lectern`; if a build/test fails, retain its output, correct the
+  cause and rerun, without downloading dependencies or changing host settings.
+
+Milestone 3 acceptance is recorded in AGENTS.md and SPEC.md section 19. The user
+will start a new chat for Milestone 4; no mathematics work was started here.
+Snapping, Add Object expansion and code/task styling remain in the existing
+future-work backlog. An optional closeout spot check is in the editor guide:
+overlap objects and try all four controls, undo/redo and save/reopen; order should
+change without movement or selection loss.
+
+The first separately approved closeout diagnostic command was:
+
+```bash
+G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 ./target/debug/lectern
+```
+
+All four Arrange controls, disabled ends, preserved selection, model/DOM order,
+undo/redo, existing editor operations and fresh-process save/reopen passed, but
+this first run exited 1 at the final app-widget screenshot: “The window has no
+rendered content”. Fixture retained at
+`.cache/milestone3-check-e313e54f-f52c-4197-adde-56bfa9362717`.
+Added a bounded two-second frame wait to the editor's two captures, retrying only
+that empty-snapshot state. Missing renderers, I/O failures and every behavior
+assertion still fail immediately; no assertions were removed. Rebuilt offline
+successfully without warnings before repeating the same approved diagnostic.
+
+The repeated native closeout run exited zero with `EDITOR CHECK PASSED` and no
+GTK criticals or preview warnings. It verified all four Arrange buttons and
+disabled ends, retained selection, model-to-DOM ordering, undo/redo, existing
+editor flows and fresh-process reopen. Its retained fixture is
+`.cache/milestone3-check-6f62fe64-8eb0-4e2c-b793-9fb5afcb7b5c`.
+Inspected `.cache/screenshots/milestone3.png`: Edit and its Arrange controls are
+legible, with front actions correctly disabled for the frontmost selection;
+the inspector scrolls normally. The frame retry resolved the capture failure.
+`git diff --check` passed. Native checks use native controls plus synthetic DOM
+events; the user supplied the preceding physical-input acceptance results.
+Milestone 3 is complete under the user's stated acceptance, and work stops here.

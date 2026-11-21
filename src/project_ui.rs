@@ -281,6 +281,27 @@ impl ProjectWindow {
         workspace.inspector.delete.connect_clicked(move |_| {
             if let Some(this) = weak.upgrade() { this.editor_request(Request::Delete); }
         });
+        for (direction, button) in workspace.inspector.layers.iter().enumerate() {
+            let weak = Rc::downgrade(self);
+            button.connect_clicked(move |_| {
+                let Some(this) = weak.upgrade() else { return; };
+                if !this.can_edit() { return; }
+                this.commit_inspector(false);
+                if this.workspace.borrow().inspector.pending.get() { return; }
+                let Some((slide_id, element)) = this.selected() else { return; };
+                let target = {
+                    let data = this.deck.borrow();
+                    let elements = &data.slides[this.workspace.borrow().stage.index()].elements;
+                    let Some(index) = elements.iter().position(|item| item.id == element.id) else { return; };
+                    match direction { 0 => index.saturating_sub(1), 1 => (index+1).min(elements.len()-1), 2 => 0, _ => elements.len()-1 }
+                };
+                let result = this.history.borrow_mut().apply(&mut this.deck.borrow_mut(), Operation::ReorderElement { slide_id, element_id: element.id, index: target });
+                match result {
+                    Ok(true) => this.after_edit(true), Ok(false) => (),
+                    Err(error) => this.workspace.borrow().inspector.error.set_label(&error),
+                }
+            });
+        }
         // Enable document actions when the initial preview pass completes.
         let weak = Rc::downgrade(self);
         let epoch = workspace.stage.epoch();
@@ -502,6 +523,12 @@ impl ProjectWindow {
 
         self.keys.borrow().set_propagation_phase(if self.busy.get() { gtk::PropagationPhase::None } else { gtk::PropagationPhase::Capture });
         let data = self.deck.borrow();
+        let elements = &data.slides[workspace.stage.index()].elements;
+        let position = workspace.stage.selection.borrow().as_ref().and_then(|id| elements.iter().position(|element| &element.id == id));
+        for (direction, button) in workspace.inspector.layers.iter().enumerate() {
+            let movable = position.is_some_and(|index| if direction==0 || direction==2 { index>0 } else { index+1<elements.len() });
+            button.set_sensitive(!editing && workspace.prepared.get() && workspace.stage.is_ready() && movable);
+        }
         workspace.inspector.set_presentation_font(&data.default_font);
         let mark = if self.dirty.get() { " •" } else { "" };
         self.title.set_title(&format!("{}{mark}", data.title));

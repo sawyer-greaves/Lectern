@@ -149,3 +149,33 @@ fn presentation_fonts_inherit_override_validate_and_roundtrip() {
     assert!(deck.apply(Operation::SetDefaultFont { family:"x\";background:url(https://bad)".into() }).is_err());
     assert_eq!(deck,before);
 }
+
+#[test]
+fn object_stacking_preserves_identity_content_history_and_saved_order() {
+    let mut deck=Deck::blank(); let slide_id=deck.slides[0].id.clone();
+    deck.slides[0].elements=(0..4).map(|_| object()).collect();
+    let initial=deck.clone(); let ids:Vec<_>=deck.slides[0].elements.iter().map(|element| element.id.clone()).collect();
+    let mut history=History::default();
+    for target in [2,0,1,3] {
+        let before=deck.clone();
+        history.apply(&mut deck,Operation::ReorderElement{slide_id:slide_id.clone(),element_id:ids[3].clone(),index:target}).unwrap();
+        assert_eq!(deck.slides[0].elements[target],initial.slides[0].elements[3]);
+        for element in &deck.slides[0].elements { assert!(initial.slides[0].elements.contains(element)); }
+        let html=render::document(&deck,0).unwrap();
+        let positions:Vec<_>=deck.slides[0].elements.iter().map(|element|html.find(&format!("data-id=\"{}\"",element.id)).unwrap()).collect();
+        assert!(positions.windows(2).all(|pair|pair[0]<pair[1]));
+        let arranged=deck.clone(); assert!(history.undo(&mut deck)); assert_eq!(deck,before);
+        assert!(history.redo(&mut deck)); assert_eq!(deck,arranged);
+    }
+    let before=deck.clone();
+    assert!(!history.apply(&mut deck,Operation::ReorderElement{slide_id:slide_id.clone(),element_id:ids[3].clone(),index:3}).unwrap());
+    for (slide,element,index) in [(slide_id.clone(),ids[0].clone(),4),("missing".into(),ids[0].clone(),0),(slide_id,"missing".into(),0)] {
+        assert!(history.apply(&mut deck,Operation::ReorderElement{slide_id:slide,element_id:element,index}).is_err()); assert_eq!(deck,before);
+    }
+    // Save an order different from the starting order, including the same geometry.
+    let (slide_id,element_id)=(deck.slides[0].id.clone(),ids[0].clone());
+    history.apply(&mut deck,Operation::ReorderElement{slide_id,element_id,index:3}).unwrap();
+    let parent=std::env::temp_dir().join(format!("lectern-layers-{}",new_id()));std::fs::create_dir(&parent).unwrap();
+    let saved=project::create_named(&parent,&deck).unwrap();assert_eq!(project::load(&saved.location.directory).unwrap().deck,deck);
+    std::fs::remove_dir_all(parent).unwrap();
+}

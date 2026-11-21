@@ -129,6 +129,7 @@ pub enum Operation {
     SetTextStyle { slide_id: String, element_id: String, style: TextStyle },
     AddSlide { slide: Slide },
     ReorderSlide { slide_id: String, index: usize },
+    ReorderElement { slide_id: String, element_id: String, index: usize },
     Move { slide_id: String, element_id: String, x: f64, y: f64 },
     Resize { slide_id: String, element_id: String, width: f64, height: f64 },
 }
@@ -272,6 +273,15 @@ impl Deck {
                 let old = candidate.slides.iter().position(|slide| slide.id == slide_id).ok_or("The slide no longer exists.")?;
                 let slide = candidate.slides.remove(old);
                 candidate.slides.insert(index, slide);
+            }
+            Operation::ReorderElement { slide_id, element_id, index } => {
+                let slide = candidate.slides.iter_mut().find(|slide| slide.id == slide_id)
+                    .ok_or("The slide no longer exists.")?;
+                if index >= slide.elements.len() { return Err("Invalid object layer position.".into()); }
+                let old = slide.elements.iter().position(|element| element.id == element_id)
+                    .ok_or("The element no longer exists.")?;
+                let element = slide.elements.remove(old);
+                slide.elements.insert(index, element);
             }
             Operation::AddSlide { slide } => candidate.slides.push(slide),
             Operation::Replace { slide_id, element } => {
