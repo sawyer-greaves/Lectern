@@ -60,6 +60,10 @@ Defaults holds Default font and will house future theme/template settings.
 Create holds new slide/object actions. Edit holds all selected-object properties,
 including position, size, text, colors, font overrides, arranging and deletion.
 
+A bold, left-aligned selection card under Edit identifies the selected object
+type. **Arrange** sits below the object properties, directly above the red
+Delete object button.
+
 Under Edit, **Arrange** offers Backward/Forward (one object) and To Back/To Front
 (all the way). Buttons disable at the appropriate end. The selected object stays
 selected; geometry and content stay unchanged. Each change is one undo step,

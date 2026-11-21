@@ -40,7 +40,11 @@ impl Inspector {
         let add_slide = gtk::Button::with_label("Add blank slide"); root.append(&add_slide);
         let add = gtk::Button::with_label("Add text object"); root.append(&add);
         let edit_title = gtk::Label::new(Some("Edit")); edit_title.set_xalign(0.0); edit_title.add_css_class("heading"); root.append(&edit_title);
-        let label = gtk::Label::new(Some("Select an object on the slide")); label.set_wrap(true); root.append(&label);
+        let selection = gtk::Box::new(gtk::Orientation::Vertical, 0); selection.add_css_class("card");
+        let label = gtk::Label::new(Some("Select an object on the slide"));
+        label.set_wrap(true); label.set_xalign(0.0); label.add_css_class("heading");
+        label.set_margin_start(10); label.set_margin_end(10); label.set_margin_top(10); label.set_margin_bottom(10);
+        selection.append(&label); root.append(&selection);
         let fields = gtk::Box::new(gtk::Orientation::Vertical, 8); root.append(&fields);
         let rect = std::array::from_fn(|index| {
             let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
@@ -49,15 +53,6 @@ impl Inspector {
             input.set_digits(3); input.set_width_chars(8);
             row.append(&label); row.append(&input); fields.append(&row); input
         });
-        let arrange = gtk::Label::new(Some("Arrange")); arrange.set_xalign(0.0); arrange.add_css_class("heading"); fields.append(&arrange);
-        let layers = ["Backward", "Forward", "To Back", "To Front"].map(gtk::Button::with_label);
-        for (button, hint) in layers.iter().zip(["Move back one object", "Move forward one object", "Send behind all objects", "Bring ahead of all objects"]) {
-            button.set_tooltip_text(Some(hint)); button.set_hexpand(true); button.set_focus_on_click(false);
-        }
-        for pair in layers.chunks(2) {
-            let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-            for button in pair { row.append(button); } fields.append(&row);
-        }
         let text_fields = gtk::Box::new(gtk::Orientation::Vertical, 8); fields.append(&text_fields);
         let text_label = gtk::Label::new(Some("Text")); text_label.set_xalign(0.0); text_fields.append(&text_label);
         let formatting = gtk::Box::new(gtk::Orientation::Horizontal, 4);
@@ -82,7 +77,16 @@ impl Inspector {
         let color_row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         color_row.append(&color_picker); color_row.append(&color); text_fields.append(&color_row);
         let error = gtk::Label::new(None); error.set_wrap(true); error.set_xalign(0.0); error.add_css_class("error"); fields.append(&error);
-        let delete = gtk::Button::with_label("Delete object"); fields.append(&delete);
+        let arrange = gtk::Label::new(Some("Arrange")); arrange.set_xalign(0.0); arrange.add_css_class("heading"); fields.append(&arrange);
+        let layers = ["Backward", "Forward", "To Back", "To Front"].map(gtk::Button::with_label);
+        for (button, hint) in layers.iter().zip(["Move back one object", "Move forward one object", "Send behind all objects", "Bring ahead of all objects"]) {
+            button.set_tooltip_text(Some(hint)); button.set_hexpand(true); button.set_focus_on_click(false);
+        }
+        for pair in layers.chunks(2) {
+            let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+            for button in pair { row.append(button); } fields.append(&row);
+        }
+        let delete = gtk::Button::with_label("Delete object"); delete.add_css_class("destructive-action"); fields.append(&delete);
         for (button, marker) in [(bold, "**"), (italic, "*"), (code, "`")] {
             let view = text.downgrade();
             button.connect_clicked(move |_| { if let Some(view) = view.upgrade() { format_buffer(&view.buffer(), marker); view.grab_focus(); } });
@@ -188,7 +192,7 @@ impl Inspector {
     fn populate(&self, element: Option<&Element>) {
         self.fields.set_visible(element.is_some());
         let Some(element) = element else { self.label.set_label("Select an object on the slide"); return; };
-        self.label.set_label(match element.content { Content::Text { .. } => "Text object", Content::Math { .. } => "Equation", Content::Diagram { .. } => "Diagram", Content::Figure { .. } => "Figure" });
+        self.label.set_label(&format!("Selected: {}", match element.content { Content::Text { .. } => "Text object", Content::Math { .. } => "Equation", Content::Diagram { .. } => "Diagram", Content::Figure { .. } => "Figure" }));
         let r = element.rect;
         for (input, value) in self.rect.iter().zip([r.x, r.y, r.width, r.height]) { input.set_value(value); }
         self.text_fields.set_visible(matches!(element.content, Content::Text { .. }));

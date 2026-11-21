@@ -1367,3 +1367,27 @@ launch the rebuilt app and confirm the font button sits directly below Defaults
 and still opens its chooser. If the build fails on another machine, retain its
 output and diagnose before changing dependencies. Milestone 3 remains accepted;
 Milestone 4 was not started.
+
+## 2026-11-21 — Final inspector layout and Milestone 4 handoff
+
+The user confirmed the layer controls look good and requested three cosmetic
+changes before a Milestone 4 handoff. Moved Arrange below all object properties
+(including text font size/color), directly above Delete object. Delete now uses
+Libadwaita's standard red `destructive-action` styling. Replaced the easily missed
+centered type label with a bold, left-aligned “Selected: Text object/Equation/
+Diagram/Figure” label in a padded card beneath Edit. The no-selection hint stays
+in that card. Changed `src/inspector.rs`, `docs/VISUAL_EDITOR.md` and this log.
+
+`bash dev/cargo.sh build --locked` completed without warnings in the existing
+offline rootless container; `git diff --check` passed. No new tests or GUI launch
+were run for this cosmetic change; the last full suite remains 37 passing tests
+and the preceding native editor diagnostic passed. Optional spot check: select a
+text object, confirm the prominent selection card, scroll past color to Arrange
+then the red Delete button; select an equation and confirm the card type changes.
+If a build fails elsewhere, retain the output and diagnose before changing any
+dependencies. No installation or desktop integration was performed. Milestone 3
+remains accepted; Milestone 4 is to begin only when the user submits the handoff
+in a new chat. The handoff directs that chat to read AGENTS/SPEC/NOTES and the
+editor guide, implement offline inline/display math with macros and useful
+errors, preserve existing editor behavior, run appropriate checks, and stop for
+user acceptance before Milestone 5. Existing future-work deferrals still apply.
