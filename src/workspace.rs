@@ -12,6 +12,8 @@ pub struct Workspace {
     pub previews: Vec<gtk::Picture>,
     pub inspector: crate::inspector::Inspector,
     pub prepared: Rc<Cell<bool>>,
+    pub cover: adw::StatusPage,
+    pub counter: gtk::Label,
 }
 
 fn heading(title: &str) -> gtk::Label {
@@ -31,33 +33,7 @@ fn slide_list(deck: &Deck) -> (gtk::Box, gtk::ListBox, Vec<gtk::Picture>) {
     list.set_selection_mode(gtk::SelectionMode::Single);
     let mut pictures = Vec::new();
     for (index, slide) in deck.slides.iter().enumerate() {
-        let picture = gtk::Picture::new();
-        picture.set_can_shrink(true);
-        picture.set_content_fit(gtk::ContentFit::Contain);
-        let aspect = gtk::AspectFrame::new(0.5, 0.5, 16.0 / 9.0, false);
-        aspect.add_css_class("slide-thumbnail");
-        aspect.set_overflow(gtk::Overflow::Hidden);
-        aspect.set_child(Some(&picture));
-        pictures.push(picture);
-        let caption = gtk::Label::new(Some(&slide.title));
-        caption.set_xalign(0.0);
-        caption.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        caption.add_css_class("slide-caption");
-        let preview = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        preview.set_hexpand(true);
-        preview.append(&aspect);
-        preview.append(&caption);
-        let number = gtk::Label::new(Some(&format!("{:02}", index + 1)));
-        number.set_valign(gtk::Align::Start);
-        number.add_css_class("dim-label");
-        number.add_css_class("slide-number");
-        let row_content = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-        row_content.append(&number);
-        row_content.append(&preview);
-        let row = gtk::ListBoxRow::new();
-        row.set_child(Some(&row_content));
-        row.set_tooltip_text(Some(&slide.title));
-        list.append(&row);
+        pictures.push(append_slide(&list, index, slide));
     }
     let scroll = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never)
         .vexpand(true).child(&list).build();
@@ -65,7 +41,49 @@ fn slide_list(deck: &Deck) -> (gtk::Box, gtk::ListBox, Vec<gtk::Picture>) {
     (panel, list, pictures)
 }
 
+fn append_slide(list: &gtk::ListBox, index: usize, slide: &lectern::model::Slide) -> gtk::Picture {
+    let picture = gtk::Picture::new();
+    picture.set_can_shrink(true);
+    picture.set_content_fit(gtk::ContentFit::Contain);
+    let aspect = gtk::AspectFrame::new(0.5, 0.5, 16.0 / 9.0, false);
+    aspect.add_css_class("slide-thumbnail");
+    aspect.set_overflow(gtk::Overflow::Hidden);
+    aspect.set_child(Some(&picture));
+
+    let caption = gtk::Label::new(Some(&slide.title));
+    caption.set_xalign(0.0);
+    caption.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    caption.add_css_class("slide-caption");
+    let preview = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    preview.set_hexpand(true);
+    preview.append(&aspect);
+    preview.append(&caption);
+    let number = gtk::Label::new(Some(&format!("{:02}", index + 1)));
+    number.set_valign(gtk::Align::Start);
+    number.add_css_class("dim-label");
+    number.add_css_class("slide-number");
+    let row_content = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    row_content.append(&number);
+    row_content.append(&preview);
+    let row = gtk::ListBoxRow::new();
+    row.set_child(Some(&row_content));
+    row.set_tooltip_text(Some(&slide.title));
+    list.append(&row);
+    picture
+}
+
 impl Workspace {
+    pub fn sync_rows(&mut self, before: &Deck, after: &Deck) {
+        let cached: std::collections::HashMap<_, _> = before.slides.iter().zip(&self.previews)
+            .map(|(slide, picture)| (slide.id.clone(), picture.paintable())).collect();
+        while let Some(row) = self.slides.row_at_index(0) { self.slides.remove(&row); }
+        self.previews = after.slides.iter().enumerate().map(|(index, slide)| {
+            let picture = append_slide(&self.slides, index, slide);
+            if let Some(Some(paintable)) = cached.get(&slide.id) { picture.set_paintable(Some(paintable)); }
+            picture
+        }).collect();
+    }
+
     pub fn new(deck: Rc<RefCell<Deck>>) -> Self { Self::with_stage(deck, None) }
 
     pub fn with_stage(deck: Rc<RefCell<Deck>>, existing: Option<Stage>) -> Self {
@@ -124,18 +142,19 @@ impl Workspace {
         root.set_position(244);
         let selected_stage = stage.clone();
         let inspected = inspector.clone();
+        let selected_counter = counter.clone();
         slides.connect_row_selected(move |_, row| {
             let Some(index) = row.and_then(|row| usize::try_from(row.index()).ok()) else { return; };
             let data = deck.borrow();
             if data.slides.get(index).is_none() { return; }
             if selected_stage.show(index) {
-                counter.set_label(&format!("Slide {} of {}", index + 1, data.slides.len()));
+                selected_counter.set_label(&format!("Slide {} of {}", index + 1, data.slides.len()));
                 inspected.show(None);
             }
         });
         slides.select_row(slides.row_at_index(0).as_ref());
         let prepared = Rc::new(Cell::new(false));
         crate::thumbnails::prepare(&stage, previews.clone(), &slides, &cover, prepared.clone());
-        Self { root, inner, slides, stage, previews, prepared, inspector }
+        Self { root, inner, slides, stage, previews, prepared, inspector, cover, counter }
     }
 }

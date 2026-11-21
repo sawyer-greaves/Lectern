@@ -196,7 +196,7 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
         for _ in 0..300 {
             glib::timeout_future(Duration::from_millis(100)).await;
             let workspace = controller.workspace.borrow();
-            if workspace.prepared.get() && workspace.stage.is_ready() { return Ok(()); }
+            if workspace.prepared.get() && workspace.stage.is_ready() && !workspace.inspector.pending.get() { return Ok(()); }
         }
         Err("Editor did not become ready.".into())
     }
@@ -212,7 +212,12 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
     glib::spawn_future_local(async move {
         let result: Result<(), String> = async {
             wait(&controller).await?;
+            if controller.workspace.borrow().previews.iter().any(|picture| picture.paintable().is_none()) {
+                return Err("An initial slide thumbnail is missing".into());
+            }
             let original = controller.deck_snapshot();
+            let root = controller.workspace.borrow().root.clone();
+            script(&controller, "window.diagnosticDocument = 'same document'; return true;").await?;
             controller.workspace.borrow().inspector.add.emit_clicked();
             wait(&controller).await?;
             let created = controller.deck_snapshot();
@@ -223,8 +228,7 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
                 let inspector = controller.workspace.borrow().inspector.clone();
                 inspector.text.buffer().set_text("**Milestone 3**\n*Visual editing* and `code`");
                 inspector.rect[0].set_value(91.125); inspector.rect[1].set_value(210.5);
-                inspector.font.set_value(30.0); inspector.color.set_text("#205040");
-                inspector.apply.emit_clicked();
+                inspector.font.set_text("30.0"); inspector.color.set_text("#205040");
             }
             wait(&controller).await?;
             let inspected = controller.deck_snapshot();
@@ -232,6 +236,26 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
             if object.rect.x != 91.125 || !matches!(&object.content, Content::Text { text, style } if text.starts_with("**Milestone 3**") && style.font_size == 30.0 && style.color == "#205040") {
                 return Err("Inspector properties differ from the model".into());
             }
+            script(&controller, r#"
+                const paper = document.querySelector('.slide');
+                paper.dispatchEvent(new PointerEvent('pointerdown', {bubbles:true, button:0, pointerId:69}));
+                const element = [...document.querySelectorAll('.element')].at(-1);
+                element.dispatchEvent(new PointerEvent('pointerdown', {bubbles:true, button:0, pointerId:70, clientX:100, clientY:100}));
+                paper.dispatchEvent(new PointerEvent('pointerup', {bubbles:true, pointerId:70}));
+                return true;
+            "#).await?;
+            if controller.workspace.borrow().inspector.font.value() != 30.0 || controller.deck_snapshot() != inspected {
+                return Err("Automatic properties reverted after deselect/reselect".into());
+            }
+            let inspector = controller.workspace.borrow().inspector.clone();
+            inspector.color.set_text("red");
+            glib::timeout_future(Duration::from_millis(500)).await;
+            if inspector.error.label().is_empty() || controller.deck_snapshot() != inspected {
+                return Err("Invalid live properties failed to preserve the model or show an error".into());
+            }
+            inspector.color.set_text("#205040");
+            wait(&controller).await?;
+            if !inspector.error.label().is_empty() { return Err("Corrected property did not clear its error".into()); }
             // Synthetic pointer events exercise scale conversion and the actual bridge.
             script(&controller, r#"
                 const element = [...document.querySelectorAll('.element')].at(-1);
@@ -274,10 +298,45 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
             "#).await?;
             if controller.deck_snapshot() != resized { return Err("Click jitter or cancelled drag mutated the deck".into()); }
             eprintln!("EDITOR CHECK: inspector, scaled drag and resize reached the Rust model");
+            // Begin with focus in a native field, as after a real inspector edit.
+            controller.workspace.borrow().inspector.font.grab_focus();
+            if std::env::var_os("LECTERN_VERIFY_KEYBOARD").is_some() {
+                let view = controller.workspace.borrow().stage.view.clone();
+                let point = view.call_async_javascript_function_future(
+                    "const b = [...document.querySelectorAll('.text-element')].at(-1).getBoundingClientRect(); return JSON.stringify({x:b.x+b.width/2,y:b.y+b.height/2});",
+                    None, None, None).await.map_err(|error| error.to_string())?;
+                let point: serde_json::Value = serde_json::from_str(&point.to_str()).map_err(|error| error.to_string())?;
+                let bounds = view.compute_bounds(&controller.window).ok_or("No native stage bounds")?;
+                let (tx, ty) = controller.window.surface_transform();
+                let surface = controller.window.surface().ok_or("No native window surface")?;
+                let x = (bounds.x() as f64 + point["x"].as_f64().unwrap() - tx).round() as i32;
+                let y = (bounds.y() as f64 + point["y"].as_f64().unwrap() - ty).round() as i32;
+                let pid = std::process::id().to_string();
+                let width = surface.width().to_string();
+                let height = surface.height().to_string();
+                let outcome = adw::gio::spawn_blocking(move || std::process::Command::new("python3")
+                    .args(["dev/test-editor-input.py", &pid, "double-click", &x.to_string(), &y.to_string(), &width, &height]).output())
+                    .await.map_err(|_| "Input helper stopped")?.map_err(|error| error.to_string())?;
+                if !outcome.status.success() { return Err(format!("Double-click helper failed: {}", String::from_utf8_lossy(&outcome.stderr))); }
+                glib::timeout_future(Duration::from_millis(300)).await;
+            } else {
+                script(&controller, "[...document.querySelectorAll('.text-element')].at(-1).dispatchEvent(new MouseEvent('dblclick', {bubbles:true})); return true;").await?;
+            }
+            script(&controller, "const input = document.querySelector('.direct-editor textarea'); if (!input || document.activeElement !== input || !document.hasFocus()) throw new Error(`Canvas focus: textarea=${!!input}, active=${document.activeElement.tagName}, documentFocus=${document.hasFocus()}`); window.trustedInput = false; input.addEventListener('input', event => { window.trustedInput ||= event.isTrusted; }); return true;").await?;
+            if gtk::prelude::RootExt::focus(&controller.window).as_ref() != Some(controller.workspace.borrow().stage.view.upcast_ref::<gtk::Widget>()) {
+                return Err("Native keyboard focus is outside the WebView".into());
+            }
+            if std::env::var_os("LECTERN_VERIFY_KEYBOARD").is_some() {
+                let pid = std::process::id().to_string();
+                let outcome = adw::gio::spawn_blocking(move || std::process::Command::new("python3")
+                    .args(["dev/test-editor-input.py", &pid, "type"]).output())
+                    .await.map_err(|_| "Input helper stopped")?.map_err(|error| error.to_string())?;
+                if !outcome.status.success() { return Err(format!("Keyboard helper failed: {}", String::from_utf8_lossy(&outcome.stderr))); }
+                script(&controller, "if (!window.trustedInput || document.querySelector('.direct-editor textarea').value !== 'typed by keyboard') throw new Error('Trusted keyboard input did not reach the textarea'); return true;").await?;
+                eprintln!("EDITOR CHECK: real X11 double-click and trusted keyboard input reached the canvas textarea");
+            }
             script(&controller, r#"
-                [...document.querySelectorAll('.text-element')].at(-1).dispatchEvent(new MouseEvent('dblclick', {bubbles:true}));
                 const input = document.querySelector('.direct-editor textarea');
-                if (!input) throw new Error('No direct text editor');
                 input.value = '**Direct edit** café <script>bad()</script>';
                 input.dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowRight', bubbles:true}));
                 return true;
@@ -302,6 +361,10 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
             controller.window.lookup_action("redo").unwrap().activate(None);
             wait(&controller).await?;
             if controller.deck_snapshot() != edited { return Err("Redo differs from the edited deck".into()); }
+            if controller.workspace.borrow().root != root || controller.workspace.borrow().cover.is_visible() {
+                return Err("Undo/redo rebuilt the workspace or showed the preparation cover".into());
+            }
+            script(&controller, "if (window.diagnosticDocument !== 'same document') throw new Error('Undo/redo navigated the WebView'); return true;").await?;
             // Add-slide uses a rebuilt native list and the same renderer; undo it.
             let add_slide = controller.workspace.borrow().inspector.add_slide.clone();
             add_slide.emit_clicked();
@@ -313,6 +376,9 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
             controller.window.lookup_action("undo").unwrap().activate(None);
             wait(&controller).await?;
             if controller.deck_snapshot() != edited { return Err("Undo slide creation changed other content".into()); }
+            if controller.workspace.borrow().root != root || controller.workspace.borrow().cover.is_visible() {
+                return Err("Slide history rebuilt the workspace or showed the preparation cover".into());
+            }
             // Arrange the diagnostic text in unused space for the review capture.
             { let workspace = controller.workspace.borrow(); workspace.slides.select_row(workspace.slides.row_at_index(0).as_ref()); }
             wait(&controller).await?;
@@ -356,7 +422,7 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
         }.await;
         match result {
             Ok(()) => { failed.set(false); eprintln!("EDITOR CHECK PASSED"); }
-            Err(error) => eprintln!("EDITOR CHECK FAILED: {error}"),
+            Err(error) => { let _ = snapshot(&controller.window, "milestone3-failure"); eprintln!("EDITOR CHECK FAILED: {error}"); } ,
         }
         controller.finish_diagnostic();
     });

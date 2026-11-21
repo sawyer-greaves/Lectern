@@ -38,7 +38,7 @@ figcaption { font-size: 9px; letter-spacing: 1.4px; color: #839088; text-align: 
 .text-element code { font-family: monospace; background: #dde7df; border-radius: 3px; }
 .direct-editor { position: absolute; z-index: 10; display: flex; flex-direction: column; background: #fffefb; outline: 3px solid #3584e4; }
 .direct-editor textarea { width: 100%; flex: 1; min-height: 30px; resize: none; font: inherit; color: #223a3c; background: #fffefb; }
-.direct-editor nav { display: flex; gap: 8px; padding: 4px; font: 16px sans-serif; }
+.direct-editor nav { display: flex; gap: 8px; padding: 6px; font: 24px sans-serif; }
 .direct-editor button { font: inherit; }
 body.dragging { user-select: none; cursor: grabbing; }
 body.capturing .element.selected { outline: none; }

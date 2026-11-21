@@ -126,7 +126,7 @@ impl ProjectWindow {
             let size = this.deck.borrow().dimensions;
             let element = Element { id: new_id(), rect: Rect { x: size.width as f64 / 16.0, y: size.height as f64 / 4.0,
                 width: 480.0_f64.min(size.width as f64 * 0.6), height: 160.0_f64.min(size.height as f64 / 3.0) },
-                content: Content::Text { text: "Double-click to edit".into(), style: Default::default() } };
+                content: Content::Text { text: "Your text".into(), style: Default::default() } };
             this.workspace.borrow().stage.selection.replace(Some(element.id.clone()));
             this.apply_edit(Operation::Add { slide_id, element });
         });
@@ -135,23 +135,26 @@ impl ProjectWindow {
             let Some(this) = weak.upgrade() else { return; };
             if !this.can_edit() { return; }
             let slide = Slide { id: new_id(), title: format!("Slide {}", this.deck.borrow().slides.len() + 1), section_id: None, elements: Vec::new() };
+            let before = this.deck.borrow().clone();
             let result = this.history.borrow_mut().apply(&mut this.deck.borrow_mut(), Operation::AddSlide { slide });
             match result {
                 Ok(true) => {
                     this.dirty.set(*this.deck.borrow() != *this.saved.borrow());
                     let last = this.deck.borrow().slides.len() - 1;
-                    this.rebuild_workspace(Some(last));
+                    this.sync_edited_slides(&before, Some(last));
                 }
                 Err(error) => this.workspace.borrow().stage.status().set_label(&error), _ => (),
             }
         });
         let weak = Rc::downgrade(self);
         workspace.inspector.apply.connect_clicked(move |_| {
-            let Some(this) = weak.upgrade() else { return; };
-            let Some((slide_id, mut element)) = this.selected() else { return; };
-            this.workspace.borrow().inspector.update(&mut element);
-            this.apply_edit(Operation::Replace { slide_id, element });
+            if let Some(this) = weak.upgrade() { this.commit_inspector(true); }
         });
+        let weak = Rc::downgrade(self);
+        let leave = weak.clone();
+        workspace.inspector.connect_changed(move || {
+            if let Some(this) = weak.upgrade() { this.schedule_inspector(); }
+        }, move || { if let Some(this) = leave.upgrade() { this.commit_inspector(false); } });
         let weak = Rc::downgrade(self);
         workspace.inspector.delete.connect_clicked(move |_| {
             if let Some(this) = weak.upgrade() { this.editor_request(Request::Delete); }
@@ -168,6 +171,38 @@ impl ProjectWindow {
         });
     }
 
+    fn schedule_inspector(self: &Rc<Self>) {
+        let inspector = self.workspace.borrow().inspector.clone();
+        let revision = inspector.revision.get();
+        let id = self.selected().map(|(_, element)| element.id);
+        let weak = Rc::downgrade(self);
+        glib::timeout_add_local(std::time::Duration::from_millis(250), move || {
+            let Some(this) = weak.upgrade() else { return glib::ControlFlow::Break; };
+            if inspector.revision.get() != revision || !inspector.pending.get()
+                || this.selected().map(|(_, element)| element.id) != id { return glib::ControlFlow::Break; }
+            if !this.can_edit() { return glib::ControlFlow::Continue; }
+            this.commit_inspector(false);
+            glib::ControlFlow::Break
+        });
+    }
+
+    fn commit_inspector(self: &Rc<Self>, explicit: bool) {
+        let inspector = self.workspace.borrow().inspector.clone();
+        if !self.can_edit() || (!explicit && !inspector.pending.get()) { return; }
+        let Some((slide_id, mut element)) = self.selected() else { return; };
+        inspector.update(&mut element);
+        let result = self.history.borrow_mut().apply(&mut self.deck.borrow_mut(), Operation::Replace { slide_id, element });
+        match result {
+            Ok(changed) => {
+                inspector.pending.set(false);
+                inspector.revision.set(inspector.revision.get().wrapping_add(1));
+                inspector.error.set_label("");
+                if changed { self.after_edit(false); }
+            }
+            Err(error) => inspector.error.set_label(&error),
+        }
+    }
+
     fn can_edit(&self) -> bool {
         let workspace = self.workspace.borrow();
         !self.busy.get() && workspace.prepared.get() && workspace.stage.is_ready() && !workspace.stage.editing.get()
@@ -178,11 +213,15 @@ impl ProjectWindow {
         if let Request::Editing { active } = request {
             self.workspace.borrow().stage.editing.set(active);
             self.workspace.borrow().stage.status().set_label(if active { "Editing text · Apply or Cancel to finish" } else { "Ready" });
+            if active { self.workspace.borrow().stage.focus_text(); }
             self.refresh(); return;
         }
         if !self.can_edit() { return; }
         match request {
             Request::Select { id } => {
+                self.workspace.borrow().stage.view.grab_focus();
+                if *self.workspace.borrow().stage.selection.borrow() == id { return; }
+                self.commit_inspector(false);
                 if id.as_ref().is_some_and(|id| !self.deck.borrow().slides[self.workspace.borrow().stage.index()].elements.iter().any(|element| &element.id == id)) { return; }
                 self.workspace.borrow().stage.selection.replace(id);
                 let selected = self.selected();
@@ -218,7 +257,7 @@ impl ProjectWindow {
         if !self.can_edit() { return; }
         let result = self.history.borrow_mut().apply(&mut self.deck.borrow_mut(), operation);
         match result {
-            Ok(true) => self.after_edit(),
+            Ok(true) => self.after_edit(true),
             Ok(false) => (),
             Err(error) => {
                 self.workspace.borrow().stage.reload();
@@ -228,19 +267,20 @@ impl ProjectWindow {
         }
     }
 
-    fn after_edit(self: &Rc<Self>) {
+    fn after_edit(self: &Rc<Self>, sync_inspector: bool) {
         self.dirty.set(*self.deck.borrow() != *self.saved.borrow());
         let selected = self.selected();
         let workspace = self.workspace.borrow();
-        workspace.inspector.show(selected.as_ref().map(|(_, element)| element));
+        if sync_inspector { workspace.inspector.show(selected.as_ref().map(|(_, element)| element)); }
         if selected.is_none() { workspace.stage.selection.borrow_mut().take(); }
         workspace.prepared.set(false);
-        workspace.stage.reload();
+        if workspace.stage.is_ready() { workspace.stage.update(); }
         let epoch = workspace.stage.epoch();
+        let session = workspace.stage.session_id();
         let weak = Rc::downgrade(self);
         workspace.stage.refresh_preview(workspace.previews[workspace.stage.index()].clone(), move || {
             let Some(this) = weak.upgrade() else { return; };
-            if this.workspace.borrow().stage.epoch() != epoch { return; }
+            if this.workspace.borrow().stage.epoch() != epoch || this.workspace.borrow().stage.session_id() != session { return; }
             this.workspace.borrow().prepared.set(true);
             this.refresh();
         });
@@ -249,26 +289,32 @@ impl ProjectWindow {
     }
 
     fn history_step(self: &Rc<Self>, redo: bool) {
+        self.commit_inspector(false);
         if !self.can_edit() { return; }
+        let before = self.deck.borrow().clone();
         let changed = if redo { self.history.borrow_mut().redo(&mut self.deck.borrow_mut()) }
             else { self.history.borrow_mut().undo(&mut self.deck.borrow_mut()) };
-        if changed { self.rebuild_workspace(None); }
+        if changed { self.sync_edited_slides(&before, None); }
     }
 
-    fn rebuild_workspace(self: &Rc<Self>, target: Option<usize>) {
-        let index = target.unwrap_or(self.workspace.borrow().stage.index()).min(self.deck.borrow().slides.len() - 1);
-        let data = self.deck.borrow().clone();
-        let history = self.history.replace(History::default());
-        let saved = self.saved.borrow().clone();
-        let location = self.location.borrow().clone();
-        let renaming = self.rename_folder.get();
-        self.replace(data, location);
-        { let workspace = self.workspace.borrow(); workspace.slides.select_row(workspace.slides.row_at_index(index as i32).as_ref()); }
-        *self.history.borrow_mut() = history;
-        *self.saved.borrow_mut() = saved;
-        self.rename_folder.set(renaming);
-        self.dirty.set(*self.deck.borrow() != *self.saved.borrow());
-        self.refresh();
+    fn sync_edited_slides(self: &Rc<Self>, before: &Deck, target: Option<usize>) {
+        let after = self.deck.borrow().clone();
+        let current = self.workspace.borrow().stage.index();
+        let structural = before.slides.iter().map(|slide| &slide.id).ne(after.slides.iter().map(|slide| &slide.id));
+        let changed = after.slides.iter().enumerate().find(|(_, slide)| before.slides.iter()
+            .find(|old| old.id == slide.id).is_none_or(|old| old != *slide)).map(|(index, _)| index);
+        let index = target.or(changed).unwrap_or(current).min(after.slides.len() - 1);
+        if structural {
+            self.workspace.borrow_mut().sync_rows(before, &after);
+            self.window.remove_controller(&*self.keys.borrow());
+            let workspace = self.workspace.borrow();
+            *self.keys.borrow_mut() = crate::navigation::install(&self.window, &workspace.slides,
+                workspace.prepared.clone(), after.slides.len());
+        }
+        let list = self.workspace.borrow().slides.clone();
+        list.select_row(list.row_at_index(index as i32).as_ref());
+        self.workspace.borrow().counter.set_label(&format!("Slide {} of {}", index + 1, after.slides.len()));
+        self.after_edit(true);
     }
 
     pub fn deck_snapshot(&self) -> Deck { self.deck.borrow().clone() }
@@ -329,6 +375,7 @@ impl ProjectWindow {
     }
 
     fn start(self: &Rc<Self>, command: Command) {
+        self.commit_inspector(false);
         if self.workspace.borrow().stage.editing.get() {
             self.workspace.borrow().stage.status().set_label("Apply or cancel canvas text before continuing.");
             return;

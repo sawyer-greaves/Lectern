@@ -213,9 +213,41 @@ impl Stage {
         self.view.evaluate_javascript(&format!("window.editorEnabled = {enabled}"), None, None, gio::Cancellable::NONE, |_| {});
     }
     pub fn index(&self) -> usize { self.selected.get() }
+    /// Update the current paper without rebuilding widgets or navigating WebKit.
+    pub fn update(&self) {
+        let Some(html) = render::document(&self.deck.borrow(), self.index()) else { return; };
+        let session = lectern::model::new_id();
+        *self.session.borrow_mut() = session.clone();
+        self.ready.set(false);
+        self.failed.set(false);
+        let args = glib::VariantDict::new(None);
+        args.insert("html", html); args.insert("session", &session);
+        let stage = self.clone();
+        self.view.call_async_javascript_function(
+            "return await window.editorRender(html, session);", Some(&args.end()), None, None,
+            gio::Cancellable::NONE, move |result| {
+                if *stage.session.borrow() != session { return; }
+                match result {
+                    Ok(value) if value.to_boolean() => {
+                        stage.ready.set(true); stage.status.set_label("Ready");
+                        let id = serde_json::to_string(&*stage.selection.borrow()).unwrap();
+                        stage.view.evaluate_javascript(&format!("window.editorSelect({id})"), None, None, gio::Cancellable::NONE, |_| {});
+                    }
+                    error => {
+                        stage.failed.set(true); stage.status.set_label("Slide could not be updated");
+                        eprintln!("Slide update failed: {error:?}");
+                    }
+                }
+            });
+    }
+    pub fn focus_text(&self) {
+        self.view.grab_focus();
+        self.view.evaluate_javascript("document.querySelector('.direct-editor textarea')?.focus()", None, None, gio::Cancellable::NONE, |_| {});
+    }
     pub fn reload(&self) { self.show(self.index()); }
 
     pub fn status(&self) -> gtk::Label { self.status.clone() }
+    pub fn session_id(&self) -> String { self.session.borrow().clone() }
     pub fn epoch(&self) -> u64 { self.epoch.get() }
 
     pub fn begin_document(&self) {

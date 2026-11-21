@@ -924,3 +924,100 @@ the create/edit/move/resize/undo/save/restart/reopen checklist in
 `docs/VISUAL_EDITOR.md`. Optional snapping/guides remain unimplemented; object
 editing is basic and uses an explicit source Apply step. Do not begin Milestone 4
 before acceptance. No release publishing is authorized.
+
+## 2026-11-21 — Milestone 3 user feedback fixes (in progress)
+
+The user confirmed useful inspector/undo/thumbnail behavior but reported that
+inspector properties revert, direct editing cannot accept typing, inspector
+syntax/help looks like stray text, and history shows a preparation splash.
+Recorded this as Milestone 3 scope in SPEC.md section 15, with acceptance pending.
+
+Code inspection found explicit-Apply-only inspector drafts, a canvas editor
+without explicit native keyboard focus, pointer capture retargeting real clicks,
+and full workspace reconstruction for all history operations. The prior native
+check directly emitted dblclick and assigned textarea.value, so it did not
+establish real input delivery and missed these interaction defects.
+
+Added automatic debounced/focus-leave property commits with inline errors and
+signal guards, a bordered text field and formatted help. Paper updates now use
+trusted Rust-rendered content passed as data to the existing WebView; history
+updates the affected slide/list in place and retains cached previews. No project
+schema, dependency, installation, host setting or cleanup package list changed.
+Added a narrowly scoped opt-in input helper using existing libX11/libXtst and
+Python ctypes, not a new installed tool. It targets only the diagnostic process's
+visible window. Desktop execution remains separately approved.
+
+Observed so far: `bash dev/cargo.sh test --locked` passed 25 tests. The first build
+warned that the new cover field was unused before its diagnostic assertions were
+added; the subsequent build completed without warnings. `node --check
+assets/stage/stage.js` and `git diff --check` passed. The first manually approved
+X11 input diagnostic stopped before typing because its helper selected GTK's
+hidden process window (X_SetInputFocus BadMatch); constrained the helper to visible
+windows. The next actual-click run reproduced missing canvas input focus. The
+real pointer capture makes dblclick target the element container, while the old
+handler required its text child. Changed capture to the element and resolve its
+text child from that container; added explicit native and DOM focus handling.
+Final real-input/default-backend results will be recorded below.
+
+The default GNOME-backend native diagnostic subsequently passed (exit zero),
+including auto-apply from typed numeric field text without Apply, native/DOM
+textarea focus after starting in the inspector, persistent document/workspace
+identity through object undo/redo, no preparation cover for history (including
+slide creation), model geometry, thumbnails and save/fresh-process reopen.
+Reviewed the fresh app-only capture: the bordered source field and formatted
+help are distinct, with no clipped inspector controls.
+
+The opt-in X11 helper did not pass on this host. Its development uncovered
+hidden GTK windows, HiDPI surface/shadow coordinate conversion and focus guards;
+added viewable-window filtering, descendant focus checking and pre-click pointer
+validation. The last attempt stopped before clicking: X11 requested (4572,982)
+but the compositor reported pointer (4454,1376). Do not claim trusted input
+passed or weaken focus/pointer guards. Ordinary launches keep the user's default
+backend; no system scaling, desktop input configuration or permissions changed.
+Used GTK's documented surface-to-widget translation for diagnostic coordinates:
+https://docs.gtk.org/gtk4/method.Native.get_surface_transform.html
+Physical double-click and typing on the normal GNOME launch remain user checks.
+
+The extended default-backend run also passed automatic numeric/text/style
+persistence across deselect/reselect, invalid live-color rejection and recovery,
+and no-cover history assertions. It logged one intermittent initial preview
+failure before the first native frame was available. Added bounded 100 ms
+thumbnail retries (up to ten) in src/thumbnails.rs, and made the diagnostic fail
+if any initial thumbnail is absent; final checks after this change follow.
+
+### Final feedback-fix verification
+
+After the thumbnail retry and inspector signal-lifetime review, the final
+`bash dev/cargo.sh build --locked` completed without warnings. The final
+`node --check assets/stage/stage.js`, Python AST parse of
+`dev/test-editor-input.py`, and `git diff --check` passed. The 25 Rust regression
+tests passed earlier after the editor/history behavior changes; subsequent
+changes were diagnostic coverage, bounded thumbnail retries and avoiding an
+inspector signal-reference cycle. No new dependencies were fetched.
+
+The final manually approved desktop command was:
+
+```bash
+G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 ./target/debug/lectern && G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_SWITCHES=1 LECTERN_VERIFY_PROJECT=.cache/milestone2-roundtrip ./target/debug/lectern
+```
+
+Both diagnostics exited zero, with EDITOR CHECK PASSED and SWITCH CHECK PASSED.
+The editor checked all initial previews were populated; automatic typed numeric
+and source/style commits without Apply; deselect/reselect persistence; invalid
+color error/recovery without model mutation; native WebView and DOM textarea
+focus; exact undo/redo state; retained workspace/document and hidden cover for
+object history; no cover or workspace rebuild for slide creation/history;
+geometry, previews, literal HTML, stale bridge rejection and fresh-process
+validation of the saved edited deck. Final ignored fixture:
+`.cache/milestone3-check-6f5e2aa3-8794-4e98-9ad5-0f916a69720e`.
+The lifecycle check passed three New/Open cycles with the same renderer,
+model-derived geometry, equations/fonts and internal-only resource requests.
+No GTK criticals, D-Bus warnings or initial preview warnings appeared in the
+final combined run. Source capture remains app-only; no desktop screenshots.
+
+Real double-click/typing on the normal GNOME launch is still a user acceptance
+check; the failed experimental X11 helper is not evidence of passing trusted
+input. docs/VISUAL_EDITOR.md now provides numbered tests with concrete font,
+position/color, source, history, save/reopen and invalid-input expectations.
+All reported issues remain Milestone 3 work, and none was deferred to Milestone 4.
+Stop for the user's retest and acceptance before proceeding further.

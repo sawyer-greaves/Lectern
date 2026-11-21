@@ -11,6 +11,7 @@ pub fn prepare(stage: &Stage, pictures: Vec<gtk::Picture>, list: &gtk::ListBox,
     let cover = cover.clone();
     let next = Rc::new(Cell::new(0));
     let busy = Rc::new(Cell::new(false));
+    let retries = Rc::new(Cell::new(0));
     let mut ticks = 0;
     list.set_sensitive(false);
     glib::timeout_add_local(Duration::from_millis(100), move || {
@@ -45,6 +46,7 @@ pub fn prepare(stage: &Stage, pictures: Vec<gtk::Picture>, list: &gtk::ListBox,
         let picture = pictures[index].clone();
         let next = next.clone();
         let busy = busy.clone();
+        let retries = retries.clone();
         let count = pictures.len();
         let list = list.clone();
         stage.verify(move |ready| {
@@ -52,8 +54,15 @@ pub fn prepare(stage: &Stage, pictures: Vec<gtk::Picture>, list: &gtk::ListBox,
             let result = ready.and_then(|_| capture.thumbnail());
             match result {
                 Ok(texture) => picture.set_paintable(Some(&texture)),
-                Err(error) => eprintln!("Slide {} preview failed: {error}", index + 1),
+                Err(_) if retries.get() < 10 => {
+                    retries.set(retries.get() + 1);
+                    busy.set(false);
+                    capture.view.queue_draw();
+                    return;
+                }
+                Err(error) => eprintln!("Slide {} preview failed after retries: {error}", index + 1),
             }
+            retries.set(0);
             next.set(index + 1);
             busy.set(false);
             capture.show(if index + 1 < count { index + 1 } else { list.selected_row().map_or(0, |row| row.index().max(0) as usize) });

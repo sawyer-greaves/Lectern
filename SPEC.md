@@ -187,3 +187,15 @@ and explicitly requested Milestone 3. This supersedes earlier milestone stop
 instructions. Implement the visual editor and stop for user testing and
 approval before Milestone 4. Existing container/Git authorization continues;
 software installation and desktop integration still require manual approval.
+
+## 15. Milestone 3 acceptance feedback — 2026-11-21
+
+The user confirmed that the side panel, undo/redo state and thumbnails generally
+work. They reported that property changes reverted after selection changes,
+real double-click text editing did not accept typing, raw syntax/help/content
+looked like stray unformatted text, and undo/redo showed a preparation splash.
+All are Milestone 3 fixes, not deferred scope. Valid inspector changes should
+apply automatically, text controls/help must be visually distinct, real canvas
+text input must receive keyboard focus, and history should retain the workspace
+and cached previews. Keep Milestone 3 acceptance pending. Provide specific
+manual tests and expected results after each implementation checkpoint.
