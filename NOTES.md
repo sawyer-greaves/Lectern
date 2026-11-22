@@ -3154,3 +3154,8 @@ only importer files, `git commit -m "Import validated palettes and templates wit
 then `git push origin main`. Expected: focused commit and ordinary fast-forward
 push. If protection/network rejects either, retain the commit/worktree, report
 the exact failure, and do not bypass protection or force-push.
+
+Observed Git result: importer commit `9a8b31b` was created successfully and
+`git push origin main` succeeded (`923e306..9a8b31b`, no force). The subsequent
+status was clean and HEAD...origin/main was 0/0. Recording that observed result
+in this log-only follow-up checkpoint; importer acceptance remains pending.
