@@ -108,7 +108,14 @@ pub fn slide_body(deck: &Deck, index: usize, figures: &crate::figures::Views) ->
     let macros = escape(&serde_json::to_string(&deck.math_macros).ok()?);
     let mut body = format!("<article class=\"slide\" aria-label=\"{}\" data-macros=\"{macros}\" data-width=\"{}\" data-height=\"{}\" style=\"width:{}px;height:{}px;font-family:&quot;{}&quot;,sans-serif\">",
         escape(&slide.title), deck.dimensions.width, deck.dimensions.height, deck.dimensions.width, deck.dimensions.height, escape(&deck.default_font));
-    if deck.template.id == "academic" {
+    // Values enter CSS only after model validation (fixed role names and hex colors).
+    let mut vars=crate::customization::ROLES.iter().map(|r|format!("--{}:{};",r.replace('_',"-"),crate::customization::color(deck,r))).collect::<String>();
+    if deck.theme_id!="lectern-default" {vars.push_str("--footer-color:var(--muted);--caption-color:var(--muted);--past-line:var(--accent);--current-surface:var(--surface);--grid-color:var(--divider);--axis-color:var(--muted);--area-color:var(--accent);--task-empty:var(--paper);");}
+    if crate::customization::layout(deck).is_some(){vars.push_str("--stripe-width:0px;");}
+    body=body.replace("style=\"width:",&format!("style=\"{vars}width:"));
+    let layout=crate::customization::layout(deck);
+    let component_style=|r:crate::model::Rect,size:f64,role:&str|format!("left:{}%;top:{}%;width:{}%;height:{}%;right:auto;bottom:auto;font-size:{size}px;color:{};",r.x*100.0,r.y*100.0,r.width*100.0,r.height*100.0,crate::customization::color(deck,role));
+    if deck.template.id == "academic" || layout.is_some() {
         let section = deck.sections.iter().find(|section| Some(&section.id) == slide.section_id.as_ref())
             .map(|section| section.title.as_str()).unwrap_or("");
         let brand = if deck.template.institution.is_empty() { "LECTERN" } else { &deck.template.institution };
@@ -120,11 +127,14 @@ pub fn slide_body(deck: &Deck, index: usize, figures: &crate::figures::Views) ->
                 format!("<span class=\"logo-placeholder\" title=\"{}\">Logo unavailable</span>", escape(message))
             }
         }).unwrap_or_else(|| "<span class=\"brand-mark\" aria-hidden=\"true\"></span>".into());
-        write!(body, "<header class=\"slide-header\"><span class=\"wordmark\">{logo}<span>{}</span></span><span class=\"section\">{}</span></header>", escape(brand), escape(section)).ok()?;
-        write!(body, "<footer class=\"slide-footer\"><span class=\"department\">{}</span><span>{:02} / {:02}</span></footer>",
+        let header_style=layout.map(|t|{let h=&t.shared_components.header;let header_color=crate::customization::color(deck,&h.color_role);format!("{}padding-bottom:0;border-color:{};--header-font:{}px;--header-color:{header_color};--logo-width:{}px;--logo-height:{}px;{}",component_style(h.rect,h.font_size,&h.color_role),crate::customization::color(deck,&h.divider_role),h.font_size,h.logo_size.width*deck.dimensions.width as f64,h.logo_size.height*deck.dimensions.height as f64,if h.visible {""}else{"display:none;"})}).unwrap_or_default();
+        let footer_style=layout.map(|t|{let f=&t.shared_components.footer;format!("{}{}",component_style(f.rect,f.font_size,&f.color_role),if f.visible {""}else{"display:none;"})}).unwrap_or_default();
+        write!(body, "<header style=\"{header_style}\" class=\"slide-header\"><span class=\"wordmark\">{logo}<span>{}</span></span><span class=\"section\">{}</span></header>", escape(brand), escape(section)).ok()?;
+        write!(body, "<footer style=\"{footer_style}\" class=\"slide-footer\"><span class=\"department\">{}</span><span>{:02} / {:02}</span></footer>",
             escape(&deck.template.department), index + 1, deck.slides.len()).ok()?;
         if !deck.sections.is_empty() {
-            body.push_str("<nav class=\"roadmap\" aria-label=\"Section roadmap\">");
+            let roadmap_style=layout.map(|t|{let r=&t.shared_components.roadmap;let past=crate::customization::color(deck,&r.past_color_role);format!("{}--past:{past};--past-line:{past};--future-line:var(--future);--current:{};--future:{};--roadmap-font:{}px;{}",component_style(r.rect,r.font_size,&r.future_color_role),crate::customization::color(deck,&r.current_color_role),crate::customization::color(deck,&r.future_color_role),r.font_size,if r.visible {""}else{"display:none;"})}).unwrap_or_default();
+            write!(body,"<nav style=\"{roadmap_style}\" class=\"roadmap\" aria-label=\"Section roadmap\">").ok()?;
             let current = deck.sections.iter().position(|section| Some(&section.id) == slide.section_id.as_ref());
             for (position, section) in deck.sections.iter().enumerate() {
                 let state = match current { Some(index) if position < index => "past", Some(index) if position == index => "current", _ => "future" };
@@ -142,12 +152,12 @@ pub fn slide_body(deck: &Deck, index: usize, figures: &crate::figures::Views) ->
             Content::Text { text, style } => {
                 let align = alignment(style.align);
                 write!(body, "<div class=\"text-element\" data-source=\"{}\" style=\"font-family:&quot;{}&quot;,sans-serif;font-size:{}px;font-weight:{};color:{};line-height:{};letter-spacing:{}px;text-align:{align};font-style:{}\">{}</div>",
-                    escape(text), escape(style.font_family.as_deref().unwrap_or(&deck.default_font)), style.font_size, style.weight, style.color, style.line_height, style.letter_spacing,
+                    escape(text), escape(style.font_family.as_deref().unwrap_or(&deck.default_font)), style.font_size, style.weight, crate::customization::paint(deck,&style.color), style.line_height, style.letter_spacing,
                     if style.italic { "italic" } else { "normal" }, markdown(text)).ok()?;
             }
             Content::Math { latex, caption, style } => {
-                write!(body, "<section class=\"math-element {}\" style=\"color:{};text-align:{}\"><div data-equation=\"{}\" style=\"font-size:{}px\"></div><p>{}</p></section>",
-                    if style.panel { "equation-panel" } else { "" }, style.color, alignment(style.align), escape(latex), style.font_size, escape(caption)).ok()?;
+                write!(body, "<section class=\"math-element {}\" style=\"color:{};text-align:{};background-color:{}\"><div data-equation=\"{}\" style=\"font-size:{}px\"></div><p>{}</p></section>",
+                    if style.panel { "equation-panel" } else { "" }, crate::customization::paint(deck,&style.color), alignment(style.align), if style.panel {if crate::model::valid_color(&style.background_role) {&style.background_role}else{crate::customization::color(deck,&style.background_role)}}else{"transparent"}, escape(latex), style.font_size, escape(caption)).ok()?;
             }
             Content::Diagram { caption, .. } => {
                 // Only this trusted, bundled illustration is supported in schema 1.

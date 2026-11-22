@@ -55,7 +55,7 @@ pub fn deck() -> Deck {
                 content: Content::Diagram { diagram: Diagram::Gaussian, caption: "CONTINUOUS IDEAS. CLEAR CONNECTIONS.".into() } },
             Element { id: format!("{prefix}-equation"), rect: Rect { x: 64.0, y: 445.0, width: 1152.0, height: 142.0 },
                 content: Content::Math { latex: sample.equation.into(), caption: sample.note.into(),
-                    style: MathStyle { font_size: 27.0, color: "#223a3c".into(), panel: true, align: Alignment::Center } } },
+                    style: MathStyle { font_size: 27.0, color: "#223a3c".into(), panel: true, align: Alignment::Center, background_role: "surface".into() } } },
         ] }
     }).collect();
     deck

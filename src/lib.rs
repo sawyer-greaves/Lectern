@@ -11,3 +11,5 @@ pub mod video;
 pub mod export;
 mod export_fonts;
 pub mod export_vector;
+
+pub mod customization;

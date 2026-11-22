@@ -3033,3 +3033,124 @@ when to proceed with Milestone 8; private Flatpak is recommended, not implemente
 Editor polish committed as 587b6cc. Committing the separate palette/layout
 starters, AI authoring/packaging guides and updated acceptance/authorization
 record next, then pushing both checkpoints normally to origin/main.
+
+## 2026-11-21 — Palette/template importer authorization and implementation
+
+The user explicitly authorized the importer, superseding the previous deferral.
+Milestone 8 is still gated on subsequent explicit user approval after importer
+acceptance. Packaging, installations, dependency downloads and new integrations
+were not started. Latest prior polish has automatic/native verification; do not
+state the user reported all four polish manual checks passed. Initial checkout
+was clean on main at the reported checkpoint; existing work was preserved.
+
+Explained scope/files before editing. Added a strict data-only lectern-design v1
+contract, native draft import/selection under Defaults, embedded project-local
+palette/template definitions, schema-3 saves with schema-1/2 in-memory migration,
+explicit role: paint bindings and fixed hex overrides. No matching-color intent
+inference. Existing objects/geometry/fonts remain unchanged by selection. Custom
+new-object defaults affect later insertion only; media contain-fits its box.
+Shared branding/numbering/roadmap stay derived. Editor/thumbnails/HTML/PDF use the
+same resolved renderer, including custom logo freezing. Cross-deck paste freezes
+object text/panel colors; same-deck paste retains roles. Shared decoration follows
+the destination palette. Starters are now importable v1, with explicit equation
+color_role and a header-fitting logo height; the guide explains draft conversion.
+
+Validation: 64 KiB regular local files, no final symlinks/FIFOs; strict supported
+fields, fixed bindings, exact twelve hex roles, role references, finite bounds,
+size/font limits, reserved/duplicate design IDs, 32 designs per kind. Identical
+reimport reuses an entry; a differing same-ID file is refused with a new-ID remedy.
+Read/validation/conflict failures do not mutate the deck/history; Cancel discards
+all draft definitions and selections. No imported CSS/HTML/JS/expressions/remote
+resources are executed. No new dependencies or host tools were introduced.
+
+Executed commands and intermediate observations:
+
+- `bash dev/cargo.sh test --locked` initially could not initialize Podman in the
+  parent write sandbox (`/run/user/1000/libpod` read-only). Used the already
+  authorized narrowly scoped command exception; did not alter isolation/mounts.
+- First compilation caught a captured dialog bool needing a move closure and an
+  unused Rect import; corrected both. First new export test used unavailable
+  container font Adwaita Sans; corrected its fixture to installed DejaVu Sans,
+  following existing export-test practice. A duplicate-key test quoting typo was
+  corrected. These were failed intermediate runs, not reported successes.
+- Offline suite then passed all 72 Rust tests. Added a sixth importer test for
+  actual bounded regular-file reads, symlink/missing/directory rejection, count
+  limits, cross-kind ID conflicts and invalid embedded settings; the expanded
+  suite passed (73 total). `.cache/importer-tests.log` contains results.
+- `node --test dev/tests/inline-editor.test.cjs dev/tests/math.test.cjs` passed
+  both test files (ten individual source assertions); no JS source changed.
+- `bash dev/cargo.sh build --locked` passed warning-free, using the existing
+  localhost/lectern-dev:video offline/rootless wrapper. Build log:
+  `.cache/importer-build.log`. No downloads or permission expansion.
+- `G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_CUSTOMIZATION=1 ./target/debug/lectern`
+  passed IMPORTER CHECK and TEMPLATES CHECK, exit zero. This extends the approved
+  native template/export diagnostic: native selectors, Cancel, history, geometry/
+  font retention, new-object defaults, actual resolved WebKit colors, structured
+  save/load equality, thumbnails, app-only stage capture and HTML/PDF export.
+  First result: `.cache/importer-result-f0bd1b68-26ea-4cb8-bc65-efbef57a80b2`.
+  Visual review correctly showed fixed legacy text colors against the new dark
+  paper, and revealed poor contrast in the intentionally partial test palette.
+  Improved only the diagnostic fixture to use a coherent dark role set and
+  readable fixed overrides; new text is inserted on a new blank slide for
+  unobscured visual checking. Final native run and regression checks follow.
+
+Recovery: retain fixture/log, correct invalid design fields or use a new ID and
+retry; Cancel keeps the current presentation. Do not install tools, broaden
+mounts/integrations or weaken WebKit/Podman isolation to recover. Manual physical
+chooser interactions, real offline restart and user PDF/browser review remain
+acceptance checks in docs/CUSTOMIZATION.md. Passing automation does not approve
+Milestone 8.
+
+Final observations (2026-11-21):
+
+- The diagnostic's revised Add slide callback initially held a Workspace RefCell
+  borrow across a synchronous synthetic click, causing an abort. Cloning the
+  button before emitting the callback fixed the harness; normal user clicks do
+  not hold that diagnostic borrow. Corrected diagnostic then passed, including
+  explicit selected-object retention across palette and template switching.
+- Final diff review removed redundant unreachable match arms, made custom header
+  section/past/future roadmap colors resolve their explicit roles, and preserved
+  the established built-in unchecked-task background. No unrelated layout work.
+- Final `bash dev/cargo.sh test --locked` passed **73 Rust tests**; final
+  `bash dev/cargo.sh build --locked` passed warning-free offline. JSON syntax and
+  `git diff --check` passed. Existing JavaScript files passed unchanged.
+- Final native importer/template check passed exit zero; result project and
+  four-page HTML/PDF/capture: `.cache/importer-result-70bb4075-3a98-4467-9cef-e1c5512c35ef`.
+  All four PDF pages were rendered with existing `pdftoppm` and inspected: custom
+  paper, shared components, roadmap, numbering and new role-bound content agree
+  with the stage. Existing equation boxes remain fixed, so palette/template
+  changes do not auto-fit clipped content/captions; sizing remains explicit.
+- Existing editor-only regression passed exit zero, including Markdown/task/caret,
+  properties, gestures, stacking, clipboard/history, add-slide selection and
+  fresh-process reopen. Command:
+  `G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 LECTERN_VERIFY_EDITOR_ONLY=1 ./target/debug/lectern`.
+  Log `.cache/importer-editor.log`; fixture
+  `.cache/milestone3-check-10d89a16-94f2-4e63-82fb-14b091de5bb7`.
+- Final fresh-process custom-project reopen diagnostic passed IMPORTER CHECK and
+  TEMPLATES CHECK, exit zero, including the final header role assertion. Command:
+  `G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_CUSTOMIZATION=1 LECTERN_VERIFY_PROJECT=/home/sawyer-greaves/repos/Lectern/.cache/importer-result-70bb4075-3a98-4467-9cef-e1c5512c35ef ./target/debug/lectern`.
+  Reopened result: `.cache/importer-result-a4c97267-fc05-4de9-b581-29d6898efaff`.
+  Log `.cache/importer-reopen.log`. The same Poppler Type 3 bounding-box warnings
+  noted for Milestone 7 occurred during PDF PNG rendering; no glyph corruption
+  was visible in reviewed pages. No physical printer/network disconnection,
+  audio-output, camera or microphone test was run.
+
+Remaining user acceptance: six specific exercises in docs/CUSTOMIZATION.md,
+including physical file choosers, invalid inputs, role/override and new-object
+semantics, source-file independence, real offline restart, and portable HTML/PDF
+viewing. Latest polish manual acceptance is still not claimed. Importer is ready
+for that testing after committing/pushing; **STOP before Milestone 8 until the
+user explicitly approves moving on**. No packaging tools/integration were added;
+the accepted native development app and existing cleanup tooling remain available.
+
+Final reopened five-page PDF was also rendered page by page with `pdftoppm`
+and visually inspected after the role refinements: correct 16:9 pages, final
+page present, no extra blank page or editor chrome, consistent role colors and
+no visible glyph corruption. The fixed original equation frames still clip
+captions rather than being silently resized by changing templates.
+
+Git checkpoint commands planned under existing authorization: explicitly stage
+only importer files, `git commit -m "Import validated palettes and templates with offline persistence"`,
+then `git push origin main`. Expected: focused commit and ordinary fast-forward
+push. If protection/network rejects either, retain the commit/worktree, report
+the exact failure, and do not bypass protection or force-push.

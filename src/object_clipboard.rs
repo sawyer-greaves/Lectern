@@ -67,6 +67,8 @@ pub struct ObjectCopy {
     element: Element,
     assets: Vec<LinkedAsset>,
     macros: BTreeMap<String,String>,
+    #[serde(default)]
+    palette: Option<crate::customization::Palette>,
 }
 impl ObjectCopy {
     pub fn capture(deck: &Deck, element: &Element, directory: Option<&Path>) -> Result<Self,String> {
@@ -76,7 +78,7 @@ impl ObjectCopy {
             Content::Text { .. } | Content::Math { .. } | Content::Diagram { .. } => Vec::new(),
         };
         let copy = Self { version:1,source_deck:deck.id.clone(),source_directory:directory.map(|path| path.to_string_lossy().into_owned()),
-            dimensions:deck.dimensions,default_font:deck.default_font.clone(),element:element.clone(),assets,macros:macro_dependencies(&element.content,&deck.math_macros) };
+            palette:deck.designs.palettes.iter().find(|p|p.id==deck.theme_id).cloned(),dimensions:deck.dimensions,default_font:deck.default_font.clone(),element:element.clone(),assets,macros:macro_dependencies(&element.content,&deck.math_macros) };
         copy.validate()?; Ok(copy)
     }
     fn validate(&self) -> Result<(),String> {
@@ -87,6 +89,7 @@ impl ObjectCopy {
             return Err("Invalid clipboard project location.".into());
         }
         let mut check = Deck::blank(); check.dimensions = self.dimensions; check.default_font = self.default_font.clone();
+        if let Some(p)=&self.palette {p.validate()?;}
         check.math_macros = self.macros.clone(); check.assets = self.assets.clone(); check.slides[0].elements.push(self.element.clone()); check.validate()
     }
     pub fn encode(&self) -> Result<Vec<u8>,String> {
@@ -108,6 +111,15 @@ impl ObjectCopy {
     pub fn prepare(&self, deck: &Deck, slide_id: &str, directory: Option<&Path>, serial: u32) -> Result<(Operation,String),String> {
         self.validate()?;
         let mut element = self.element.clone(); element.id = new_id();
+        if self.source_deck != deck.id {
+            let mut source=Deck::blank();
+            if let Some(p)=&self.palette {source.theme_id=p.id.clone();source.designs.palettes.push(p.clone());}
+            match &mut element.content {
+                Content::Text{style,..}=>style.color=crate::customization::paint(&source,&style.color).into(),
+                Content::Math{style,..}=>{style.color=crate::customization::paint(&source,&style.color).into();if !crate::model::valid_color(&style.background_role){style.background_role=crate::customization::color(&source,&style.background_role).into();}},
+                _=>(),
+            }
+        }
         let size = deck.dimensions;
         if element.rect.width>size.width as f64 || element.rect.height>size.height as f64 {
             return Err("The object is larger than the target slide.".into());

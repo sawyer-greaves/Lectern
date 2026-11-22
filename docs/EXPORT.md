@@ -134,3 +134,11 @@ command-line tools can warn about glyph bounding boxes; the generated five-page
 fixture was rendered page by page and reviewed without a visible glyph defect,
 with extracted/searchable text and correct dimensions. Retest text, math and zoom
 in your intended PDF viewer during acceptance, and retain any failing file.
+
+## Imported designs
+
+Embedded validated palettes/templates resolve through the same Rust renderer as
+the stage and thumbnails. Frozen HTML/PDF retain resolved role colors, overrides,
+component geometry, derived branding/numbering and logo assets without reading
+the original design JSON. Palette changes do not change font embedding rules.
+The importer acceptance exercises are in [customization](CUSTOMIZATION.md).

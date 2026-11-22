@@ -45,6 +45,7 @@ pub struct Inspector {
     pub fit_figure: gtk::Button,
     pub macros: gtk::Button,
     pub template: gtk::Button,
+    pub palette: gtk::Button,
     pub sections: gtk::Button,
     pub section: gtk::Button,
     pub add_slide: gtk::Button,
@@ -78,6 +79,7 @@ impl Inspector {
         presentation_font.set_tooltip_text(Some("Default font for text boxes without a font override"));
         root.append(&presentation_font);
         let macros = gtk::Button::with_label("Math macros…"); root.append(&macros);
+        let palette = gtk::Button::with_label("Color palette…"); root.append(&palette);
         let template = gtk::Button::with_label("Template & branding…"); root.append(&template);
         let sections = gtk::Button::with_label("Sections…"); root.append(&sections);
         let create_title = gtk::Label::new(Some("Create")); create_title.set_xalign(0.0); create_title.add_css_class("heading"); root.append(&create_title);
@@ -150,10 +152,11 @@ impl Inspector {
         let alignment = gtk::DropDown::from_strings(&["Left", "Center", "Right"]); appearance.append(&alignment);
         let font_label = gtk::Label::new(Some("Font size")); font_label.set_xalign(0.0); appearance.append(&font_label);
         let font = gtk::SpinButton::with_range(4.0, 512.0, 1.0); font.set_digits(1); appearance.append(&font);
-        let color = gtk::Entry::builder().placeholder_text("Color · #223a3c").hexpand(true).build();
+        let color = gtk::Entry::builder().placeholder_text("Color · #223a3c or role:ink").hexpand(true).build();
         let dialog = gtk::ColorDialog::new(); dialog.set_with_alpha(false);
         let color_picker = gtk::ColorDialogButton::new(Some(dialog));
-        color_picker.set_tooltip_text(Some("Choose text color"));
+        color_picker.set_tooltip_text(Some("Choose a fixed text color override; enter role:ink to follow the palette"));
+        color.set_tooltip_text(Some("Use #rrggbb for a fixed override, or role:ink / role:accent / another palette role to follow the selected palette."));
         let color_row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         color_row.append(&color_picker); color_row.append(&color); appearance.append(&color_row);
         let error = gtk::Label::new(None); error.set_wrap(true); error.set_xalign(0.0); error.add_css_class("error"); fields.append(&error);
@@ -173,7 +176,7 @@ impl Inspector {
         }
         for spin in rect.iter().chain(std::iter::once(&font)) { focus_only_scroll(spin); }
         fields.set_visible(false);
-        Self { add_video, video_fields, video_loop, video_muted, video_hint, alignment, dimensions, rect_values: Rc::new(Cell::new([0.0;4])), rect_display: Rc::new(RefCell::new(Default::default())), template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
+        Self { add_video, video_fields, video_loop, video_muted, video_hint, alignment, dimensions, rect_values: Rc::new(Cell::new([0.0;4])), rect_display: Rc::new(RefCell::new(Default::default())), palette, template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
     }
     pub fn connect_commits(&self, commit: impl Fn() + 'static) {
         let commit: Rc<dyn Fn()> = Rc::new(commit);
@@ -258,6 +261,11 @@ impl Inspector {
             adw::glib::Propagation::Stop
         });
         self.text.add_controller(keys);
+    }
+    pub fn resolve_color(&self, deck: &lectern::model::Deck) {
+        if self.pending.get() { return; }
+        let value=self.color.text();let resolved=lectern::customization::paint(deck,&value);
+        if let Ok(rgba)=gtk::gdk::RGBA::parse(resolved){let old=self.syncing.replace(true);self.color_picker.set_rgba(&rgba);self.syncing.set(old);}
     }
     pub fn set_presentation_font(&self, family: &str) {
         let old = self.syncing.replace(true);

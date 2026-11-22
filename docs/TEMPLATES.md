@@ -1,6 +1,6 @@
 # Templates and roadmap (Milestone 6)
 
-Under **Defaults → Template & branding…**, choose Blank or Academic. Academic
+Under **Defaults → Template & branding…**, choose Blank, Academic or a presentation-local imported template. Academic
 adds one shared institution name, department, logo and roadmap to every slide.
 Blank hides these decorations while retaining the settings and sections. Apply
 is one undo step; Cancel discards the draft. Template switching does not move or
@@ -30,10 +30,11 @@ hide the roadmap. Long labels, institution names and departments are visually
 ellipsized; saved text is retained. Very large section lists may be cramped;
 use concise labels and a practical number of sections for legibility.
 
-The built-in palette supplies slide colors; presentation settings supply the
-default font family. Templates supply shared branding/layout; future template
-authoring also describes new-object default sizes. Slide elements remain independent content. All data uses existing
-schema-2 fields. No rendered HTML or logo pixels are persisted. Frozen HTML/PDF
+The selected palette supplies shared slide colors; presentation settings supply
+the default font family. Templates supply shared layout and new-object default
+sizes. Slide elements remain independent content. Validated custom definitions
+use schema 3 (schema-1/2 projects migrate in memory). No rendered HTML or logo
+pixels are persisted. Frozen HTML/PDF
 export is documented in [export](EXPORT.md), using the same derived decorations.
 
 ## Manual acceptance tests
@@ -69,8 +70,9 @@ Expected success is all six exercises passing. If a check fails, record its step
 observed result and terminal warnings; retain the disposable fixture and sources.
 Do not install tools, broaden integrations or begin packaging to diagnose it.
 
-## Future customization authoring
+## Custom palettes and templates
 
-A theme means a color palette; templates own layout and default sizes. Editable
-starter files and AI prompts are in [customization authoring](CUSTOMIZATION.md).
-These are design drafts for a future importer, not currently importable files.
+See [customization import and authoring](CUSTOMIZATION.md) for native selection,
+version-1 JSON, explicit palette inheritance, new-object defaults, conflict
+handling and the six importer acceptance checks. Both starter files are now
+importable; their former authoring-draft metadata is no longer accepted.

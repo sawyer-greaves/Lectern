@@ -32,10 +32,48 @@ fn section_rows(list: &gtk::Box, draft: Rc<RefCell<Vec<Section>>>) {
     }
 }
 
+/// The file is parsed off the GTK thread into a draft. Cancel never changes the deck.
+fn design_selector(fields:&gtk::Box, window:&adw::ApplicationWindow, dialog:&adw::AlertDialog, deck:&Deck, palette:bool) -> (gtk::DropDown,Rc<RefCell<lectern::customization::Designs>>) {
+    let data=Rc::new(RefCell::new(deck.designs.clone()));
+    let choice=gtk::DropDown::new(None::<gtk::StringList>,None::<gtk::Expression>);
+    let refill=move |choice:&gtk::DropDown,designs:&lectern::customization::Designs| {
+        let names:Vec<String>=if palette {std::iter::once("Lectern default".into()).chain(designs.palettes.iter().map(|p|format!("{} ({})",p.name,p.id))).collect()}else{["Blank".into(),"Academic".into()].into_iter().chain(designs.templates.iter().map(|t|format!("{} ({})",t.name,t.id))).collect()};
+        choice.set_model(Some(&gtk::StringList::new(&names.iter().map(String::as_str).collect::<Vec<_>>())));
+    };
+    refill(&choice,&data.borrow());
+    choice.set_selected(if palette {deck.designs.palettes.iter().position(|p|p.id==deck.theme_id).map_or(0,|i|i as u32+1)}else{deck.designs.templates.iter().position(|t|t.id==deck.template.id).map_or(u32::from(deck.template.id=="academic"),|i|i as u32+2)});
+    fields.append(&choice);
+    let import=gtk::Button::with_label(if palette {"Import palette…"}else{"Import template…"});fields.append(&import);
+    let status=gtk::Label::new(Some("Designs are saved inside this presentation. Apply is one undo step."));status.set_wrap(true);status.set_max_width_chars(55);fields.append(&status);
+    let data2=data.clone();let choice2=choice.clone();let window=window.clone();let parent=dialog.clone();
+    import.connect_clicked(move |button| {
+        let (data,choice,window,parent,status,button)=(data2.clone(),choice2.clone(),window.clone(),parent.clone(),status.clone(),button.clone());
+        button.set_sensitive(false);parent.set_response_enabled("apply",false);
+        adw::glib::spawn_future_local(async move {
+            let filter=gtk::FileFilter::new();filter.set_name(Some("Lectern design · JSON"));filter.add_suffix("json");let filters=gio::ListStore::new::<gtk::FileFilter>();filters.append(&filter);
+            let picker=gtk::FileDialog::builder().title(if palette {"Import color palette"}else{"Import template"}).modal(true).filters(&filters).build();
+            match picker.open_future(Some(&window)).await {
+                Ok(file)=>{
+                    let result=match file.path(){Some(path)=>gio::spawn_blocking(move||lectern::customization::read(&path)).await.unwrap_or_else(|_|Err("Design loading stopped.".into())),None=>Err("Choose a local design file.".into())};
+                    let result=result.and_then(|design|{
+                        if matches!(&design,lectern::customization::Imported::Palette(_))!=palette{return Err("Wrong design kind for this dialog.".into());}
+                        data.borrow_mut().import(design)
+                    });
+                    match result {Ok((id,_))=>{refill(&choice,&data.borrow());let d=data.borrow();choice.set_selected(if palette {d.palettes.iter().position(|p|p.id==id).unwrap() as u32+1}else{d.templates.iter().position(|t|t.id==id).unwrap() as u32+2});status.set_label("Design validated and selected. Apply to save it in this presentation.");},Err(e)=>status.set_label(&e)}
+                },
+                Err(e) if e.matches(gtk::DialogError::Dismissed)||e.matches(gtk::DialogError::Cancelled)=>(),
+                Err(e)=>status.set_label(&e.to_string()),
+            }
+            button.set_sensitive(true);parent.set_response_enabled("apply",true);
+        });
+    });(choice,data)
+}
+
 pub async fn edit(window: &adw::ApplicationWindow, deck: &Deck, index: usize, directory: Option<PathBuf>, kind: u8) -> Option<Operation> {
     let (heading, body) = match kind {
         0 => ("Template & branding", "Academic adds shared branding and a section roadmap to every slide. Blank hides these decorations. Slide objects stay in place; keep content clear of the header and footer."),
         1 => ("Presentation sections", "Rename and reorder sections below. Removing a section clears its slide assignments. Apply is one undo step."),
+        3 => ("Color palette", "Palettes change shared slide colors and explicit role-bound colors. Existing hex overrides and fonts are retained. Enter role:ink or another role in an object’s color field to opt in."),
         _ => ("Slide section", "Assign the current slide to a section. Academic roadmaps highlight this section; unassigned slides have no highlighted step."),
     };
     let dialog = adw::AlertDialog::new(Some(heading), Some(body));
@@ -44,8 +82,7 @@ pub async fn edit(window: &adw::ApplicationWindow, deck: &Deck, index: usize, di
     dialog.add_responses(&[("cancel","Cancel"),("apply","Apply")]);
     dialog.set_default_response(Some("cancel")); dialog.set_close_response("cancel");
     if kind == 0 {
-        let template = gtk::DropDown::from_strings(&["Blank", "Academic"]);
-        template.set_selected(u32::from(deck.template.id == "academic")); fields.append(&template);
+        let (template,designs) = design_selector(&fields,window,&dialog,deck,false);
         let institution = entry(&fields,"Institution",&deck.template.institution);
         let department = entry(&fields,"Department",&deck.template.department);
         let logo = Rc::new(RefCell::new(None::<LinkedAsset>));
@@ -89,9 +126,14 @@ pub async fn edit(window: &adw::ApplicationWindow, deck: &Deck, index: usize, di
             });
         });
         if dialog.choose_future(Some(window)).await != "apply" { return None; }
-        let mut value = deck.template.clone(); value.id = if template.selected() == 0 { "blank" } else { "academic" }.into();
+        let mut value = deck.template.clone(); value.id = match template.selected(){0=>"blank".into(),1=>"academic".into(),i=>designs.borrow().templates[(i-2) as usize].id.clone()};
         value.institution = institution.text().into(); value.department = department.text().into(); value.logo_asset_id = logo_id.borrow().clone();
-        Some(Operation::SetTemplate {template:value,logo:logo.borrow().clone()})
+        Some(Operation::SetCustomization {designs:designs.borrow().clone(),theme_id:deck.theme_id.clone(),template:value,logo:logo.borrow().clone()})
+    } else if kind == 3 {
+        let (choice,designs)=design_selector(&fields,window,&dialog,deck,true);
+        if dialog.choose_future(Some(window)).await != "apply" {return None;}
+        let theme_id=if choice.selected()==0 {"lectern-default".into()}else{designs.borrow().palettes[(choice.selected()-1) as usize].id.clone()};
+        Some(Operation::SetDesigns{designs:designs.borrow().clone(),theme_id,template_id:deck.template.id.clone()})
     } else if kind == 1 {
         let draft = Rc::new(RefCell::new(deck.sections.clone()));
         let list = gtk::Box::new(gtk::Orientation::Vertical,6); section_rows(&list,draft.clone());
@@ -177,9 +219,52 @@ pub fn verify(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<std:
             let stage = controller.workspace.borrow().stage.clone();
             stage.view.snapshot_future(webkit6::SnapshotRegion::Visible,webkit6::SnapshotOptions::NONE).await.map_err(|error|error.to_string())?
                 .save_to_png(".cache/screenshots/milestone6-stage.png").map_err(|error|error.to_string())?;
+            if std::env::var_os("LECTERN_VERIFY_CUSTOMIZATION").is_some() {
+                let original=controller.deck_snapshot();
+                let stage=controller.workspace.borrow().stage.clone();let initial_selection=Some(original.slides[0].elements[0].id.clone());stage.select_object(initial_selection.clone());
+                let button=controller.workspace.borrow().inspector.palette.clone();let settings=dialog(&controller,button).await?;
+                widgets::<gtk::DropDown>(&settings)[0].set_selected(1);settings.emit_by_name::<()>("response", &[&"apply"]);settings.close();wait(&controller).await?;
+                let button=controller.workspace.borrow().inspector.template.clone();let settings=dialog(&controller,button).await?;
+                widgets::<gtk::DropDown>(&settings)[0].set_selected(2);settings.emit_by_name::<()>("response", &[&"apply"]);settings.close();wait(&controller).await?;
+                adw::glib::timeout_future(std::time::Duration::from_millis(200)).await;
+                if controller.workspace.borrow().stage.selection.borrow().clone()!=initial_selection{return Err("Design switch lost selection".into());}
+                let custom=controller.deck_snapshot();if custom.slides!=original.slides || custom.default_font!=original.default_font{return Err("Design switch changed objects/fonts".into());}
+                let button=controller.workspace.borrow().inspector.palette.clone();let settings=dialog(&controller,button).await?;
+                widgets::<gtk::DropDown>(&settings)[0].set_selected(0);settings.emit_by_name::<()>("response", &[&"cancel"]);settings.close();wait(&controller).await?;
+                if controller.deck_snapshot()!=custom{return Err("Cancel changed design".into());}
+                controller.window.lookup_action("undo").unwrap().activate(None);wait(&controller).await?;
+                if controller.deck_snapshot().template.id!="academic"{return Err("Design undo failed".into());}
+                controller.window.lookup_action("redo").unwrap().activate(None);wait(&controller).await?;
+                let add_slide=controller.workspace.borrow().inspector.add_slide.clone();add_slide.emit_clicked();wait(&controller).await?;
+                controller.workspace.borrow().inspector.add.emit_clicked();wait(&controller).await?;
+                let with_new=controller.deck_snapshot();let e=with_new.slides.last().unwrap().elements.last().ok_or("New text missing")?;
+                if e.rect.width!=640.0{return Err("Custom object defaults missing".into());}
+                let selected=controller.workspace.borrow().stage.selection.borrow().clone();
+                if selected.as_ref()!=Some(&e.id){return Err("Creation selection lost".into());}
+                let view=controller.workspace.borrow().stage.view.clone();
+                view.call_async_javascript_function_future("const s=document.querySelector('.slide');if(getComputedStyle(s).backgroundColor!=='rgb(23, 42, 49)')throw Error('paper');const t=[...document.querySelectorAll('.text-element')].at(-1);if(getComputedStyle(t).color!=='rgb(244, 246, 243)')throw Error('role');if(getComputedStyle(document.querySelector('.section')).color!==getComputedStyle(document.querySelector('.slide-header')).color)throw Error('header-role');if(!document.querySelector('.slide-header').style.width)throw Error('layout');return true;",None,None,Some("lectern://app/importer-check")).await.map_err(|e|e.to_string())?;
+                let dir=std::env::current_dir().unwrap().join(format!(".cache/importer-result-{}",new_id()));std::fs::create_dir(&dir).map_err(|e|e.to_string())?;
+                lectern::project::save(&dir,&with_new,None)?;
+                if lectern::project::load(&dir)?.deck!=with_new{return Err("Custom save/reopen mismatch".into());}
+                controller.export_path(dir.join("custom.html"),false).await?;controller.export_path(dir.join("custom.pdf"),true).await?;
+                if controller.deck_snapshot()!=with_new || controller.workspace.borrow().stage.selection.borrow().clone()!=selected{return Err("Export changed state or selection".into());}
+                view.snapshot_future(webkit6::SnapshotRegion::Visible,webkit6::SnapshotOptions::NONE).await.map_err(|e|e.to_string())?.save_to_png(dir.join("stage.png")).map_err(|e|e.to_string())?;
+                eprintln!("IMPORTER CHECK PASSED: {}",dir.display());
+            }
             Ok(())
         }.await;
         match result { Ok(()) => { eprintln!("TEMPLATES CHECK PASSED"); failed.set(false); }, Err(error) => eprintln!("TEMPLATES CHECK FAILED: {error}") }
         controller.finish_diagnostic();
     });
+}
+
+/// Disposable fixture for the existing approved native template/export diagnostic.
+pub fn customization_fixture() -> lectern::project::Loaded {
+    let mut deck=lectern::samples::deck();
+    for e in deck.slides.iter_mut().flat_map(|s|&mut s.elements){match &mut e.content {lectern::model::Content::Text{style,..}=>style.color="#dedabe".into(),lectern::model::Content::Math{style,..}=>style.color="#dedabe".into(),_=>()}}
+    let mut palette=lectern::customization::decode(include_bytes!("../examples/customization/palette.starter.json")).unwrap();
+    if let lectern::customization::Imported::Palette(p)=&mut palette {p.colors.insert("paper".into(),"#172a31".into());p.colors.insert("ink".into(),"#f4f6f3".into());p.colors.insert("muted".into(),"#c5d3ce".into());p.colors.insert("accent".into(),"#80d6bc".into());for (role,value) in [("surface","#28434a"),("surface_border","#587078"),("divider","#587078"),("code_surface","#294c51"),("code_border","#587078"),("task_border","#c5d3ce"),("task_fill","#80d6bc"),("task_mark","#172a31")]{p.colors.insert(role.into(),value.into());}}
+    deck.designs.import(palette).unwrap();deck.designs.import(lectern::customization::decode(include_bytes!("../examples/customization/template.starter.json")).unwrap()).unwrap();
+    let dir=std::env::current_dir().unwrap().join(format!(".cache/importer-check-{}",new_id()));std::fs::create_dir(&dir).unwrap();
+    lectern::project::save(&dir,&deck,None).unwrap();eprintln!("IMPORTER FIXTURE: {}",dir.display());lectern::project::load(&dir).unwrap()
 }

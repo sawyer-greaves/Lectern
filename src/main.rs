@@ -68,12 +68,12 @@ fn main() -> adw::glib::ExitCode {
     app.connect_activate(move |app| {
         if let Some(controller) = session.borrow().as_ref() { controller.window.present(); return; }
         let initial = std::env::var_os("LECTERN_VERIFY_PROJECT").map(|path|
-            lectern::project::load(std::path::Path::new(&path)).expect("Load verification project"));
+            lectern::project::load(std::path::Path::new(&path)).expect("Load verification project")).or_else(||std::env::var_os("LECTERN_VERIFY_CUSTOMIZATION").map(|_|template_ui::customization_fixture()));
         let controller = project_ui::ProjectWindow::new(app, initial);
         if verify {
             if std::env::var_os("LECTERN_VERIFY_EXPORT").is_some() { export_verification::run(&controller,check_result.clone()); }
             else if std::env::var_os("LECTERN_VERIFY_VIDEO").is_some() { video_verification::run(&controller,check_result.clone()); }
-            else if std::env::var_os("LECTERN_VERIFY_TEMPLATES").is_some() {
+            else if std::env::var_os("LECTERN_VERIFY_TEMPLATES").is_some() || std::env::var_os("LECTERN_VERIFY_CUSTOMIZATION").is_some() {
                 template_ui::verify(&controller, check_result.clone());
             } else if std::env::var_os("LECTERN_VERIFY_FIGURES").is_some() || std::env::var_os("LECTERN_VERIFY_FIGURES_REOPEN").is_some() {
                 verification::run_figures(&controller, check_result.clone());

@@ -246,7 +246,7 @@ fn schema_one_opens_without_writing_and_upgrades_fonts_on_save() {
     project::save(&dir.0,&loaded.deck,Some(&loaded.location.revision)).unwrap();
     assert_eq!(project::load(&dir.0).unwrap().deck,expected);
     let value: serde_json::Value = serde_json::from_slice(&std::fs::read(dir.0.join("deck.json")).unwrap()).unwrap();
-    assert_eq!(value["schema_version"],2);
+    assert_eq!(value["schema_version"],SCHEMA_VERSION);
 }
 
 #[test]

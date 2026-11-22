@@ -2,7 +2,7 @@
 use std::{collections::{BTreeMap, HashSet}, path::{Component, Path}};
 use serde::{Deserialize, Serialize};
 
-pub const SCHEMA_VERSION: u32 = 2;
+pub const SCHEMA_VERSION: u32 = 3;
 pub const MAX_SLIDES: usize = 256;
 pub const MAX_ELEMENTS: usize = 10_000;
 
@@ -18,6 +18,8 @@ pub struct Deck {
     pub default_font: String,
     pub dimensions: Dimensions,
     pub theme_id: String,
+    #[serde(default)]
+    pub designs: crate::customization::Designs,
     pub template: Template,
     pub sections: Vec<Section>,
     pub assets: Vec<LinkedAsset>,
@@ -109,7 +111,10 @@ pub struct MathStyle {
     pub font_size: f64, pub color: String, pub panel: bool,
     #[serde(default = "center_alignment", skip_serializing_if = "is_center")]
     pub align: Alignment,
+    #[serde(default = "surface_role")]
+    pub background_role: String,
 }
+fn surface_role() -> String { "surface".into() }
 fn center_alignment() -> Alignment { Alignment::Center }
 fn is_center(value: &Alignment) -> bool { *value == Alignment::Center }
 
@@ -136,6 +141,8 @@ pub enum AssetSource { Project { path: String }, External { path: String } }
 
 #[derive(Clone, Debug)]
 pub enum Operation {
+    SetCustomization { designs: crate::customization::Designs, theme_id: String, template: Template, logo: Option<LinkedAsset> },
+    SetDesigns { designs: crate::customization::Designs, theme_id: String, template_id: String },
     DeleteSlide { slide_id: String },
     DuplicateSlide { slide_id: String },
     SetAlignment { slide_id: String, element_id: String, align: Alignment },
@@ -209,7 +216,7 @@ pub fn safe_project_path(value: &str) -> bool {
 impl Deck {
     pub fn blank() -> Self {
         Self { schema_version: SCHEMA_VERSION, id: new_id(), title: "Untitled presentation".into(), default_font: default_font(),
-            dimensions: Dimensions { width: 1280, height: 720 }, theme_id: "lectern-default".into(),
+            dimensions: Dimensions { width: 1280, height: 720 }, designs: Default::default(), theme_id: "lectern-default".into(),
             template: Template { id: "blank".into(), institution: String::new(), department: String::new(), logo_asset_id: None },
             sections: Vec::new(), assets: Vec::new(), math_macros: BTreeMap::new(),
             slides: vec![Slide { id: new_id(), title: "Blank slide".into(), section_id: None, elements: Vec::new() }] }
@@ -227,7 +234,8 @@ impl Deck {
             || u64::from(size.width) * 9 != u64::from(size.height) * 16 {
             return Err("Slide dimensions must be a supported 16:9 size.".into());
         }
-        if self.theme_id != "lectern-default" || !["blank", "academic"].contains(&self.template.id.as_str()) {
+        self.designs.validate()?;
+        if (self.theme_id != "lectern-default" && !self.designs.palettes.iter().any(|p|p.id==self.theme_id)) || (!["blank", "academic"].contains(&self.template.id.as_str()) && !self.designs.templates.iter().any(|t|t.id==self.template.id)) {
             return Err("This presentation references an unsupported theme or template.".into());
         }
         text(&self.template.institution, 512, "Institution")?;
@@ -286,13 +294,13 @@ impl Deck {
                         text(content, 100_000, "Text element")?;
                         if style.font_family.as_ref().is_some_and(|font| !valid_font(font)) { return Err("Invalid text font.".into()); }
                         if !between(style.font_size, 4.0, 512.0) || !(100..=900).contains(&style.weight)
-                            || !between(style.line_height, 0.8, 3.0) || !between(style.letter_spacing, -5.0, 20.0) || !valid_color(&style.color) {
+                            || !between(style.line_height, 0.8, 3.0) || !between(style.letter_spacing, -5.0, 20.0) || !crate::customization::valid_paint(&style.color) {
                             return Err(format!("Element {} has invalid text styling.", element.id));
                         }
                     }
                     Content::Math { latex, caption, style } => {
                         text(latex, 100_000, "Equation")?; text(caption, 4096, "Equation caption")?;
-                        if !between(style.font_size, 4.0, 512.0) || !valid_color(&style.color) {
+                        if !between(style.font_size, 4.0, 512.0) || !crate::customization::valid_paint(&style.color) || !(crate::customization::ROLES.contains(&style.background_role.as_str()) || valid_color(&style.background_role)) {
                             return Err(format!("Element {} has invalid math styling.", element.id));
                         }
                     }
@@ -309,6 +317,8 @@ impl Deck {
     pub fn apply(&mut self, operation: Operation) -> Result<(), String> {
         let mut candidate = self.clone();
         match operation {
+            Operation::SetCustomization {designs,theme_id,template,logo} => {candidate.designs=designs;candidate.theme_id=theme_id;candidate.apply(Operation::SetTemplate{template,logo})?;}
+            Operation::SetDesigns {designs,theme_id,template_id} => {candidate.designs=designs;candidate.theme_id=theme_id;candidate.template.id=template_id;}
             Operation::DeleteSlide { slide_id } => {
                 if candidate.slides.len() == 1 { return Err("Keep at least one slide in the presentation.".into()); }
                 let index = candidate.slides.iter().position(|slide| slide.id == slide_id).ok_or("The slide no longer exists.")?;

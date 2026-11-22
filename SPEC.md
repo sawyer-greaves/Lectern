@@ -1,6 +1,6 @@
 # Academic Presentation App — AI Agent Handoff
 
-**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–7 accepted; editor polish and customization guides authorized
+**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–7 accepted; palette/template importer authorized; Milestone 8 gated
 
 > **AI agent:** Read this specification before acting. The user is an academic and a first-time app developer. Start with **Milestone 0 only**. Explain changes and request approval before installing software, writing code, or modifying the system. Stop after each milestone for user testing and approval.
 
@@ -31,7 +31,7 @@ Build a polished, offline-capable, native-feeling GNOME desktop presentation edi
 
 ## 3. Template and roadmap design
 
-Separate **theme** (fonts, colors, style tokens), **template** (layouts and reusable branding components), and **slide content**. Do not duplicate shared logos and headers into independent objects per slide. Changing a template logo once must update every applicable slide. Start with limited branding settings; a graphical editor for custom templates is future scope.
+Separate **theme** (color palette), **template** (layouts and reusable branding components), and **slide content**. Do not duplicate shared logos and headers into independent objects per slide. Changing a template logo once must update every applicable slide. Start with limited branding settings; a graphical editor for custom templates is future scope.
 
 Store section order and slide-to-section assignments in the deck. The roadmap is a derived element whose highlighted section depends on the current slide; templates can determine where it appears. It must render in both HTML and PDF.
 
@@ -585,3 +585,26 @@ The user clarified customization vocabulary: theme means color palette; template
 owns positioning and default sizes, as Academic does today. Starter palettes must
 contain colors only; layout/default-size rules belong in template starters. This
 clarifies the future authoring contract without changing current deck font fields.
+
+
+## 30. Palette/template importer authorization — 2026-11-21
+
+The user explicitly authorized implementing native JSON palette/template import,
+superseding earlier “importer later” boundaries. A theme means a color palette;
+templates own layout, derived shared components and defaults for subsequently
+created objects. Presentation fonts and object overrides remain independent.
+Existing geometry must never change merely because a template changes.
+
+Finalize a strict versioned data-only contract from the authoring drafts, embed
+validated definitions in projects, retain schema-1/2 compatibility and preserve
+legacy concrete color overrides without guessing bindings from matching hex
+values. Use explicit palette roles for new inherited colors. Integrate selection,
+history, clipboard, thumbnails and shared editor/HTML/PDF rendering. No imported
+HTML/CSS/scripts/expressions/remote resources or graphical design editor.
+
+Latest polish has automated/native verification; the user has not explicitly
+reported all four polish manual checks passed. Finish importer verification,
+offline build, documentation, focused commits and normal pushes, then STOP for
+manual testing and explicit approval before Milestone 8. No packaging, packaging
+tools, dependency downloads or new desktop integrations are implicitly authorized.
+The current private Flatpak recommendation remains discussion only.

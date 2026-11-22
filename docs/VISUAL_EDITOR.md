@@ -579,3 +579,13 @@ G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 LECTERN_
 Expected: INPUT/POLISH CHECK PASSED and EDITOR CHECK PASSED, exit zero. They use
 synthetic callbacks, app-only captures and disposable exports. Physical wheel,
 keyboard and PDF/browser viewing remain manual acceptance steps.
+
+## Palette/template import
+
+Defaults includes Color palette and Template & branding. Import version-1 JSON,
+select a design and Apply as one undo step; Cancel discards the complete draft.
+The color field accepts fixed #rrggbb overrides or explicit role:ink/role:accent
+bindings. New objects inherit roles; old colors stay concrete. Templates change
+shared layout and future object defaults while preserving existing geometry and
+fonts. See [customization](CUSTOMIZATION.md) for the contract, conflict policy
+and six manual importer acceptance exercises. Milestone 8 awaits user approval.

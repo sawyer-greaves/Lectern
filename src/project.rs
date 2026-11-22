@@ -17,11 +17,11 @@ pub fn decode(data: &[u8]) -> Result<Deck, String> {
         format!("Invalid deck JSON at line {}, column {}: {}", error.line(), error.column(), error))?;
     let version = value.get("schema_version").and_then(|value| value.as_u64())
         .ok_or("The deck is missing a valid schema_version.")?;
-    if version != 1 && version != u64::from(SCHEMA_VERSION) {
+    if !(1..=u64::from(SCHEMA_VERSION)).contains(&version) {
         return Err(format!("Unsupported deck schema {version}. This app supports schema {SCHEMA_VERSION}; the project was not changed."));
     }
     // Upgrade only in memory. Opening a legacy project never rewrites its file.
-    if version == 1 { value["schema_version"] = SCHEMA_VERSION.into(); }
+    if version < u64::from(SCHEMA_VERSION) { value["schema_version"] = SCHEMA_VERSION.into(); }
     let deck: Deck = serde_json::from_value(value).map_err(|error| format!("Invalid deck structure: {error}"))?;
     deck.validate()?;
     Ok(deck)

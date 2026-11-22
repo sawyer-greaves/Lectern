@@ -1,7 +1,7 @@
 //! Native document controls. Rust owns state; disk I/O stays off the GTK thread.
 use std::{cell::{Cell, RefCell}, path::PathBuf, rc::Rc};
 use adw::{gio, glib, gtk, prelude::*};
-use lectern::{object_clipboard::{self, ObjectCopy}, editor::{History, Request}, model::{AssetSource, Content, Deck, Element, Operation, Rect, Slide, new_id}, project::{self, Loaded, Location}};
+use lectern::{object_clipboard::{self, ObjectCopy}, editor::{History, Request}, model::{AssetSource, Content, Deck, Element, Operation, Slide, new_id}, project::{self, Loaded, Location}};
 use crate::workspace::Workspace;
 use webkit6::prelude::WebViewExt;
 
@@ -239,7 +239,7 @@ impl ProjectWindow {
 
     fn connect_editor(self: &Rc<Self>) {
         let inspector = self.workspace.borrow().inspector.clone();
-        for (button, kind) in [(inspector.template, 0), (inspector.sections, 1), (inspector.section, 2)] {
+        for (button, kind) in [(inspector.template, 0), (inspector.sections, 1), (inspector.section, 2), (inspector.palette, 3)] {
             let weak = Rc::downgrade(self);
             button.connect_clicked(move |_| { if let Some(this) = weak.upgrade() { this.edit_template_settings(kind); } });
         }
@@ -257,12 +257,7 @@ impl ProjectWindow {
                 if !this.can_edit() { return; }
                 let index = this.workspace.borrow().stage.index();
                 let slide_id = this.deck.borrow().slides[index].id.clone();
-                let size = this.deck.borrow().dimensions;
-                let element = Element { id: new_id(), rect: Rect { x: size.width as f64 / 16.0, y: size.height as f64 / 4.0,
-                    width: 480.0_f64.min(size.width as f64 * 0.6), height: 160.0_f64.min(size.height as f64 / 3.0) },
-                    content: if equation { Content::Math { latex: "E = mc^2".into(), caption: String::new(),
-                        style: lectern::model::MathStyle { font_size: 32.0, color: "#223a3c".into(), panel: false, align: lectern::model::Alignment::Center } } }
-                        else { Content::Text { text: "Your text".into(), style: Default::default() } } };
+                let element = lectern::customization::new_element(&this.deck.borrow(), equation);
                 this.workspace.borrow().stage.selection.replace(Some(element.id.clone()));
                 this.apply_edit(Operation::Add { slide_id, element });
             });
@@ -443,7 +438,7 @@ impl ProjectWindow {
         let (operation,id) = if let Some(element) = target {
             (if video {Operation::RelinkVideo {slide_id,element_id:element.id.clone(),asset:asset.clone()}}else{Operation::RelinkFigure {slide_id,element_id:element.id.clone(),asset:asset.clone()}},element.id)
         } else {
-            let element = Element {id:new_id(),rect:lectern::figures::initial_rect(&image,&self.deck.borrow()),content:if video {Content::Video {asset_id:asset.id.clone(),playback:Default::default()}}else{Content::Figure {asset_id:asset.id.clone()}}};
+            let element = Element {id:new_id(),rect:lectern::customization::media_box(&self.deck.borrow(),video).map(|r|lectern::figures::fitted_rect(image.width,image.height,r)).unwrap_or_else(||lectern::figures::initial_rect(&image,&self.deck.borrow())),content:if video {Content::Video {asset_id:asset.id.clone(),playback:Default::default()}}else{Content::Figure {asset_id:asset.id.clone()}}};
             let id = element.id.clone(); (if video {Operation::AddVideo {slide_id,element,asset:asset.clone()}}else{Operation::AddFigure {slide_id,element,asset:asset.clone()}},id)
         };
         let changed = self.history.borrow_mut().apply(&mut self.deck.borrow_mut(),operation)?;
@@ -570,7 +565,7 @@ impl ProjectWindow {
             || self.workspace.borrow().frozen.is_visible() || self.workspace.borrow().cover.is_visible()
             || (!explicit && !inspector.pending.get()) { return; }
         let Some((slide_id, mut element)) = self.selected() else { return; };
-        if matches!(element.content, Content::Text { .. } | Content::Math { .. }) && !lectern::model::valid_color(&inspector.color.text()) {
+        if matches!(element.content, Content::Text { .. } | Content::Math { .. }) && !lectern::customization::valid_paint(&inspector.color.text()) {
             inspector.error.set_label("Invalid color code"); return;
         }
         inspector.update(&mut element);
@@ -740,7 +735,7 @@ impl ProjectWindow {
     fn sync_edited_slides_inner(self: &Rc<Self>, before: &Deck, target: Option<usize>, force_previews: bool) {
         let after = self.deck.borrow().clone();
         let current = self.workspace.borrow().stage.index();
-        let structural = force_previews || before.template != after.template || before.sections != after.sections || before.math_macros != after.math_macros || before.default_font != after.default_font || before.slides.iter().map(|slide| &slide.id).ne(after.slides.iter().map(|slide| &slide.id));
+        let structural = force_previews || before.designs != after.designs || before.theme_id != after.theme_id || before.template != after.template || before.sections != after.sections || before.math_macros != after.math_macros || before.default_font != after.default_font || before.slides.iter().map(|slide| &slide.id).ne(after.slides.iter().map(|slide| &slide.id));
         let changed = after.slides.iter().enumerate().find(|(_, slide)| before.slides.iter()
             .find(|old| old.id == slide.id).is_none_or(|old| old != *slide)).map(|(index, _)| index);
         let retained = before.slides.get(current).and_then(|slide| after.slides.iter().position(|item| item.id == slide.id));
@@ -811,6 +806,7 @@ impl ProjectWindow {
             button.set_sensitive(!editing && workspace.prepared.get() && workspace.stage.is_ready() && movable);
         }
         workspace.inspector.set_presentation_font(&data.default_font);
+        workspace.inspector.resolve_color(&data);
         let mark = if self.dirty.get() { " •" } else { "" };
         self.title.set_title(&format!("{}{mark}", data.title));
         self.window.set_title(Some(&format!("{}{mark} — Lectern", data.title)));

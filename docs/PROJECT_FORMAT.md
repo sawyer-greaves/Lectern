@@ -1,4 +1,4 @@
-# Lectern project format, schema 2
+# Lectern project format, schema 3
 
 A project is a named ordinary folder, for example `Gaussian integral/`, with
 `deck.json` inside. First Save and Save As ask for a name and a parent location,
@@ -17,7 +17,7 @@ is a small, persistent hidden advisory lock file, not evidence of a stale
 session; never remove it to bypass a busy-project warning. Opening a project
 does not modify it. Schema-1 projects open through an in-memory migration that
 adds the original default font and inheriting text-box styles, preserving IDs,
-geometry and source. The file stays unchanged until Save. New saves use schema 2;
+geometry and source. The file stays unchanged until Save. New saves use schema 3;
 older Lectern builds that only support schema 1 cannot open those new saves.
 
 Rename stages a new title and folder name, marked as unsaved. Save shows the
@@ -34,7 +34,7 @@ not implemented in Milestone 2.
 
 `deck.json` contains UTF-8 structured JSON, independent of rendered HTML:
 
-- `schema_version`: currently `2`; schema 1 migrates in memory. Other versions
+- `schema_version`: currently `3`; schemas 1 and 2 migrate in memory. Other versions
   and unknown fields are rejected without rewriting the project.
 - `default_font`: the presentation font family, initially `Adwaita Sans`.
   Text styles use optional `font_family`: null inherits the default, and a named
@@ -43,7 +43,7 @@ not implemented in Milestone 2.
 - `id`, `title`: stable presentation ID and display name.
 - `dimensions`: width and height in slide coordinates, independent of viewport
   size. The model supports 16:9 sizes, default 1280 × 720.
-- `theme_id`: currently `lectern-default`; `template`: `blank` or `academic`,
+- `theme_id`: `lectern-default` or an embedded palette ID; `template`: `blank`, `academic` or an embedded layout ID,
   plus institution, department, and optional logo asset reference.
 - `sections`: stable IDs and titles; each slide may reference a section ID.
 - `assets`: stable ID, media type (`png`, `jpeg`, `svg`, `pdf`), and source. A
@@ -161,3 +161,27 @@ including Save As/history rebasing and rename behavior. See [video](VIDEO.md).
 Milestone 7 exports are derived standalone files, separate from project persistence.
 No rendered HTML, frozen bytes or export progress is saved into deck.json. See
 [export](EXPORT.md) for snapshot/font behavior and output limits.
+
+## Schema 3: embedded designs and explicit paint roles
+
+`designs` holds `palettes` and `templates` lists with validated lectern-design
+version-1 definitions. Selected IDs must resolve to a built-in or the appropriate
+embedded kind. Import sources are not saved as paths or needed after Save.
+See [customization](CUSTOMIZATION.md) for complete fields, bounds and semantics.
+No rendered HTML, CSS, pixels or imported executable resources are stored.
+
+Legacy schemas 1/2 migrate in memory without rewriting files. All existing color
+strings remain literal fixed overrides, regardless of matching palette colors.
+Schema 3 text/math style.color additionally accepts `role:<supported-role>`;
+new insertions bind explicitly. Equation style.background_role defaults to
+`surface` when absent, or holds a validated palette role; cross-deck clipboard
+may freeze it as a six-digit hex color. The Background visibility flag remains
+independent. Default font and per-object family overrides retain their semantics.
+
+Design import/selection and branding Apply are atomic undo steps; histories hold
+structured definitions. Template changes leave saved slide content/geometry
+unchanged. Clipboard keeps role bindings within a presentation and freezes
+resolved object colors when pasting into another presentation. Shared code/task
+and panel border colors follow the destination palette. Old builds reject
+schema 3 safely. Unknown fields/IDs/roles and invalid embedded definitions fail
+load without replacing the current presentation or rewriting disk data.
