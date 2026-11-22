@@ -23,17 +23,25 @@ pub fn select(slides: &gtk::ListBox, key: gdk::Key, modifiers: gdk::ModifierType
     glib::Propagation::Stop
 }
 
-pub fn install(window: &adw::ApplicationWindow, slides: &gtk::ListBox, prepared: Rc<Cell<bool>>, count: usize) -> gtk::EventControllerKey {
+pub fn install(window: &adw::ApplicationWindow, slides: &gtk::ListBox, prepared: Rc<Cell<bool>>, count: usize, stage: crate::stage::Stage) -> gtk::EventControllerKey {
     let keys = gtk::EventControllerKey::new();
     keys.set_propagation_phase(gtk::PropagationPhase::Capture);
     let slides = slides.clone();
     let weak = window.downgrade();
     keys.connect_key_pressed(move |_, key, _, modifiers| {
-        if !prepared.get() { return glib::Propagation::Proceed; }
+        if !prepared.get() || stage.previewing.get() || stage.editing.get() { return glib::Propagation::Proceed; }
         let Some(window) = weak.upgrade() else { return glib::Propagation::Proceed; };
         if gtk::prelude::RootExt::focus(&window).is_some_and(|widget|
             widget.is::<gtk::Editable>() || widget.is::<gtk::TextView>() || widget.is::<webkit6::WebView>()) {
             return glib::Propagation::Proceed;
+        }
+        let selected = stage.selection.borrow().is_some();
+        let modified = gdk::ModifierType::SHIFT_MASK | gdk::ModifierType::CONTROL_MASK
+            | gdk::ModifierType::ALT_MASK | gdk::ModifierType::SUPER_MASK | gdk::ModifierType::META_MASK;
+        if !modifiers.intersects(modified) && selected {
+            use lectern::editor::NudgeDirection::*;
+            let direction = match key {gdk::Key::Left=>Some(Left),gdk::Key::Right=>Some(Right),gdk::Key::Up=>Some(Up),gdk::Key::Down=>Some(Down),_=>None};
+            if let Some(direction)=direction {stage.nudge_selection(direction);return glib::Propagation::Stop;}
         }
         select(&slides, key, modifiers, count)
     });

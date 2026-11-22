@@ -272,6 +272,11 @@ impl Stage {
         stage
     }
 
+    pub fn nudge_selection(&self, direction: lectern::editor::NudgeDirection) {
+        if !self.enabled.get() || !self.is_ready() || self.selection.borrow().is_none() { return; }
+        let callback = self.handler.borrow().clone();
+        if let Some(callback) = callback { callback(lectern::editor::Request::Nudge {direction}); }
+    }
     pub fn set_handler(&self, handler: impl Fn(lectern::editor::Request) + 'static) {
         *self.handler.borrow_mut() = Some(Rc::new(handler));
     }

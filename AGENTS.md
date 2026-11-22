@@ -6,8 +6,9 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 
 - Milestones 0–6 and all subsequent refinements are accepted as of 2026-11-21,
   including borderless rulers, thumbnail drag/menu actions and text/math alignment.
-  Video objects with MP4 and animated GIF import (plus sensible formats such as
-  WebM) are authorized before Milestone 7. Use linked sources consistently with
+  Video objects passed all six manual tests and are accepted. Selected-object
+  arrow nudging, removing thumbnail captions/Inspector heading, and focus-only
+  numeric wheel adjustment are authorized before Milestone 7. Use linked sources consistently with
   figures, explicit editor preview and stable posters; preserve all accepted
   editing behavior. Milestone 7 is not authorized. A selectable position
   anchor remains future work. Software installation, dependency downloads and

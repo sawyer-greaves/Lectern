@@ -1,7 +1,7 @@
 # Visual editor and mathematics
 
-Milestones 3–5 accepted on 2026-11-21. Requested refinements are ready for
-retesting; Milestone 6 remains unauthorized.
+Milestones 0–6, video and previous refinements are accepted on 2026-11-21.
+Keyboard/sidebar refinements await manual testing; Milestone 7 remains unauthorized.
 
 Build/test in the existing offline rootless development image:
 
@@ -492,3 +492,45 @@ and fixture paths; do not install tools or broaden desktop integration to recove
 
 Add Object now also offers Video / animated GIF. See [linked video objects](VIDEO.md)
 for supported formats, explicit preview, playback settings and manual acceptance.
+
+
+## Keyboard and sidebar refinements
+
+With an object selected and focus outside an edit field, plain arrow keys move
+it one slide unit, stopping at slide bounds. Each changed keypress supports
+undo/redo. With nothing selected, arrows navigate slides. Page Up/Down continue
+slide navigation. In-place text/math caret movement and native field arrow keys
+keep their editing behavior. During video preview, editing remains disabled.
+
+Thumbnail rows show the slide number and picture, without a separate title below.
+Saved slide title metadata and slide content remain intact. Defaults starts the
+right panel; the redundant Inspector heading is removed. Numeric wheel increments
+are enabled only while a field has focus (click it or focus it with Tab); otherwise
+wheel events continue to scroll the panel. +/- buttons still update immediately.
+
+1. Select each object type and press all four arrows. Check one-unit movement,
+   unchanged slide, bounds, selection, undo/redo and save/reopen. Deselect: arrows
+   switch slides; Page Up/Down work with or without a selection.
+2. Edit text/inline math and native inspector fields: arrows should move the caret
+   or adjust the focused numeric field. Preview a video: arrows must not move it.
+3. Scroll the inspector across inactive numeric fields: values and object geometry
+   must stay unchanged. Click a numeric field, then wheel over it: it should adjust
+   and commit immediately. Click elsewhere and repeat: the panel should scroll.
+   Check both a mouse wheel and smooth trackpad if available, plus +/- and typing.
+4. Check thumbnail captions and Inspector heading are absent. Slide numbers,
+   thumbnail dragging/menus, Defaults/Create/Edit and Arrange/Delete remain usable.
+
+Launch `./target/debug/lectern` with the existing approved native workflow. Expected:
+all four exercises pass. Retain terminal output and a failing disposable project
+if needed. Do not install tools or broaden integration to recover.
+
+The approved editor diagnostic has a focused check for these refinements:
+
+```bash
+G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 LECTERN_VERIFY_INPUT=1 ./target/debug/lectern
+```
+
+Expected: INPUT CHECK PASSED, EDITOR CHECK PASSED and exit zero. It checks native
+and canvas arrows, history, deselected navigation, numeric focus/controller phases
+and sidebar chrome, with an app-only capture. Physical wheel/trackpad scrolling
+still needs the manual exercise above.

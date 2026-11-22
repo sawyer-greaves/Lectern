@@ -357,6 +357,40 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
             let original = controller.deck_snapshot();
             // Use the real private-MIME clipboard and atomic history operation.
             script(&controller, "const element=document.querySelector('.element'); element.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerId:65})); document.querySelector('.slide').dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:65})); return true;").await?;
+            if std::env::var_os("LECTERN_VERIFY_INPUT").is_some() {
+                let baseline=controller.deck_snapshot();let rect=baseline.slides[0].elements[0].rect;
+                script(&controller,"document.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));return true;").await?;wait(&controller).await?;
+                if controller.workspace.borrow().stage.index()!=0 || controller.deck_snapshot().slides[0].elements[0].rect.x!=rect.x+1.0 {return Err("Canvas arrow did not nudge selection".into());}
+                controller.window.lookup_action("undo").unwrap().activate(None);wait(&controller).await?;
+                if controller.deck_snapshot()!=baseline {return Err("Nudge undo differed".into());}
+                let inspector=controller.workspace.borrow().inspector.clone();
+                // Focus a non-editing control so the native window's key route runs.
+                inspector.add_slide.grab_focus();
+                let controllers=controller.window.observe_controllers();
+                let handled=(0..controllers.n_items()).filter_map(|index|controllers.item(index)?.downcast::<gtk::EventControllerKey>().ok()).any(|keys|
+                    keys.emit_by_name::<bool>("key-pressed",&[&gtk::gdk::Key::Down,&0u32,&gtk::gdk::ModifierType::LOCK_MASK]));
+                if !handled {return Err("Native arrow not handled".into());}wait(&controller).await?;
+                if controller.workspace.borrow().stage.index()!=0 || controller.deck_snapshot().slides[0].elements[0].rect.y!=rect.y+1.0 {return Err("Native arrow did not nudge selection".into());}
+                controller.window.lookup_action("undo").unwrap().activate(None);wait(&controller).await?;
+                for spin in inspector.rect.iter().chain(std::iter::once(&inspector.font)) {
+                    inspector.add_slide.grab_focus();glib::timeout_future(Duration::from_millis(100)).await;
+                    let wheel=controller_of::<gtk::EventControllerScroll>(spin).ok_or("Spin wheel controller missing")?;
+                    if wheel.propagation_phase()!=gtk::PropagationPhase::None {return Err("Inactive numeric wheel enabled".into());}
+                    spin.grab_focus();glib::timeout_future(Duration::from_millis(100)).await;
+                    if wheel.propagation_phase()==gtk::PropagationPhase::None {return Err("Focused numeric wheel disabled".into());}
+                }
+                inspector.add_slide.grab_focus();
+                let row=controller.workspace.borrow().slides.row_at_index(0).unwrap();
+                fn chrome(widget:&gtk::Widget)->Result<(),String>{
+                    if widget.has_css_class("slide-caption") || widget.downcast_ref::<gtk::Label>().is_some_and(|label|label.label()=="Inspector"){return Err("Redundant sidebar caption/heading remains".into());}
+                    let mut child=widget.first_child();while let Some(widget)=child {chrome(&widget)?;child=widget.next_sibling();}Ok(())
+                }
+                chrome(inspector.root.upcast_ref())?;chrome(row.upcast_ref())?;
+                snapshot_after_frame(&controller.window,"input-refinements").await?;
+                script(&controller,"document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));document.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));return true;").await?;wait(&controller).await?;
+                if controller.workspace.borrow().stage.index()!=1 {return Err("Deselected arrow did not navigate".into());}
+                eprintln!("INPUT CHECK PASSED: canvas/native nudges, history, navigation, focus-gated wheel controllers and sidebar chrome");return Ok(());
+            }
             controller.window.lookup_action("copy-object").unwrap().activate(None);
             controller.window.lookup_action("paste-object").unwrap().activate(None);
             wait(&controller).await?;

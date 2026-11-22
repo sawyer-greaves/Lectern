@@ -253,3 +253,23 @@ fn text_and_equation_alignment_validate_render_roundtrip_and_default_legacy_math
     assert!(parse_message(r#"{"session":"x","kind":"align","id":"x","align":"justify"}"#).is_err());
     assert!(parse_message(r#"{"session":"x","kind":"align","id":"x","align":"left"}"#).is_ok());
 }
+
+
+#[test]
+fn arrow_nudges_preserve_fractional_geometry_stop_at_bounds_and_support_history() {
+    use lectern::editor::{nudged_rect,NudgeDirection::*};
+    let mut deck=Deck::blank();let slide_id=deck.slides[0].id.clone();let element=object();let id=element.id.clone();
+    deck.apply(Operation::Add {slide_id:slide_id.clone(),element}).unwrap();let original=deck.clone();
+    let mut history=History::default();let rect=nudged_rect(deck.slides[0].elements[0].rect,deck.dimensions,Right);
+    assert_eq!(rect.x,81.25);assert_eq!(rect.y,120.125);
+    history.apply(&mut deck,Operation::SetRect {slide_id:slide_id.clone(),element_id:id.clone(),rect}).unwrap();
+    assert!(history.undo(&mut deck));assert_eq!(deck,original);assert!(history.redo(&mut deck));
+    let edge=Rect{x:0.25,y:0.25,width:1279.5,height:719.5};
+    assert_eq!(nudged_rect(edge,deck.dimensions,Left).x,0.0);
+    assert_eq!(nudged_rect(edge,deck.dimensions,Up).y,0.0);
+    assert_eq!(nudged_rect(edge,deck.dimensions,Right).x,0.5);
+    assert_eq!(nudged_rect(edge,deck.dimensions,Down).y,0.5);
+    assert_eq!(project::decode(&serde_json::to_vec(&deck).unwrap()).unwrap(),deck);
+    assert!(matches!(parse_message(r#"{"session":"check","kind":"nudge","direction":"left"}"#).unwrap().request,Request::Nudge{direction:Left}));
+    assert!(parse_message(r#"{"session":"check","kind":"nudge","direction":"diagonal"}"#).is_err());
+}

@@ -54,7 +54,6 @@ impl Inspector {
     pub fn new(dimensions: Dimensions) -> Self {
         let root = gtk::Box::new(gtk::Orientation::Vertical, 10);
         root.add_css_class("inspector-content");
-        let title = gtk::Label::new(Some("Inspector")); title.add_css_class("heading"); root.append(&title);
         let defaults_title = gtk::Label::new(Some("Defaults")); defaults_title.set_xalign(0.0);
         defaults_title.add_css_class("heading"); root.append(&defaults_title);
         let presentation_font = gtk::FontDialogButton::new(Some(gtk::FontDialog::new()));
@@ -155,6 +154,7 @@ impl Inspector {
             let view = text.downgrade();
             button.connect_clicked(move |_| { if let Some(view) = view.upgrade() { format_buffer(&view.buffer(), marker); view.grab_focus(); } });
         }
+        for spin in rect.iter().chain(std::iter::once(&font)) { focus_only_scroll(spin); }
         fields.set_visible(false);
         Self { add_video, video_fields, video_loop, video_muted, video_hint, alignment, dimensions, rect_values: Rc::new(Cell::new([0.0;4])), rect_display: Rc::new(RefCell::new(Default::default())), template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
     }
@@ -330,4 +330,20 @@ fn format_buffer(buffer: &gtk::TextBuffer, marker: &str) {
     let mut first = buffer.start_iter(); let mut last = buffer.end_iter();
     buffer.delete(&mut first, &mut last); buffer.insert(&mut first, &text);
     buffer.select_range(&buffer.iter_at_offset(a as i32), &buffer.iter_at_offset(b as i32)); buffer.end_user_action();
+}
+
+/// Let an unfocused spin pass wheel events to the panel's scrolled window.
+/// GTK's own numeric wheel handler remains unchanged while the field has focus.
+fn focus_only_scroll(spin: &gtk::SpinButton) {
+    let controllers = spin.observe_controllers();
+    let scrolls: Vec<_> = (0..controllers.n_items()).filter_map(|index|
+        controllers.item(index)?.downcast::<gtk::EventControllerScroll>().ok())
+        .map(|controller| {let phase=controller.propagation_phase();controller.set_propagation_phase(gtk::PropagationPhase::None);(controller,phase)}).collect();
+    let focus = gtk::EventControllerFocus::new();
+    focus.connect_contains_focus_notify(move |focus| {
+        for (controller,phase) in &scrolls {
+            controller.set_propagation_phase(if focus.contains_focus() {*phase} else {gtk::PropagationPhase::None});
+        }
+    });
+    spin.add_controller(focus);
 }

@@ -74,24 +74,17 @@ fn append_slide(list: &gtk::ListBox, index: usize, slide: &lectern::model::Slide
         adw::glib::ControlFlow::Continue
     });
 
-    let caption = gtk::Label::new(Some(&slide.title));
-    caption.set_xalign(0.0);
-    caption.set_ellipsize(gtk::pango::EllipsizeMode::End);
-    caption.add_css_class("slide-caption");
-    let preview = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    preview.set_hexpand(true);
-    preview.append(&aspect);
-    preview.append(&caption);
     let number = gtk::Label::new(Some(&format!("{:02}", index + 1)));
     number.set_valign(gtk::Align::Start); number.set_width_chars(3); number.set_xalign(0.0);
     number.add_css_class("dim-label");
     number.add_css_class("slide-number");
     let row_content = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     row_content.append(&number);
-    row_content.append(&preview);
+    aspect.set_hexpand(true);
+    row_content.append(&aspect);
     let row = gtk::ListBoxRow::new();
     row.set_child(Some(&row_content));
-    row.set_tooltip_text(Some(&slide.title));
+    row.set_tooltip_text(Some(&format!("Slide {}", index + 1)));
     controls.row(&row,&slide.id,count);
     list.append(&row);
     picture

@@ -59,6 +59,7 @@ pub struct Message { pub session: String, pub request: Request }
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Request {
     Select { id: Option<String> },
+    Nudge { direction: NudgeDirection },
     Align { id: String, align: crate::model::Alignment },
     Rect { id: String, rect: crate::model::Rect },
     Text { id: String, text: String },
@@ -66,6 +67,20 @@ pub enum Request {
     Playback { active: bool },
     CancelEditing,
     Undo, Redo, Delete, Previous, Next,
+}
+#[derive(Clone, Copy, Debug, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NudgeDirection { Left, Right, Up, Down }
+
+/// One slide unit, stopping at the paper edge without changing object size.
+pub fn nudged_rect(mut rect: crate::model::Rect, dimensions: crate::model::Dimensions, direction: NudgeDirection) -> crate::model::Rect {
+    match direction {
+        NudgeDirection::Left => rect.x = (rect.x - 1.0).max(0.0),
+        NudgeDirection::Right => rect.x = (rect.x + 1.0).min(f64::from(dimensions.width) - rect.width),
+        NudgeDirection::Up => rect.y = (rect.y - 1.0).max(0.0),
+        NudgeDirection::Down => rect.y = (rect.y + 1.0).min(f64::from(dimensions.height) - rect.height),
+    }
+    rect
 }
 pub fn parse_message(value: &str) -> Result<Message, String> {
     if value.len() > 650_000 { return Err("Editor message is too large.".into()); }

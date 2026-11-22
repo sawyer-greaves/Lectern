@@ -1,6 +1,6 @@
 # Academic Presentation App — AI Agent Handoff
 
-**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–6 and refinements accepted; video object implementation authorized
+**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–6 and refinements accepted; video accepted; keyboard/sidebar refinements authorized
 
 > **AI agent:** Read this specification before acting. The user is an academic and a first-time app developer. Start with **Milestone 0 only**. Explain changes and request approval before installing software, writing code, or modifying the system. Stop after each milestone for user testing and approval.
 
@@ -532,3 +532,16 @@ test clipboard replacement. This does not authorize sound-output/camera/micropho
 testing or broader desktop integrations. The verified video image is the current
 offline development default. Playback fetches the validated internal route into
 a temporary blob URL because WebKit media does not support custom app schemes.
+
+
+## 28. Video acceptance and keyboard/sidebar refinements — 2026-11-21
+
+The user reported all six video manual tests passed and approved the feature.
+Before Milestone 7, implement plain arrow keys nudging a selected object rather
+than changing slides, one slide unit per keypress, stopping at slide bounds.
+Keep arrow caret/field editing intact; Page Up/Down still navigate slides.
+Remove visible captions below thumbnails (retain slide numbers and saved metadata)
+and the redundant Inspector heading. Numeric wheel increments require field focus;
+unfocused wheel events should scroll the panel. Preserve Enter/focus-loss commits,
+immediate numeric steppers, selection, history and all accepted behavior.
+Milestone 7 remains unauthorized; stop for manual testing/approval after these fixes.

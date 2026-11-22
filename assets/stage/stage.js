@@ -325,6 +325,8 @@ document.addEventListener('keydown', event => {
   if (modified && event.key.toLowerCase() === 'z') kind = event.shiftKey ? 'redo' : 'undo';
   else if (modified && event.key.toLowerCase() === 'y') kind = 'redo';
   else if (!modified && !event.altKey && !event.shiftKey) {
+    const direction = {ArrowLeft:'left', ArrowRight:'right', ArrowUp:'up', ArrowDown:'down'}[event.key];
+    if (selected && direction) { event.preventDefault(); send({kind:'nudge', direction}); return; }
     if (['Delete', 'Backspace'].includes(event.key) && selected) kind = 'delete';
     else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(event.key)) kind = 'previous';
     else if (['ArrowRight', 'ArrowDown', 'PageDown'].includes(event.key)) kind = 'next';

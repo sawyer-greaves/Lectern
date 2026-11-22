@@ -83,7 +83,7 @@ impl ProjectWindow {
             .default_width(1280).default_height(800).width_request(940).height_request(540)
             .content(&content).build();
         window.add_css_class("lectern-window");
-        let keys = crate::navigation::install(&window, &workspace.slides, workspace.prepared.clone(), deck.borrow().slides.len());
+        let keys = crate::navigation::install(&window, &workspace.slides, workspace.prepared.clone(), deck.borrow().slides.len(), workspace.stage.clone());
         let this = Rc::new(Self { window, workspace: RefCell::new(workspace), deck, location: RefCell::new(location),
             title, content, headers, keys: RefCell::new(keys), actions: RefCell::new(Vec::new()),
             saved, history: RefCell::new(History::default()), text_session: RefCell::new(None), dirty: Cell::new(false), rename_folder: Cell::new(false), busy: Cell::new(false), allow_close: Cell::new(false), figure_links, clipboard_busy: Cell::new(false), last_paste: RefCell::new(Vec::new()), paste_serial: Cell::new(0) });
@@ -643,6 +643,12 @@ impl ProjectWindow {
                 self.workspace.borrow().inspector.show(selected.as_ref().map(|(_, element)| element));
                 self.refresh();
             }
+            Request::Nudge {direction} => {
+                if let Some((slide_id,element)) = self.selected() {
+                    let rect = lectern::editor::nudged_rect(element.rect,self.deck.borrow().dimensions,direction);
+                    self.apply_edit(Operation::SetRect {slide_id,element_id:element.id,rect});
+                }
+            }
             Request::Rect { id, rect } => {
                 if let Some((slide_id, element)) = self.selected().filter(|(_, element)| element.id == id) {
                     self.apply_edit(Operation::SetRect { slide_id, element_id: element.id, rect });
@@ -750,7 +756,7 @@ impl ProjectWindow {
             self.window.remove_controller(&*self.keys.borrow());
             let workspace = self.workspace.borrow();
             *self.keys.borrow_mut() = crate::navigation::install(&self.window, &workspace.slides,
-                workspace.prepared.clone(), after.slides.len());
+                workspace.prepared.clone(), after.slides.len(), workspace.stage.clone());
         }
         let list = self.workspace.borrow().slides.clone();
         list.select_row(list.row_at_index(index as i32).as_ref());
@@ -842,7 +848,7 @@ impl ProjectWindow {
         workspace.root.set_position(positions.0);
         workspace.inner.set_position(positions.1);
         *self.keys.borrow_mut() = crate::navigation::install(&self.window, &workspace.slides,
-            workspace.prepared.clone(), self.deck.borrow().slides.len());
+            workspace.prepared.clone(), self.deck.borrow().slides.len(), workspace.stage.clone());
         self.content.set_content(Some(&workspace.root));
         *self.workspace.borrow_mut() = workspace;
         self.connect_editor();

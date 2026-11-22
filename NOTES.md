@@ -2677,3 +2677,79 @@ Figure cold reopen command also passed exit zero:
 Observed FIGURES CHECK PASSED, preserved two rectangles and internal-only resource
 requests. Final code/docs checkpoint is ready for normal commit/push and user
 manual testing; no release publishing or Milestone 7 work is authorized.
+
+## 2026-11-21 — Video accepted; keyboard and sidebar refinements
+
+The user reported all six video manual tests passed and approved the feature.
+They authorized three final refinements before Milestone 7: selected-object arrow
+movement, removing thumbnail captions, and focus-gated numeric wheel edits plus
+removing the redundant Inspector heading. Updated AGENTS.md/SPEC.md authorization.
+Initial working tree clean at b689eb5; no installation/download or new desktop
+integration. Milestone 7 remains unauthorized.
+
+Explained scope and intended files before edits. Implemented one-unit plain-arrow
+nudges through typed editor requests and validated SetRect/history operations,
+with bounded movement and selection retention. Native window and canvas routes
+agree; edit-field/caret keys retain their handling. Page Up/Down retain slide
+navigation. No saved format change or new model operation was needed. Removed
+only visible thumbnail captions; saved titles/content remain intact, with numbered
+row tooltips. Defaults now starts the inspector. Disabled each spin button's
+existing wheel controller while focus is outside it; focus restores that handler's
+original propagation phase. Inactive wheel events can propagate to panel scrolling
+without synthesizing scroll deltas or consuming smooth/kinetic input. +/- and typed
+commit behavior remain unchanged.
+
+Files: src/editor.rs, navigation.rs, stage.rs, project_ui.rs, workspace.rs,
+inspector.rs, assets/stage/stage.js, tests/editor.rs, src/verification.rs,
+AGENTS.md, SPEC.md, docs/VISUAL_EDITOR.md and this log.
+
+Observed so far:
+- First `bash dev/cargo.sh test --locked` failed to compile because slide dimensions
+  are u32 while object geometry is f64. Corrected explicit dimension conversion.
+- Next offline Rust run passed the existing 62 tests; added a meaningful nudge
+  test for fractional coordinates, all four bounds, history and JSON roundtrip,
+  plus typed bridge direction validation. Final full run in progress.
+- `bash dev/cargo.sh build --locked` passed warning-free after the focused native
+  input diagnostic was added. No dependencies were added or fetched.
+- `node --check assets/stage/stage.js` and
+  `node --test dev/tests/inline-editor.test.cjs dev/tests/math.test.cjs` passed
+  (two suites containing ten tests). `git diff --check` passed.
+- Native planned/executing check under the existing editor diagnostic approval:
+  `G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 LECTERN_VERIFY_INPUT=1 ./target/debug/lectern`.
+  Exercises canvas/native nudge routes, history, deselected navigation, actual
+  wheel-controller focus phases, caption/heading absence and app-only capture.
+  Physical wheel/trackpad propagation remains a manual acceptance exercise.
+
+Manual acceptance: four detailed exercises in docs/VISUAL_EDITOR.md under
+Keyboard and sidebar refinements. Run ./target/debug/lectern using the approved
+native launch workflow. Check all object types/bounds/history, caret/native field
+arrows/video preview, inactive vs focused wheel behavior, and simplified sidebars.
+Expect all four exercises to pass; retain failing project/output on failure.
+
+Observed final initial verification:
+- Full offline Rust suite passed all 63 tests (new nudge/history/bounds test included).
+- Focused native INPUT CHECK PASSED and EDITOR CHECK PASSED, exit zero. All five
+  numeric spin controllers were disabled outside focus and restored inside focus.
+  Canvas/native nudges retained slide/selection and undo; deselected arrows navigated.
+  Viewed .cache/screenshots/input-refinements.png: numbered thumbnails have no
+  captions and the selected-object panel/layout remains intact. Native traversal
+  also verified the redundant Inspector label is absent.
+- Broader native editor-only regression passed exit zero, including clipboard,
+  Arrange, fractional deferred typing/immediate steppers/exact undo, Shift resize
+  at bounds/modifier switching/cancel, gesture commits, selection, cross-slide undo,
+  direct text/literal HTML/stale requests and fresh-process reopen. Fixture:
+  .cache/milestone3-check-621b6211-e4da-40b8-a72d-602d7aefbaa6.
+  Command: `G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 LECTERN_VERIFY_EDITOR_ONLY=1 ./target/debug/lectern`.
+
+Final review aligned native modifier filtering with existing navigation (Caps Lock
+must not turn a selected-object arrow into slide navigation), added explicit native
+preview/text-edit guards, and strengthened the focused diagnostic to include a
+lock modifier. Rebuilding and repeating that focused native check before commit.
+
+Final repeated checks passed: warning-free offline build; all 63 Rust tests;
+INPUT CHECK PASSED / EDITOR CHECK PASSED with the lock modifier, exit zero;
+`git diff --check` clean. No further code changes after these checks.
+No cleanup/container isolation rerun was needed: tooling, mounts and dependencies
+are unchanged. Existing isolation evidence and all prior accepted video behavior
+remain recorded above. Ready to commit/push normally; manual acceptance of these
+four new exercises remains pending before any Milestone 7 work.
