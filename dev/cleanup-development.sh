@@ -6,8 +6,8 @@ usage() {
     cat <<'HELP'
 Usage: bash dev/cleanup-development.sh [--dry-run | --apply] [--remove-image]
 
-Default: preview removal of the 23 packages newly installed for Lectern on
-2026-11-20, skipping packages already absent. No sudo or removals in preview.
+Default: preview removal of the 30 packages newly installed for Lectern on
+2026-11-20/21, skipping packages already absent. No sudo or removals in preview.
 
   --apply         Require an interactive typed confirmation, then use sudo
                   and APT's own confirmation to remove the previewed packages.
@@ -46,6 +46,10 @@ done
 # Commandline: apt-get install podman uidmap slirp4netns. All entries were new
 # in that transaction, also verified against the pre-install simulation.
 # Architecture qualifiers prevent selecting a future foreign-architecture copy.
+# Flatpak preparation provenance: /var/log/apt/history.log, Start-Date
+# 2026-11-21 22:12:01, apt-get install --no-install-recommends flatpak-builder.
+# These seven packages were absent in the recorded pre-install baseline and
+# are all NEW in that transaction. Pre-existing Flatpak/runtime tools excluded.
 tracked_packages=(
     aardvark-dns:amd64 buildah:amd64 catatonit:amd64 conmon:amd64
     containers-storage:amd64 criu:amd64 crun:amd64 fuse-overlayfs:amd64
@@ -53,6 +57,9 @@ tracked_packages=(
     libcompel1:amd64 libcriu2:amd64 libnet9:amd64 libprotobuf-c1:amd64
     libslirp0:amd64 libsubid5:amd64 netavark:amd64 passt:amd64 podman:amd64
     python3-protobuf:amd64 python3-pycriu:all slirp4netns:amd64 uidmap:amd64
+    appstream-compose:amd64 debugedit:amd64 flatpak-builder:amd64
+    gir1.2-flatpak-1.0:amd64 libappstream-compose0:amd64 libflatpak0:amd64
+    ostree:amd64
 )
 packages=()
 declare -A allowed=() planned=()

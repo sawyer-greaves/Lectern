@@ -117,6 +117,18 @@ class CleanupSafetyTests(unittest.TestCase):
         self.assertIn("--no-auto-remove", apt)
         self.assertEqual(apt[-2:], ["podman:amd64", "uidmap:amd64"])
 
+    def test_flatpak_preparation_packages_exclude_existing_runtime_tools(self):
+        packages = ['appstream-compose', 'debugedit', 'flatpak-builder',
+                    'gir1.2-flatpak-1.0', 'libappstream-compose0', 'libflatpak0', 'ostree']
+        installed = ','.join(name + ':amd64' for name in packages)
+        existing = 'flatpak:amd64,bubblewrap:amd64,appstream:amd64,desktop-file-utils:amd64'
+        plan = '\n'.join('Remv ' + name + ' [1.0]' for name in packages)
+        result = self.run_script(MOCK_INSTALLED=installed + ',' + existing, MOCK_PLAN=plan)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        apt = next(call for call in self.calls() if call[0] == 'apt-get')
+        self.assertEqual(apt[-len(packages):], [name + ':amd64' for name in packages])
+        self.assert_no_removal()
+
     def test_unsafe_package_plans_are_rejected(self):
         for extra in ("Remv unrelated-editor [1.0]", "Remv podman:i386 [1.0]",
                       "Inst replacement [1.0]", "Conf unrelated [1.0]", "Purg podman [1.0]"):
