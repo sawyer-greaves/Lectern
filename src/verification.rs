@@ -380,6 +380,21 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
                     if wheel.propagation_phase()==gtk::PropagationPhase::None {return Err("Focused numeric wheel disabled".into());}
                 }
                 inspector.add_slide.grab_focus();
+                let selected=controller.workspace.borrow().stage.selection.borrow().clone();
+                for (value,escape) in [("0.31",true),("0.32",false)] {
+                    inspector.rect[0].grab_focus();inspector.rect[0].set_text(value);
+                    if escape {
+                        let keys=controller_of::<gtk::EventControllerKey>(&inspector.root).ok_or("Inspector keys missing")?;
+                        keys.emit_by_name::<bool>("key-pressed",&[&gtk::gdk::Key::Escape,&0u32,&gtk::gdk::ModifierType::empty()]);
+                    } else {
+                        controller_of::<gtk::GestureClick>(&inspector.root).ok_or("Blank-area handler missing")?.emit_by_name::<()>("pressed",&[&1i32,&1.0f64,&1.0f64]);
+                    }
+                    wait(&controller).await?;
+                    if gtk::prelude::RootExt::focus(&controller.window).as_ref()!=Some(inspector.root.upcast_ref()) || controller.workspace.borrow().stage.selection.borrow().clone()!=selected {return Err("Inspector focus release lost focus target or selection".into());}
+                    let actual=lectern::editor::fractional_center(controller.deck_snapshot().slides[0].elements[0].rect,baseline.dimensions)[0];
+                    if (actual-value.parse::<f64>().unwrap()).abs()>0.000001 {return Err("Focus release did not commit typed property".into());}
+                    controller.window.lookup_action("undo").unwrap().activate(None);wait(&controller).await?;
+                }
                 let row=controller.workspace.borrow().slides.row_at_index(0).unwrap();
                 fn chrome(widget:&gtk::Widget)->Result<(),String>{
                     if widget.has_css_class("slide-caption") || widget.downcast_ref::<gtk::Label>().is_some_and(|label|label.label()=="Inspector"){return Err("Redundant sidebar caption/heading remains".into());}
