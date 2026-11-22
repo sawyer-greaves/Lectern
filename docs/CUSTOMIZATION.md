@@ -12,6 +12,18 @@ Copy and edit these importable version-1 starters:
 - [palette.starter.json](../examples/customization/palette.starter.json)
 - [template.starter.json](../examples/customization/template.starter.json)
 
+Two ready-made examples to try:
+
+- [Copper & Ink palette](../examples/customization/copper-ink.palette.json):
+  warm paper, navy text and copper accents.
+- [Seminar - Top Roadmap template](../examples/customization/seminar-top-roadmap.template.json):
+  roadmap beneath the shared header, 7% side margins and larger new-object defaults.
+
+Try them on a new presentation: import each through its matching Defaults dialog
+and Apply. Add sections and assign the slide to see the roadmap; add new text or
+an equation to see the defaults. Existing objects keep their geometry and fixed
+hex colors. These examples also work independently with other palettes/templates.
+
 Imported files are snapshots, not live links. You can move the original after
 Apply and Save; offline reopening does not read it. To revise a saved design,
 give the revised file a new ID and import it. An identical definition with the

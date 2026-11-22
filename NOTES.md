@@ -3159,3 +3159,30 @@ Observed Git result: importer commit `9a8b31b` was created successfully and
 `git push origin main` succeeded (`923e306..9a8b31b`, no force). The subsequent
 status was clean and HEAD...origin/main was 0/0. Recording that observed result
 in this log-only follow-up checkpoint; importer acceptance remains pending.
+
+## 2026-11-21 — Ready-made import examples
+
+The user said the importer looks good and requested a theme and template to try.
+This is an examples request, not explicit approval to begin Milestone 8; packaging
+remains gated. Explained intended files before editing. Created:
+
+- examples/customization/copper-ink.palette.json: warm paper/navy text/copper accents.
+- examples/customization/seminar-top-roadmap.template.json: top roadmap under the
+  shared header, 7% side margins, 32-unit new text and larger default boxes.
+- docs/CUSTOMIZATION.md: links and specific trial instructions.
+
+Validation executed: a disposable schema-3 deck embedding and selecting both
+exact definitions was written under .cache/design-example-validation. Running
+`./target/debug/lectern --check-project .cache/design-example-validation` passed:
+“Valid project: schema 3; 1 slides; 0 elements”. This exercises authoritative
+Rust definition, bounds, binding and role validation; no app source changed,
+so no rebuild or new automated test was necessary. `git diff --check` passed.
+Standard-library luminance calculation found ink/paper 12.13:1, muted/paper
+5.80:1, ink/surface 10.73:1, ink/code_surface 10.15:1 and task mark/fill 6.05:1.
+No GUI appearance check is claimed for these new examples.
+
+User trial: start a new presentation; import each file through its corresponding
+Defaults dialog and Apply. Add sections/assign a slide to see the top roadmap,
+then insert new objects to exercise defaults. Existing geometry and fixed colors
+are retained. If an import fails, retain the message and files; no dependency
+installation or packaging step is needed. Commit/push under standing authorization.

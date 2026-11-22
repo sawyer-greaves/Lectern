@@ -1,0 +1,22 @@
+{
+  "format": "lectern-design",
+  "kind": "palette",
+  "id": "copper-ink",
+  "name": "Copper & Ink",
+  "description": "Warm cream paper, navy text and copper accents for a research seminar. Fonts and layout remain presentation settings.",
+  "colors": {
+    "paper": "#fff8ee",
+    "ink": "#20334d",
+    "muted": "#53637a",
+    "accent": "#a64422",
+    "divider": "#c9bba8",
+    "surface": "#f3eadc",
+    "surface_border": "#c9bba8",
+    "code_surface": "#eee4d3",
+    "code_border": "#c9bba8",
+    "task_border": "#7b6650",
+    "task_fill": "#a64422",
+    "task_mark": "#ffffff"
+  },
+  "version": 1
+}
