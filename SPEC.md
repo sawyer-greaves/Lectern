@@ -808,3 +808,31 @@ accepted. Intermittent drag-outline ghosting remains deferred by the user.
 Final icon-only 1.0.1 was built offline, installed, startup/icon/hash checked and
 published as Latest with exact matching source/notices/checksums. Milestone 8
 and the requested v1.0 release handoff are complete.
+
+
+## 45. Future-version wishlist — 2026-11-22
+
+The user's vision has evolved after v1.0.1. Record the following for the next
+planning session only; this is **not authorization to implement them now**.
+No release number, implementation order or detailed design is assigned.
+
+- **On-slide equation editing:** allow equations to be edited directly on the
+  slide rather than requiring the inspector's LaTeX field.
+- **Drag rendering fix:** investigate and fix intermittent visual tearing /
+  bounding-box edge ghosting while moving objects.
+- **Optional snapping:** snap relative to other objects using the selected
+  position reference point.
+- **ZIP export with packaged assets:** provide a portable archive containing
+  the needed assets. Decide the exact archive contents/workflow when planned.
+- **Unlink / project-owned assets:** offer an option to stop linking to the
+  external source and create a self-contained Lectern copy of the asset in
+  the project folder.
+- **GUI template editor/maker:** create and edit reusable layouts visually.
+- **GUI theme/palette editor/maker:** create and edit themes/palettes visually.
+- **Named theme colors in the color picker:** let users choose one of the
+  theme's named colors alongside custom colors. Finalize role-binding and
+  override behavior during design, consistent with explicit palette bindings.
+
+Keep themes, templates and slide content separate. Future design work should
+clarify ZIP packaging and project-owned asset semantics before implementation;
+the accepted v1.0.1 application and published artifacts remain unchanged.

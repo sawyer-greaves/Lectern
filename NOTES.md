@@ -4615,3 +4615,19 @@ ghosting, diagnostic sample equation-box clipping, upstream installed-WOFF font
 enumeration workaround; no new physical audio/camera/mic/printer or display
 reconfiguration tests. Future regressions should use a fresh disposable project
 and existing approved diagnostic commands; do not broaden sandbox grants.
+
+## 2026-11-22 — Future-version wishlist recorded, no implementation
+
+User requested notes only for an evolved post-v1 vision: on-slide equation
+editing; drag tearing/outline ghosting fix; optional snapping to other objects
+using the selected reference point; ZIP export with packaged assets; unlinking
+external assets into self-contained project-owned copies; GUI template maker;
+GUI theme/palette maker; and named theme-color choices in the color picker.
+Recorded all eight in SPEC.md section 45 as planning only, with no assigned
+release/order or current implementation authorization. ZIP contents, asset
+ownership workflow and color binding details remain for future design.
+
+Only SPEC.md and NOTES.md changed. No application code, builds, installations
+or release artifacts changed. Reviewed the documentation diff: all eight requests
+are present. `git diff --check` passed. No runtime tests run for this notes-only
+update.
