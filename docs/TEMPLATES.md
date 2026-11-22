@@ -30,8 +30,9 @@ hide the roadmap. Long labels, institution names and departments are visually
 ellipsized; saved text is retained. Very large section lists may be cramped;
 use concise labels and a practical number of sections for legibility.
 
-The default theme supplies colors and fonts; template settings supply shared
-branding/layout; slide elements remain independent content. All data uses existing
+The built-in palette supplies slide colors; presentation settings supply the
+default font family. Templates supply shared branding/layout; future template
+authoring also describes new-object default sizes. Slide elements remain independent content. All data uses existing
 schema-2 fields. No rendered HTML or logo pixels are persisted. Frozen HTML/PDF
 export is documented in [export](EXPORT.md), using the same derived decorations.
 
@@ -66,4 +67,10 @@ workflow. Use a disposable presentation; keep any failure output for diagnosis.
 
 Expected success is all six exercises passing. If a check fails, record its step,
 observed result and terminal warnings; retain the disposable fixture and sources.
-Do not install tools, broaden integrations or begin Milestone 7 to diagnose it.
+Do not install tools, broaden integrations or begin packaging to diagnose it.
+
+## Future customization authoring
+
+A theme means a color palette; templates own layout and default sizes. Editable
+starter files and AI prompts are in [customization authoring](CUSTOMIZATION.md).
+These are design drafts for a future importer, not currently importable files.

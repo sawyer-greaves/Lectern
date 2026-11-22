@@ -2927,3 +2927,109 @@ cleanup-removal changes were introduced. Stop before Milestone 8 packaging.
 Focused inspector checkpoint committed as a87abf7. The remaining export feature,
 regression evidence and authorization documentation are being committed as the
 Milestone 7 checkpoint, followed by a normal origin/main push. No releases.
+
+## 2026-11-21 — Milestone 7 accepted; polish and authoring guides
+
+The user passed all seven export manual checks and approved Milestone 7. They
+requested retaining inspector scroll when leaving fields, custom theme/template
+starters and AI guidance, Linux packaging advice, and modern code/task styling.
+Clarifications: starters/guides only, importer later; theme means color palette,
+while templates own positioning/default sizes; future personal machines may be
+current Fedora/Arch as well as Debian/Ubuntu. Updated AGENTS.md/SPEC.md section 30.
+Milestone 8 remains discussion only. Initial tree clean at 0b3711e. Explained
+scope and intended files before editing. No installation, dependencies or mounts
+changed; retain offline rootless media image and normal commit/push workflow.
+
+Focus bug cause: grabbing the inspector container as a focus target asks GTK's
+scroller to reveal its top edge. Clear GtkRoot field focus instead, without a new
+scroll target; focus-loss commit and selected identity remain. Native INPUT check
+passed with added lower-panel scroll assertions: Escape and blank-click leave
+focus empty and retain the adjustment value after settling. Existing arrow,
+property commit/undo and wheel-gating checks also passed, exit zero.
+Command: `G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 LECTERN_VERIFY_INPUT=1 ./target/debug/lectern`.
+
+Code styling now shares rounded/padded chips with subtle background/border in
+static and live text. Task boxes use rounded CSS geometry and drawn checkmarks,
+retaining disabled checkbox roles and the original glyph/source offset mappings.
+Task prefixes remain visible only on active lines; no clickable inputs, fenced
+syntax or saved-format changes were introduced. Native style/live/export checks
+are in progress with generated text and disposable outputs.
+
+Created examples/customization/palette.starter.json and template.starter.json,
+clearly marked lectern-authoring-draft. docs/CUSTOMIZATION.md explains every color
+role, fractional top-left coordinates versus inspector centers, default sizes,
+shared bindings/content separation, override/migration concerns, bounds, validation,
+and copy-paste AI prompts. No file is advertised as importable today. A Python
+standard-library check parsed both files, validated hex colors, palette references,
+all fractional bounds and absence of literal colors in the template; passed.
+
+Packaging research/recommendation recorded in docs/PACKAGING_OPTIONS.md: retain
+Flatpak as a private cross-distro option for current Ubuntu/Fedora/Arch, with
+actual portal/watch/restart/codec/export tests still required in Milestone 8.
+Private bundles require no public Flathub listing; runtimes are separate and need
+availability on each machine. .deb/local build are reasonable for a controlled
+host set; AppImage also needs deliberate ABI/library/plugin compatibility work.
+No packaging/install command executed. Sources consulted:
+https://docs.flatpak.org/en/latest/basic-concepts.html
+https://docs.flatpak.org/en/latest/single-file-bundles.html
+https://www.debian.org/doc/debian-policy/ch-binary.html
+https://docs.appimage.org/reference/best-practices.html
+Authoring contrast target checked against primary W3C guidance:
+https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html
+
+Observed checks so far:
+- `bash dev/cargo.sh test --locked`: all 67 Rust tests passed offline.
+- `bash dev/cargo.sh build --locked`: warning-free offline builds passed.
+- `node --check assets/stage/inline-editor.js`, existing ten JS tests/two suites
+  via `node --test dev/tests/inline-editor.test.cjs dev/tests/math.test.cjs`, and
+  `git diff --check` passed.
+- Host development-header search found no GTK headers at that path; used existing
+  cached GTK bindings (GtkRoot.set_focus), with no host installation needed.
+- New style diagnostic was reviewed before execution: use focused numeric fields
+  for actual focus-loss commits, the editor value API, and root-targeted Escape
+  so cancellation is exercised rather than merely dispatching a document event.
+
+Native style check passed exit zero:
+`G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 LECTERN_VERIFY_POLISH=1 ./target/debug/lectern`.
+Observed rounded code and both task states, noninteractive markup, matching live
+styles, unchanged source after real editor Escape/cancel, light/dark app captures,
+and valid disposable HTML/PDF exports. Output fixture:
+.cache/text-polish-0de93f40-efad-4a29-92a4-33c2358cda30.
+Viewed text-polish-light.png, text-polish-dark.png and text-polish-editing.png:
+code chips and rounded boxes align with surrounding text and preserve the accepted
+sidebar/guide layout. Ran `pdftoppm -f 4 -l 4 -scale-to 1500 -png` on polish.pdf,
+then viewed page-4.png: rounded background, empty/checked boxes, text/math and
+Academic branding/roadmap match. No visual defect observed. Existing backend
+glyph warnings are logged in the generated render.log, as documented in M7.
+
+Starter JSON standard-library validation, code source syntax, ten JS tests and
+whitespace checks passed. Full offline Rust tests are being repeated on the final
+source, followed by the existing editor-only native regression for task/caret
+editing and history. Four manual polish exercises are documented in
+VISUAL_EDITOR.md. Packaging discussion is in PACKAGING_OPTIONS.md; no packaging
+work or installation was performed.
+
+Final offline Rust run passed all 67 tests. Existing native editor-only regression
+also passed exit zero, including direct text/task-line source/caret handling,
+clipboard/history, Arrange, property commits/steppers, scaled/Shift gestures and
+fresh-process reopen. Fixture:
+.cache/milestone3-check-2ab37dcd-f246-423f-b805-9d9b07c68d6d.
+Command: `G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 LECTERN_VERIFY_EDITOR_ONLY=1 ./target/debug/lectern`.
+
+Strengthened the lower-inspector focus regression once more to type and commit
+a changed font value (then undo), not just clear an unchanged field. Rebuilt
+warning-free offline and repeating that focused check before commit. No product
+code changes after the passed styling/export/editor regressions.
+
+
+Final strengthened INPUT check passed exit zero: both Escape and blank-click
+committed a changed lower-panel font value, preserved its scroll adjustment,
+cleared field focus and supported undo. Final code build was warning-free;
+all 67 Rust tests and ten JavaScript tests passed, and source/JSON/whitespace
+checks passed. No further product changes after these checks. Manual polish
+acceptance is pending (four exercises in VISUAL_EDITOR.md). The user must decide
+when to proceed with Milestone 8; private Flatpak is recommended, not implemented.
+
+Editor polish committed as 587b6cc. Committing the separate palette/layout
+starters, AI authoring/packaging guides and updated acceptance/authorization
+record next, then pushing both checkpoints normally to origin/main.

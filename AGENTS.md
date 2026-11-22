@@ -4,13 +4,15 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 
 ## Current authorization
 
-- Milestones 0–6 and all subsequent refinements are accepted as of 2026-11-21,
+- Milestones 0–7 and all preceding refinements are accepted as of 2026-11-21,
   including borderless rulers, thumbnail drag/menu actions and text/math alignment.
   Video objects passed all six manual tests and are accepted. Selected-object
   arrow nudging, removing thumbnail captions/Inspector heading, and focus-only
   numeric wheel adjustment passed all four manual tests and are accepted.
-  Milestone 7 HTML/PDF export and inspector Escape/blank-area focus release are
-  implemented and ready for manual testing under the user’s authorization.
+  Milestone 7 passed all seven manual checks. Current authorized polish: preserve
+  inspector scroll on focus release, modern code/task styling, and starter theme/
+  template files plus AI authoring guidance. Importer implementation is deferred
+  by the user; packaging remains discussion only.
   Use linked sources consistently with figures, explicit editor preview and stable
   posters; preserve all accepted editing behavior. Stop for user testing/approval
   before Milestone 8. A selectable position anchor remains future work. Software installation, dependency downloads and

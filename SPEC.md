@@ -1,6 +1,6 @@
 # Academic Presentation App — AI Agent Handoff
 
-**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–6 and refinements accepted; all refinements accepted; Milestone 7 ready for testing
+**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–7 accepted; editor polish and customization guides authorized
 
 > **AI agent:** Read this specification before acting. The user is an academic and a first-time app developer. Start with **Milestone 0 only**. Explain changes and request approval before installing software, writing code, or modifying the system. Stop after each milestone for user testing and approval.
 
@@ -563,3 +563,25 @@ invalid math, unavailable/non-embeddable fonts and output conflicts usefully.
 Installation/downloads/new desktop integrations still need manual approval.
 Continue focused commits and normal pushes. Stop for testing/approval before
 Milestone 8; packaging and later features are outside this work.
+
+
+## 30. Milestone 7 accepted; polish and packaging review — 2026-11-21
+
+The user passed all seven export manual checks and approved Milestone 7.
+Before Milestone 8, fix inspector Escape/blank-area focus release scrolling to
+its top, and modernize existing Markdown code and task-checkbox visuals, including
+live editing, thumbnails and exports. Preserve source/caret mapping, noninteractive
+task semantics, focus-loss commits, selection and all accepted behavior.
+Create simple, editable theme/template starter files and detailed AI authoring
+instructions. The user chose guidance/starter files only: proposed formats must
+be clearly marked as not currently importable, with no schema/importer changes.
+Keep theme tokens, shared template layout/branding and slide content separate.
+Evaluate packaging for personal use on current Debian/Ubuntu, Fedora and Arch
+systems. Flatpak is a recommendation pending discussion; do not start Milestone 8
+or install/integrate packaging tools. Existing offline rootless build and normal
+commit/push authorization continues; native diagnostic approvals remain in force.
+
+The user clarified customization vocabulary: theme means color palette; template
+owns positioning and default sizes, as Academic does today. Starter palettes must
+contain colors only; layout/default-size rules belong in template starters. This
+clarifies the future authoring contract without changing current deck font fields.

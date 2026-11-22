@@ -1,0 +1,22 @@
+{
+  "format": "lectern-authoring-draft",
+  "draft_version": 1,
+  "kind": "palette",
+  "id": "my-research-palette",
+  "name": "My Research Palette",
+  "description": "Editable concept only; Lectern does not yet import this format.",
+  "colors": {
+    "paper": "#fffefb",
+    "ink": "#223a3c",
+    "muted": "#63706c",
+    "accent": "#3f796b",
+    "divider": "#dfe5de",
+    "surface": "#f3f6ef",
+    "surface_border": "#e3e8df",
+    "code_surface": "#edf2ef",
+    "code_border": "#cfdbd4",
+    "task_border": "#839a8e",
+    "task_fill": "#3f796b",
+    "task_mark": "#ffffff"
+  }
+}
