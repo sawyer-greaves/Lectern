@@ -1,0 +1,44 @@
+{
+  "format": "lectern-design",
+  "kind": "palette",
+  "id": "adwaita-dark",
+  "name": "Adwaita Dark",
+  "description": "Balanced dark presentation palette inspired by GNOME Adwaita.",
+  "colors": {
+    "paper": "#242424",
+    "ink": "#ffffff",
+    "muted": "#9a9996",
+    "accent": "#62a0ea",
+    "divider": "#383838",
+    "surface": "#303030",
+    "surface_border": "#424242",
+    "code_surface": "#1e1e1e",
+    "code_border": "#3c3c3c",
+    "task_border": "#9a9996",
+    "task_fill": "#62a0ea",
+    "task_mark": "#1c1c1c"
+  },
+  "version": 2,
+  "text_styles": {
+    "title": {
+      "font_family": null,
+      "font_size": 48,
+      "color_role": "ink"
+    },
+    "heading": {
+      "font_family": null,
+      "font_size": 32,
+      "color_role": "ink"
+    },
+    "body": {
+      "font_family": null,
+      "font_size": 24,
+      "color_role": "ink"
+    },
+    "caption": {
+      "font_family": null,
+      "font_size": 16,
+      "color_role": "muted"
+    }
+  }
+}

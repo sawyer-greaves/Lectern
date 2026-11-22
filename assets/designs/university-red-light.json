@@ -1,0 +1,44 @@
+{
+  "format": "lectern-design",
+  "kind": "palette",
+  "id": "university-red-light",
+  "name": "University Red Light",
+  "description": "University-inspired red accents on a light background.",
+  "colors": {
+    "paper": "#ffffff",
+    "ink": "#1a1a1a",
+    "muted": "#595959",
+    "accent": "#be0000",
+    "divider": "#e2e6e6",
+    "surface": "#f7f9fb",
+    "surface_border": "#e2e6e6",
+    "code_surface": "#f0f0f0",
+    "code_border": "#d0d4d4",
+    "task_border": "#595959",
+    "task_fill": "#be0000",
+    "task_mark": "#ffffff"
+  },
+  "version": 2,
+  "text_styles": {
+    "title": {
+      "font_family": null,
+      "font_size": 48,
+      "color_role": "ink"
+    },
+    "heading": {
+      "font_family": null,
+      "font_size": 32,
+      "color_role": "accent"
+    },
+    "body": {
+      "font_family": null,
+      "font_size": 24,
+      "color_role": "ink"
+    },
+    "caption": {
+      "font_family": null,
+      "font_size": 16,
+      "color_role": "muted"
+    }
+  }
+}

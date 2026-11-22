@@ -1,0 +1,101 @@
+{
+  "format": "lectern-design",
+  "kind": "template",
+  "id": "adwaita-clean-layout",
+  "name": "Adwaita Clean Layout",
+  "description": "Spacious 16:9 Adwaita-inspired layout with header, roadmap, and footer.",
+  "slide": {
+    "aspect_ratio": [
+      16,
+      9
+    ],
+    "reference_size": [
+      1280,
+      720
+    ]
+  },
+  "coordinate_system": "fractional-top-left",
+  "content_area": {
+    "x": 0.06,
+    "y": 0.19,
+    "width": 0.88,
+    "height": 0.65
+  },
+  "shared_components": {
+    "header": {
+      "visible": true,
+      "rect": {
+        "x": 0.06,
+        "y": 0.05,
+        "width": 0.88,
+        "height": 0.1
+      },
+      "institution_binding": "deck.template.institution",
+      "section_binding": "current_section.title",
+      "logo_binding": "deck.template.logo_asset_id",
+      "logo_size": {
+        "width": 0.035,
+        "height": 0.052
+      },
+      "font_size": 14,
+      "color_role": "ink",
+      "divider_role": "divider"
+    },
+    "footer": {
+      "visible": true,
+      "rect": {
+        "x": 0.06,
+        "y": 0.94,
+        "width": 0.88,
+        "height": 0.025
+      },
+      "department_binding": "deck.template.department",
+      "number_binding": "derived_slide_index_and_count",
+      "font_size": 12,
+      "color_role": "muted"
+    },
+    "roadmap": {
+      "visible": true,
+      "rect": {
+        "x": 0.06,
+        "y": 0.875,
+        "width": 0.88,
+        "height": 0.045
+      },
+      "sections_binding": "deck.sections",
+      "active_binding": "slide.section_id",
+      "font_size": 12,
+      "past_color_role": "muted",
+      "current_color_role": "accent",
+      "future_color_role": "muted"
+    }
+  },
+  "new_object_defaults": {
+    "text": {
+      "width": 0.52,
+      "height": 0.18,
+      "font_size": 26,
+      "color_role": "ink"
+    },
+    "equation": {
+      "width": 0.62,
+      "height": 0.22,
+      "font_size": 32,
+      "background_role": "surface",
+      "color_role": "ink"
+    },
+    "figure": {
+      "max_width": 0.65,
+      "max_height": 0.52,
+      "fit": "contain",
+      "preserve_aspect": true
+    },
+    "video": {
+      "max_width": 0.65,
+      "max_height": 0.52,
+      "fit": "contain",
+      "preserve_aspect": true
+    }
+  },
+  "version": 1
+}

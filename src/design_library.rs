@@ -46,3 +46,11 @@ pub fn catalog(deck:&Designs,library:&Designs)->(Designs,bool){
         if let Some(old)=existing{let same=match(old,&d){(Imported::Palette(a),Imported::Palette(b))=>a==*b,(Imported::Template(a),Imported::Template(b))=>a==*b,_=>false};conflict|=!same;}else{match d{Imported::Palette(p)=>result.palettes.push(p),Imported::Template(t)=>result.templates.push(t)}}
     }(result,conflict)
 }
+
+/// Deck and personal entries retain their identities when a new bundled design shares an ID.
+/// Selecting a bundled entry embeds it through the normal validated Apply operation.
+pub fn selection_catalog(deck:&Designs, library:&Designs)->(Designs,bool){
+    let (personal,conflict)=catalog(deck,library);
+    let (all,_)=catalog(&personal,&crate::customization::bundled_designs());
+    (all,conflict)
+}

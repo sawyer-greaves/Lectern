@@ -1,0 +1,44 @@
+{
+  "format": "lectern-design",
+  "kind": "palette",
+  "id": "adwaita-light",
+  "name": "Adwaita Light",
+  "description": "Clean light presentation palette inspired by GNOME Adwaita.",
+  "colors": {
+    "paper": "#fafafa",
+    "ink": "#241f31",
+    "muted": "#5e5c64",
+    "accent": "#3584e4",
+    "divider": "#deddda",
+    "surface": "#ffffff",
+    "surface_border": "#e1e1de",
+    "code_surface": "#ebebed",
+    "code_border": "#d5d3d0",
+    "task_border": "#77767b",
+    "task_fill": "#3584e4",
+    "task_mark": "#ffffff"
+  },
+  "version": 2,
+  "text_styles": {
+    "title": {
+      "font_family": null,
+      "font_size": 48,
+      "color_role": "ink"
+    },
+    "heading": {
+      "font_family": null,
+      "font_size": 32,
+      "color_role": "ink"
+    },
+    "body": {
+      "font_family": null,
+      "font_size": 24,
+      "color_role": "ink"
+    },
+    "caption": {
+      "font_family": null,
+      "font_size": 16,
+      "color_role": "muted"
+    }
+  }
+}

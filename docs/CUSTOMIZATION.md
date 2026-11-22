@@ -153,3 +153,16 @@ G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_HELP=1 LECTERN_VE
 Expect HELP CHECK PASSED and exit zero. It uses `.cache/verification-design-library`
 and `.cache/help-check-*`, never the real personal library. It checks synthetic
 native callbacks, not physical chooser input, sound or network disconnection.
+
+
+### Additional built-in designs
+
+The selector also includes Adwaita Light, Adwaita Dark, University Red Light,
+University Red Dark, and Adwaita Clean Layout. Existing Lectern/Blank/Academic
+defaults are unchanged. The JSON definitions live in `assets/designs/`; the
+University Red palette names/IDs and descriptions were generalized from the
+user's Utah Crimson files. Color, typography and geometry values are preserved.
+Selecting these designs embeds their validated definitions in the presentation,
+just like an import, so offline reopening and exports do not depend on the
+installed catalog. Existing project/personal definitions win matching IDs;
+their differing versions retain the ID in the selector label.

@@ -1,6 +1,6 @@
 # Academic Presentation App — AI Agent Handoff
 
-**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–7 and presenter mode accepted; small UI follow-ups accepted; interactive HTML accepted; final UI polish authorized; packaging on hold
+**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–7 and presenter mode accepted; small UI follow-ups accepted; interactive HTML accepted; final UI polish accepted; private Flatpak packaging authorized
 
 > **AI agent:** Read this specification before acting. The user is an academic and a first-time app developer. Start with **Milestone 0 only**. Explain changes and request approval before installing software, writing code, or modifying the system. Stop after each milestone for user testing and approval.
 
@@ -741,3 +741,14 @@ section in Edit. Keep these slide/deck controls independent of object selection.
 The user requested out-of-bounds warnings immediately by the position controls,
 so the bounds warning appears between the reference selector and X/Y. Other
 validation messages retain their existing placement beside appearance fields.
+
+
+## 39. Built-in designs and packaging authorization — 2026-11-21
+
+The user accepted final polish and authorized starting private Flatpak packaging
+according to packaging/flatpak/README.md. Add the supplied Adwaita Light/Dark,
+Adwaita Clean Layout and renamed University Red Light/Dark as bundled options.
+Keep existing defaults. Embed selected definitions; saved project definitions
+win identity collisions. New downloads/installations/integrations retain their
+manual approval requirements. Complete installed acceptance before Milestone 8
+acceptance; no public release/Flathub publication is authorized.

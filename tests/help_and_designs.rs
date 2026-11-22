@@ -61,3 +61,20 @@ fn legacy_schema_three_typography_does_not_gain_a_text_style_binding(){
 fn busy_library_refuses_a_write_and_keeps_the_previous_catalog(){
  let root=dir();let path=root.join("designs.json");design_library::remember(&path,vec![Imported::Palette(theme())]).unwrap();let old=std::fs::read(&path).unwrap();let lock=std::fs::OpenOptions::new().read(true).write(true).open(root.join(".designs.lock")).unwrap();lock.try_lock().unwrap();assert!(design_library::remember(&path,vec![Imported::Palette(theme())]).is_err());assert_eq!(std::fs::read(&path).unwrap(),old);lock.unlock().unwrap();
 }
+
+#[test]
+fn bundled_designs_are_portable_and_saved_definitions_win_collisions(){
+ let bundled=bundled_designs();bundled.validate().unwrap();assert_eq!(bundled.palettes.len(),4);assert_eq!(bundled.templates.len(),1);
+ let (catalog,conflict)=design_library::selection_catalog(&Designs::default(),&Designs::default());assert!(!conflict);assert_eq!(catalog,bundled);
+ for palette in &bundled.palettes {
+  let mut d=Deck::blank();d.default_font="DejaVu Sans".into();let original=d.clone();d.designs.import(Imported::Palette(palette.clone())).unwrap();d.designs.import(Imported::Template(bundled.templates[0].clone())).unwrap();d.theme_id=palette.id.clone();d.template.id=bundled.templates[0].id.clone();
+  let mut e=new_element(&d,false);assert_eq!(e.rect.width,1280.0*0.52);if let Content::Text{style,..}=&mut e.content{*style=apply_text_preset(&d,style,Some(TextKind::Heading));}d.slides[0].elements.push(e.clone());d.validate().unwrap();
+  let loaded=project::decode(&serde_json::to_vec(&d).unwrap()).unwrap();assert_eq!(loaded,d);assert_eq!(color(&loaded,"paper"),palette.colors["paper"]);
+  let snapshot=lectern::export::Snapshot::freeze(&loaded,None).unwrap();for pdf in [false,true]{let html=snapshot.html(pdf).unwrap();assert!(html.contains(&palette.colors["paper"]));assert!(html.contains(&palette.colors[&palette.text_styles["heading"].color_role]));}
+  let copy=ObjectCopy::capture(&loaded,&e,None).unwrap();let mut dest=original;dest.id=new_id();let(op,_)=copy.prepare(&dest,&dest.slides[0].id,None,1).unwrap();dest.apply(op).unwrap();let Content::Text{style,..}=&dest.slides[0].elements[0].content else{panic!()};assert_eq!(style.color,palette.colors[&palette.text_styles["heading"].color_role]);
+ }
+ let mut saved=bundled.clone();saved.palettes[0].colors.insert("paper".into(),"#abcdef".into());saved.templates[0].name="My existing layout".into();
+ let(all,conflict)=design_library::selection_catalog(&saved,&Designs::default());assert!(!conflict);assert_eq!(all,saved);
+ let(all,conflict)=design_library::selection_catalog(&Designs::default(),&saved);assert!(!conflict);assert_eq!(all,saved);
+ assert_eq!(Deck::blank().theme_id,"lectern-default");assert_eq!(Deck::blank().template.id,"blank");
+}

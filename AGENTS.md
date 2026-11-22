@@ -21,19 +21,22 @@ Read `SPEC.md` before working. It is the authoritative product specification.
   under Create and Slide section under Edit, and the user-selected
   assets/icons/candidates/podium-contrasting-edge.svg. Preserve the existing
   blue-papers-shaded alternative and user's asset bytes. Review basic missing
-  features and suggest them; do not implement unspecified extras. Packaging is
-  still gated on subsequent approval. Preserve all accepted behavior, independent
+  features and suggest them; do not implement unspecified extras. The user accepted
+  this final polish on 2026-11-21 and authorized adding Adwaita/University Red
+  built-ins and starting Milestone 8 private Flatpak packaging. Preserve independent
   Width/Height, private notes, isolated HTML and whole-mode presentation Escape.
   On 2026-11-21 the user explicitly approved downloading only the three versioned
   JS compatibility inputs in dev/fixtures/interactive-libraries.json into .cache,
   and executing them in the isolated viewer. No package installation or new
   integration was approved; app dependencies remain unchanged.
   Existing software/download/integration approvals still apply; do not change
-  display settings or broaden desktop access to test this feature. Milestone 8
-  remains on hold while these pre-packaging features are implemented/tested.
+  display settings or broaden desktop access. Milestone 8 is now authorized;
+  follow packaging/flatpak/README.md and preserve
+  approval boundaries for new downloads, installations and desktop integrations.
   Use linked sources consistently with figures, explicit editor preview and stable
-  posters; preserve all accepted editing behavior. Stop for user testing/approval
-  before Milestone 8. The position reference selector is now authorized. Software installation, dependency downloads and
+  posters; preserve all accepted editing behavior. Stop for user installed-app
+  acceptance before declaring Milestone 8 complete. Software installation,
+  dependency downloads and
   desktop integration still require manual approval; the existing native
   template/editor/figure diagnostics and app-only captures are approved.
 - On 2026-11-21 the user approved the Milestone 7 native export diagnostic,

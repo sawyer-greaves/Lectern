@@ -53,11 +53,12 @@ impl DesignDraft {
 }
 /// All reads populate a draft; only successful Apply writes the personal library.
 fn design_selector(fields:&gtk::Box,window:&adw::ApplicationWindow,dialog:&adw::AlertDialog,deck:&Deck,palette:bool,library:lectern::customization::Designs,warning:String)->DesignDraft{
-    let (catalog,conflict)=lectern::design_library::catalog(&deck.designs,&library);
+    let (catalog,conflict)=lectern::design_library::selection_catalog(&deck.designs,&library);
     let data=Rc::new(RefCell::new(catalog));let imported=Rc::new(RefCell::new(Vec::<lectern::customization::Imported>::new()));
     let choice=gtk::DropDown::new(None::<gtk::StringList>,None::<gtk::Expression>);
     let refill=move |choice:&gtk::DropDown,d:&lectern::customization::Designs|{
-        let names:Vec<String>=if palette {lectern::customization::THEMES.iter().map(|(_,name)|name.to_string()).chain(d.palettes.iter().map(|p|format!("{} ({})",p.name,p.id))).collect()}else{["Blank".into(),"Academic".into()].into_iter().chain(d.templates.iter().map(|t|format!("{} ({})",t.name,t.id))).collect()};
+        let bundled=lectern::customization::bundled_designs();
+        let names:Vec<String>=if palette {lectern::customization::THEMES.iter().map(|(_,name)|name.to_string()).chain(d.palettes.iter().map(|p|if bundled.palettes.contains(p){p.name.clone()}else{format!("{} ({})",p.name,p.id)})).collect()}else{["Blank".into(),"Academic".into()].into_iter().chain(d.templates.iter().map(|t|if bundled.templates.contains(t){t.name.clone()}else{format!("{} ({})",t.name,t.id)})).collect()};
         choice.set_model(Some(&gtk::StringList::new(&names.iter().map(String::as_str).collect::<Vec<_>>())));
     };refill(&choice,&data.borrow());
     choice.set_selected(if palette {lectern::customization::THEMES.iter().position(|(id,_)|*id==deck.theme_id).map(|i|i as u32).unwrap_or_else(||data.borrow().palettes.iter().position(|p|p.id==deck.theme_id).map_or(0,|i|i as u32+2))}else{data.borrow().templates.iter().position(|t|t.id==deck.template.id).map_or(u32::from(deck.template.id=="academic"),|i|i as u32+2)});
@@ -202,7 +203,7 @@ pub fn verify(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<std:
             let workspace = controller.workspace.borrow();
             if !controller.is_busy() && !controller.figures_busy() && workspace.prepared.get() && workspace.stage.is_ready() { return Ok(()); }
         }
-        Err("Template diagnostic did not settle".into())
+        Err(format!("Template diagnostic did not settle: busy={} figures={} prepared={} stage={}",controller.is_busy(),controller.figures_busy(),controller.workspace.borrow().prepared.get(),controller.workspace.borrow().stage.is_ready()))
     }
     async fn dialog(controller: &crate::project_ui::ProjectWindow, button: gtk::Button) -> Result<adw::AlertDialog,String> {
         button.emit_clicked(); adw::glib::timeout_future(std::time::Duration::from_millis(200)).await;
@@ -279,6 +280,28 @@ pub fn verify(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<std:
                 controller.export_path(dir.join("custom.html"),false).await?;controller.export_path(dir.join("custom.pdf"),true).await?;
                 if controller.deck_snapshot()!=with_new || controller.workspace.borrow().stage.selection.borrow().clone()!=selected{return Err("Export changed state or selection".into());}
                 view.snapshot_future(webkit6::SnapshotRegion::Visible,webkit6::SnapshotOptions::NONE).await.map_err(|e|e.to_string())?.save_to_png(dir.join("stage.png")).map_err(|e|e.to_string())?;
+                // Exercise shipped options through the real native selectors and shared renderer.
+                for (palette,name) in [(true,"Adwaita Light"),(true,"Adwaita Dark"),(true,"University Red Light"),(true,"University Red Dark"),(false,"Adwaita Clean Layout")] {
+                    eprintln!("BUNDLED CHECK selecting {name}");
+                    let before=controller.deck_snapshot();
+                    let button=if palette {controller.workspace.borrow().inspector.palette.clone()}else{controller.workspace.borrow().inspector.template.clone()};
+                    let settings=dialog(&controller,button).await?;let choice=widgets::<gtk::DropDown>(&settings)[0].clone();
+                    let model=choice.model().ok_or("Missing design choices")?;
+                    let index=(0..model.n_items()).find(|i|model.item(*i).and_then(|o|o.downcast::<gtk::StringObject>().ok()).is_some_and(|o|o.string()==name)).ok_or("Missing bundled option")?;
+                    choice.set_selected(index);settings.emit_by_name::<()>("response", &[&"apply"]);settings.close();wait(&controller).await?;
+                    let after=controller.deck_snapshot();if after.slides!=before.slides{return Err("Bundled selection moved or restyled objects".into());}
+                    controller.window.lookup_action("undo").unwrap().activate(None);wait(&controller).await?;
+                    if controller.deck_snapshot()!=before{return Err("Bundled selection undo failed".into());}
+                    controller.window.lookup_action("redo").unwrap().activate(None);wait(&controller).await?;
+                    if controller.deck_snapshot()!=after{return Err("Bundled selection redo failed".into());}
+                }
+                let bundled=controller.deck_snapshot();let bundled_dir=dir.join("bundled-project");std::fs::create_dir(&bundled_dir).map_err(|e|e.to_string())?;lectern::project::save(&bundled_dir,&bundled,None)?;
+                if lectern::project::load(&bundled_dir)?.deck!=bundled{return Err("Bundled save/reopen mismatch".into());}
+                let view=controller.workspace.borrow().stage.view.clone();
+                view.call_async_javascript_function_future("if(getComputedStyle(document.querySelector('.slide')).backgroundColor!=='rgb(18, 18, 18)')throw Error('bundled paper');return true;",None,None,Some("lectern://app/bundled-check")).await.map_err(|e|e.to_string())?;
+                controller.export_path(dir.join("bundled.html"),false).await?;controller.export_path(dir.join("bundled.pdf"),true).await?;
+                view.snapshot_future(webkit6::SnapshotRegion::Visible,webkit6::SnapshotOptions::NONE).await.map_err(|e|e.to_string())?.save_to_png(dir.join("bundled-stage.png")).map_err(|e|e.to_string())?;
+                eprintln!("BUNDLED DESIGNS CHECK PASSED: {}",dir.display());
                 eprintln!("IMPORTER CHECK PASSED: {}",dir.display());
             }
             Ok(())

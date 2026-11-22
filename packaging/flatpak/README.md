@@ -1,8 +1,10 @@
 # Lectern Flatpak preparation
 
-Preparation is authorized; building, testing, installing and distributing the
-application are not authorized in this chat. No command below the future-build
-heading has been executed as part of preparation.
+The user accepted final app polish and requested private packaging on 2026-11-21.
+Offline building is now authorized. Installation/desktop integration and any new
+downloads require review of the concrete scope before proceeding. No public
+distribution or release publishing is authorized. Earlier preparation alone did
+not build or run the application.
 
 ## Approved decisions
 
@@ -123,7 +125,7 @@ access, WebKit child sandboxing and imported-HTML isolation all need installed
 acceptance later. The dev WebKit video workaround is preserved in app source;
 it has not been verified in this GNOME runtime.
 
-## Future build and acceptance — do not run until requested
+## Offline build and installed acceptance
 
 After final feature acceptance, regenerate/check one snapshot and review its
 manifest and permissions. Confirm runtime/SDK/extension commits still match the
@@ -131,12 +133,16 @@ recorded environment; investigate changes before building. Then, with explicit
 authorization, a build can use this command (replace `<id>`):
 
 ```bash
-flatpak-builder --sandbox --disable-download --default-branch=stable \
+flatpak-builder --sandbox --disable-rofiles-fuse --disable-download --jobs=2 --default-branch=stable \
   --state-dir=.cache/flatpak/builder-state \
   --repo=.cache/flatpak/repo \
   .cache/flatpak/build-<id> \
   .cache/flatpak/prepared-<id>/io.github.sawyer_greaves.Lectern.json
 ```
+
+`--disable-rofiles-fuse` uses ordinary copies instead of a FUSE cache optimization
+that cannot mount in this development environment; it does not change the app
+sandbox. `--jobs=2` bounds compilation concurrency.
 
 This is an actual compile/export, not a preparation check. The build directory
 must be new; do not add force-clean. No automatic install or dependency fetching.

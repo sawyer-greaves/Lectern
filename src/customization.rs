@@ -181,3 +181,22 @@ pub fn palette_snapshot(deck:&Deck)->Option<Palette>{
     if let Some(p)=deck.designs.palettes.iter().find(|p|p.id==deck.theme_id){return Some(p.clone());}
     (deck.theme_id=="lectern-dark").then(||Palette{format:"lectern-design".into(),version:1,kind:"palette".into(),id:"lectern-dark-snapshot".into(),name:"Lectern Dark snapshot".into(),description:String::new(),colors:ROLES.iter().zip(DARK_COLORS).map(|(k,v)|(k.to_string(),v.to_string())).collect(),text_styles:BTreeMap::new()})
 }
+
+/// Bundled authoring definitions use the same validation and embedding path as imports.
+/// They are fallbacks in the selector, never replacements for saved definitions.
+pub fn bundled_designs() -> Designs {
+    static DESIGNS: std::sync::LazyLock<Designs> = std::sync::LazyLock::new(|| {
+        let mut designs = Designs::default();
+        for bytes in [
+            include_bytes!("../assets/designs/adwaita-light.json").as_slice(),
+            include_bytes!("../assets/designs/adwaita-dark.json").as_slice(),
+            include_bytes!("../assets/designs/university-red-light.json").as_slice(),
+            include_bytes!("../assets/designs/university-red-dark.json").as_slice(),
+            include_bytes!("../assets/designs/adwaita-layout.json").as_slice(),
+        ] {
+            designs.import(decode(bytes).expect("Valid bundled design")).expect("Unique bundled design");
+        }
+        designs
+    });
+    DESIGNS.clone()
+}

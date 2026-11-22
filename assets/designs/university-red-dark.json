@@ -1,0 +1,44 @@
+{
+  "format": "lectern-design",
+  "kind": "palette",
+  "id": "university-red-dark",
+  "name": "University Red Dark",
+  "description": "University-inspired red accents on a charcoal background.",
+  "colors": {
+    "paper": "#121212",
+    "ink": "#f7f9fb",
+    "muted": "#b3b8bc",
+    "accent": "#e03c3c",
+    "divider": "#2c2e30",
+    "surface": "#1c1e20",
+    "surface_border": "#2e3134",
+    "code_surface": "#222528",
+    "code_border": "#363a3e",
+    "task_border": "#b3b8bc",
+    "task_fill": "#be0000",
+    "task_mark": "#ffffff"
+  },
+  "version": 2,
+  "text_styles": {
+    "title": {
+      "font_family": null,
+      "font_size": 48,
+      "color_role": "ink"
+    },
+    "heading": {
+      "font_family": null,
+      "font_size": 32,
+      "color_role": "accent"
+    },
+    "body": {
+      "font_family": null,
+      "font_size": 24,
+      "color_role": "ink"
+    },
+    "caption": {
+      "font_family": null,
+      "font_size": 16,
+      "color_role": "muted"
+    }
+  }
+}

@@ -3986,3 +3986,67 @@ build/acceptance/bundle commands, all latter commands explicitly unexecuted.
 No remaining user decision needed for preparation. Next gate is final feature
 acceptance and explicit app build/testing authorization; actual sandbox portal,
 media, PDF and presenter behavior remains unproven.
+
+## 2026-11-21 — Bundled designs and authorized private packaging
+
+The user accepted final polish, supplied five JSON designs, and requested starting
+packaging according to `packaging/flatpak/README.md`. Milestone 8 build work is now
+authorized. New downloads, software installation and desktop integration still
+require concrete manual approval; no public release/Flathub publishing.
+
+Added `assets/designs/` copies: Adwaita Light/Dark, Adwaita Clean Layout, and
+University Red Light/Dark (renamed Utah Crimson IDs/names/descriptions). A Python
+structural comparison confirmed all supplied color, text-style and geometry
+values unchanged. Downloads originals untouched. The native selector merges
+bundled entries behind project/personal definitions; no new reserved IDs reject
+existing projects. Apply embeds selected definitions using normal validated
+operations/library persistence, preserving defaults and portable rendering.
+
+Executed `bash dev/cargo.sh test --locked` in the approved offline rootless image:
+97 tests passed after correcting two new fixture assumptions (use installed
+DejaVu Sans for export; distinct deck identity for cross-project clipboard).
+`node --test dev/tests/inline-editor.test.cjs dev/tests/math.test.cjs
+dev/tests/interactive.test.cjs`: 12 passed. `bash dev/cargo.sh build --locked`:
+warning-free success. Logs `.cache/bundled-design-{tests,build,js}.log`.
+
+Native `GDK_BACKEND=x11 G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1
+LECTERN_VERIFY_CUSTOMIZATION=1 ./target/debug/lectern` first exercised all five
+new options/history successfully, then the added diagnostic attempted a second
+save to an occupied output directory; normal overwrite protection rejected it.
+Corrected the diagnostic to use a fresh subdirectory and rebuilt; repeat pending
+in `.cache/bundled-design-native-2.log`. No overwrite protection change.
+
+`bash dev/check-flatpak-tools.sh`: all tools present. Runtime/SDK/Rust extension
+commits exactly match preparation: runtime 2ec125d2f3248842418f8f25d95d9eb25409c9a932461fcb33bd18a331112663,
+SDK 7e690e58a3e96e81e1344139ef8906cee3cc28e56578a895e7bae91e37098020,
+Rust 14774cebefeaa23a41f088a9f8ad61e98c1a32f605a3aee655744d59fe414ebc.
+Offline `python3 packaging/flatpak/prepare.py` and `--check` succeeded for
+`.cache/flatpak/prepared-a55901cc1ebd` (77 cached crates and approved archives).
+Earlier intermediate snapshot bef514920d03 retained, superseded by diagnostic fix.
+
+Initial offline `flatpak-builder --sandbox --disable-download
+--default-branch=stable --state-dir=.cache/flatpak/builder-state
+--repo=.cache/flatpak/repo .cache/flatpak/build-a55901cc1ebd
+.cache/flatpak/prepared-a55901cc1ebd/io.github.sawyer_greaves.Lectern.json`
+failed before module compilation: `fusermount3: mount failed: Operation not
+permitted` / failure spawning rofiles-fuse. Local `--help` confirms
+`--disable-rofiles-fuse` skips this cache optimization. Retried in a NEW
+`build-a55901cc1ebd-copy` with `--disable-rofiles-fuse --jobs=2`, retaining
+`--sandbox --disable-download` and identical app permissions. This uses copies
+rather than FUSE, does not disable WebKit/app sandboxing. Build pending; both
+logs retained under `.cache/flatpak/`. No tool installation or downloads.
+
+Native repeat 2 timed out waiting for editor readiness; no pass claimed. Added
+per-choice progress and detailed readiness timeout output, rebuilt offline, and
+repeat 3 passed (`.cache/bundled-design-native-3.log`, exit 0): importer, all five
+bundled choices, exact history/geometry preservation, saved project reload,
+HTML/PDF exports and screenshot. Output:
+`.cache/importer-result-dbad1dd6-a94f-4964-8625-e669c0636cdf/`.
+Reviewed `bundled-stage.png`: dark page, contrasting text, shared header,
+roadmap/footer visible. `pdfinfo bundled.pdf`: 4 pages, 960×540 pt, unencrypted,
+no JavaScript. This is observed development-app verification, not installed
+Flatpak acceptance. New native diagnostics do not change normal app behavior.
+Rendered PDF page 4 with `pdftoppm -f 4 -singlefile -scale-to 1000 -png` and
+reviewed `bundled-pdf-page4.png`: branding, text, roadmap/footer match the stage,
+without editor selection/rulers. Poppler emitted the known Type 3 glyph
+bounding-box warning; no visible defect observed in this reviewed page.
