@@ -58,6 +58,28 @@ Keep linked media available after saving. Save As retains the original sources;
 it does not collect them. External source files are not copied automatically.
 Demo sources live in Lectern's private app-data demo folder, not the source repo.
 
+## Interactive HTML figures
+
+Add Object → Interactive HTML links a self-contained UTF-8 HTML file, then asks
+for a static companion (PNG/JPEG/SVG/single-page PDF). All scripts/data/fonts must
+be embedded; CDN/local sibling resources, live Python and servers do not work.
+Use Plotly's write_html with include_plotlyjs=True, or inline your mpld3 and D3
+libraries. No dependencies are downloaded automatically.
+
+Editing, thumbnails, next-slide preview and PDF show the authored companion.
+Select Interact on the object or Interact with HTML in the inspector to activate
+its JavaScript in a separate isolated native window. Escape/Close returns to the
+editor. The audience/standalone HTML has an Interact control; notes stay private.
+In app presentation, Escape ends the whole mode. Advance from the console to
+close interaction and change slides. Relink HTML + preview chooses both sources
+as one edit; source replacements apply on the next interaction.
+
+The sandbox restricts access to parent/editor data, files, network, storage,
+popups and downloads. Only activate source HTML you trust; browser scripts can
+still consume resources. Verify your plot's interactions before presenting.
+HTML is capped at 32 MiB; existing figure/export limits apply. Save/reopen retains
+links, not live state, so keep both source files available.
+
 ## Presenter notes and presenting
 
 Click Presenter notes in the bottom status bar, or use the presentation menu's

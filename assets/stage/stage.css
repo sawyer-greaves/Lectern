@@ -137,3 +137,10 @@ body.capturing .preview-video, body.previewing .layout-aids { visibility: hidden
 .roadmap-section.past { color: var(--past, var(--muted)); }
 .roadmap-section.future { color: var(--future, var(--muted)); border-color: var(--future-line, var(--divider)); }
 .roadmap-section.current { color: var(--current, var(--teal)); border-color: var(--current, var(--teal)); }
+
+.interactive-element { position:relative; width:100%; height:100%; }
+.interact-html { display:none; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); padding:8px 14px; border:1px solid #3584e4; border-radius:8px; background:#fffefb; color:#223a3c; font:20px sans-serif; cursor:pointer; }
+.element.selected .interact-html { display:block; }
+body.capturing .interact-html { visibility:hidden; }
+.interactive-frame { border:0; width:100%; min-height:0; flex:1; background:white; }
+@media print { .interact-html { display:none!important; } }

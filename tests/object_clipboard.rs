@@ -54,7 +54,7 @@ fn cross_slide_and_project_paste_preserves_font_and_stays_in_bounds() {
 fn untrusted_clipboard_is_bounded_versioned_and_validated() {
     let deck=source(Content::Text{text:"Safe".into(),style:Default::default()});
     let bytes=ObjectCopy::capture(&deck,&deck.slides[0].elements[0],None).unwrap().encode().unwrap();
-    for (key,value) in [("version",serde_json::json!(2)),("source_directory",serde_json::json!("relative")),("unknown",serde_json::json!(true))] {
+    for (key,value) in [("version",serde_json::json!(99)),("source_directory",serde_json::json!("relative")),("unknown",serde_json::json!(true))] {
         let mut data:serde_json::Value=serde_json::from_slice(&bytes).unwrap();data[key]=value;
         assert!(ObjectCopy::decode(&serde_json::to_vec(&data).unwrap()).is_err());
     }

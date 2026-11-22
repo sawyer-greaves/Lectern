@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Interactive curve</title>
+<style>body{margin:0;font:16px sans-serif;background:#fffefb;color:#223a3c}header{padding:12px;display:flex;gap:12px;align-items:center}svg{display:block;width:100%;height:75vh;touch-action:none}button{padding:6px 12px}circle{cursor:crosshair}</style>
+<header><strong>Explore a curve</strong><button id="reset">Reset</button><span id="hint">Wheel to zoom · drag to pan · hover a point</span></header>
+<svg id="plot" viewBox="0 0 800 450" role="img" aria-label="Interactive sample curve"><rect width="800" height="450" fill="#f3f6ef"/><g id="points"></g></svg>
+<script>
+(()=>{const svg=document.querySelector('#plot'),points=document.querySelector('#points'),hint=document.querySelector('#hint');let box=[0,0,800,450],drag=null;
+for(let i=0;i<31;i++){const x=60+i*22,y=390-310*Math.exp(-(((i-15)/6)**2));const p=document.createElementNS('http://www.w3.org/2000/svg','circle');p.setAttribute('cx',x);p.setAttribute('cy',y);p.setAttribute('r',6);p.setAttribute('fill','#3f796b');p.onpointerenter=()=>hint.textContent=`Point ${i+1} · value ${((390-y)/310).toFixed(3)}`;points.append(p);}
+const draw=()=>{svg.setAttribute('viewBox',box.join(' '));svg.dataset.zoom=box[2]/800;};document.querySelector('#reset').onclick=()=>{box=[0,0,800,450];draw();};
+svg.addEventListener('wheel',e=>{e.preventDefault();const k=e.deltaY<0?.8:1.25;box=[box[0]+box[2]*(1-k)/2,box[1]+box[3]*(1-k)/2,box[2]*k,box[3]*k];draw();},{passive:false});
+svg.onpointerdown=e=>{drag=[e.clientX,e.clientY,...box];if(e.isTrusted)svg.setPointerCapture(e.pointerId);};svg.onpointermove=e=>{if(!drag)return;box=[drag[2]-(e.clientX-drag[0])*box[2]/svg.clientWidth,drag[3]-(e.clientY-drag[1])*box[3]/svg.clientHeight,box[2],box[3]];draw();};svg.onpointerup=()=>drag=null;draw();})();
+</script></html>

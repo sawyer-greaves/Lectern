@@ -153,3 +153,14 @@ font text or serialized into exported HTML/PDF. Tests compare the complete HTML
 print/export inputs before/after adding private notes; the accepted PDF pipeline
 is unchanged. In-app presenting reuses frozen output in isolated views without
 writing an export file or changing the editor. See [presenter mode](PRESENTER.md).
+
+
+## Interactive HTML figures
+
+Self-contained HTML objects embed frozen source bytes in standalone HTML, inside
+opaque-origin sandboxed iframes activated by Interact. External dependencies are
+blocked; ordinary browser-based Plotly/mpld3 plots must inline their libraries and
+data. Initial export validation does not activate them. PDF and next-slide
+preview use the authored static companion; no imported code runs to generate
+stills. Companion SVG/PDF remains vector through the existing conversion path.
+Private notes never enter the iframe or output. See [HTML figures](INTERACTIVE_HTML.md).

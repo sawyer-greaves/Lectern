@@ -30,7 +30,9 @@ Lectern builds reject the new video type safely. Source changes refresh posters
 without moving objects. Codec support depends on the installed media decoders;
 common H.264 MP4 and VP8 WebM are verified fixtures. Unsupported encodings give a
 local error. This pass does not provide trimming, transcoding, poster-time selection,
-URLs/streaming services, an audio-only object or a built-in slideshow.
+URLs/streaming services or an audio-only object. In-app presenting is described
+in [presenter mode](PRESENTER.md); separate HTML figures have their own
+[interactive HTML](INTERACTIVE_HTML.md) workflow.
 
 Each video is capped at 512 MiB, 64 megapixels and 32768 pixels per axis. GIFs have
 a 32 MiB source cap, 16 megapixel/8192-axis dimensions, 2048 frames and a 128

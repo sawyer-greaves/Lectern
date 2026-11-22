@@ -11,16 +11,19 @@ Read `SPEC.md` before working. It is the authoritative product specification.
   numeric wheel adjustment passed all four manual tests and are accepted.
   Milestone 7 passed all seven manual checks. The user accepted the importer and
   all design/library/dark-theme/text-style/Help/demo follow-ups on 2026-11-21.
-  The user approved Feature 1 presenter mode on 2026-11-21. Current authorized
-  follow-ups: bottom-status-bar access to the existing notes editor, a prominent
-  Present button with first/current-slide options, an About dialog disclosing
-  100% AI-generated app code/documentation with human direction/testing and a
-  GitHub repository link, and a concise repository README. Preserve presenter
-  notes, next-slide preview, manual/first-forward stopwatch and Escape exit.
-  Keep notes out of thumbnails, object clipboard, audience/preview HTML and all
-  exports. Preserve accepted rendering/editing; PDF otherwise stays unchanged.
-  Stop for these follow-ups' user testing before the next large feature and
-  packaging. The second large feature has not been specified yet.
+  The user approved presenter mode and the bottom-notes/Present/About/README
+  follow-ups on 2026-11-21. Current work is the second large feature: general
+  self-contained interactive HTML figures, including Plotly/mpld3 JavaScript
+  zoom/pan/tooltips; no live Python/kernel/server. Use linked HTML plus a static
+  companion for editing/thumbnails/PDF, explicit isolated interaction, offline
+  frozen HTML export and presenter integration. Preserve all accepted behavior,
+  private notes and whole-mode Escape. Imported code must never get the editor
+  bridge, parent/private data, local files or network access. Theme/template
+  imports remain data-only. Stop for user acceptance before packaging.
+  On 2026-11-21 the user explicitly approved downloading only the three versioned
+  JS compatibility inputs in dev/fixtures/interactive-libraries.json into .cache,
+  and executing them in the isolated viewer. No package installation or new
+  integration was approved; app dependencies remain unchanged.
   Existing software/download/integration approvals still apply; do not change
   display settings or broaden desktop access to test this feature. Milestone 8
   remains on hold while these pre-packaging features are implemented/tested.

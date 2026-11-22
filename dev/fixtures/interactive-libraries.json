@@ -1,0 +1,28 @@
+{
+  "purpose": "Optional compatibility-test inputs only; not application dependencies or installed packages",
+  "destination": ".cache/interactive-libraries/",
+  "libraries": [
+    {
+      "name": "plotly",
+      "version": "4.1.1",
+      "url": "https://cdn.plot.ly/plotly-4.1.1.min.js",
+      "maximum_bytes": 8388608,
+      "sha256": "3b6e15d45dbb7fca5bd2094291e961ddc5472cd887009e6009a56dab668d721f"
+    },
+    {
+      "name": "mpld3",
+      "version": "0.5.12",
+      "url": "https://mpld3.github.io/js/mpld3.v0.5.12.js",
+      "maximum_bytes": 1048576,
+      "sha256": "7a5a6ab63301a98aa5aafc280e11be1a17b36875d532645f9dad5dfe65bbc96d"
+    },
+    {
+      "name": "d3",
+      "version": "5.16.0",
+      "url": "https://cdn.jsdelivr.net/npm/d3@5.16.0/dist/d3.min.js",
+      "maximum_bytes": 524288,
+      "sha256": "5dbe924b3847df010f0b8572dd6ef42ea87d6370eeff72b13ea236247412a53c"
+    }
+  ],
+  "execution": "Only inside explicit isolated native compatibility previews after recording version headers and SHA-256 hashes; no Python packages, npm install or host integration"
+}

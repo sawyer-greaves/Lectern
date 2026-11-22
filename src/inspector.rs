@@ -36,6 +36,8 @@ pub struct Inspector {
     pub add: gtk::Button,
     pub add_equation: gtk::Button,
     pub add_figure: gtk::Button,
+    pub add_html:gtk::Button,
+    pub interact_html:gtk::Button,
     pub add_video: gtk::Button,
     pub video_fields: gtk::Box,
     pub video_loop: gtk::CheckButton,
@@ -93,9 +95,10 @@ impl Inspector {
         let add = gtk::Button::with_label("Text");
         let add_equation = gtk::Button::with_label("Equation");
         let add_figure = gtk::Button::with_label("Figure…");
+        let add_html=gtk::Button::with_label("Interactive HTML…");
         let add_video = gtk::Button::with_label("Video / animated GIF…");
         let popover = gtk::Popover::new(); popover.set_child(Some(&choices)); chooser.set_popover(Some(&popover));
-        for button in [&add, &add_equation, &add_figure, &add_video] {
+        for button in [&add, &add_equation, &add_figure, &add_video, &add_html] {
             choices.append(button); let menu = popover.downgrade();
             button.connect_clicked(move |_| { if let Some(menu) = menu.upgrade() { menu.popdown(); } });
         }
@@ -149,6 +152,7 @@ impl Inspector {
         let relink = gtk::Button::with_label("Relink…"); figure_fields.append(&relink);
         let fit_figure = gtk::Button::with_label("Fit box to image"); fit_figure.set_visible(false); figure_fields.append(&fit_figure);
         fit_figure.set_tooltip_text(Some("Remove empty space around the image without moving its visible content"));
+        let interact_html=gtk::Button::with_label("Interact with HTML");interact_html.set_visible(false);figure_fields.append(&interact_html);
         let video_fields=gtk::Box::new(gtk::Orientation::Vertical,8); fields.append(&video_fields);
         let video_loop=gtk::CheckButton::with_label("Loop video");video_fields.append(&video_loop);
         let video_muted=gtk::CheckButton::with_label("Muted");video_fields.append(&video_muted);
@@ -182,7 +186,7 @@ impl Inspector {
         }
         for spin in rect.iter().chain(std::iter::once(&font)) { focus_only_scroll(spin); }
         fields.set_visible(false);
-        Self { text_preset,reset_text_preset,reset_style:Rc::new(Cell::new(false)),add_video, video_fields, video_loop, video_muted, video_hint, alignment, dimensions, rect_values: Rc::new(Cell::new([0.0;4])), rect_display: Rc::new(RefCell::new(Default::default())), palette, template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
+        Self { add_html,interact_html,text_preset,reset_text_preset,reset_style:Rc::new(Cell::new(false)),add_video, video_fields, video_loop, video_muted, video_hint, alignment, dimensions, rect_values: Rc::new(Cell::new([0.0;4])), rect_display: Rc::new(RefCell::new(Default::default())), palette, template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
     }
     pub fn connect_commits(&self, commit: impl Fn() + 'static) {
         let commit: Rc<dyn Fn()> = Rc::new(commit);
@@ -302,11 +306,12 @@ impl Inspector {
     fn populate(&self, element: Option<&Element>) {
         self.fields.set_visible(element.is_some());
         let Some(element) = element else { self.label.set_label("Select an object on the slide"); return; };
-        self.label.set_label(&format!("Selected: {}", match element.content { Content::Text { .. } => "Text object", Content::Math { .. } => "Equation", Content::Diagram { .. } => "Diagram", Content::Figure { .. } => "Figure", Content::Video {..} => "Video" }));
+        self.label.set_label(&format!("Selected: {}", match element.content { Content::Text { .. } => "Text object", Content::Math { .. } => "Equation", Content::Diagram { .. } => "Diagram", Content::Figure { .. } => "Figure", Content::InteractiveHtml{..}=>"Interactive HTML", Content::Video {..} => "Video" }));
         self.sync_rect(element.rect);
         self.text_fields.set_visible(matches!(element.content, Content::Text { .. }));
         self.math_fields.set_visible(matches!(element.content, Content::Math { .. }));
-        self.figure_fields.set_visible(matches!(element.content, Content::Figure { .. } | Content::Video {..}));
+        self.figure_fields.set_visible(matches!(element.content, Content::Figure { .. } | Content::Video {..} | Content::InteractiveHtml{..}));
+        self.interact_html.set_visible(matches!(element.content,Content::InteractiveHtml{..}));self.relink.set_label(if matches!(element.content,Content::InteractiveHtml{..}){"Relink HTML + preview…"}else{"Relink…"});
         self.video_fields.set_visible(matches!(element.content,Content::Video {..}));
         if let Content::Video {playback,..}=&element.content {
             self.video_loop.set_active(playback.looping); self.video_muted.set_active(playback.muted);

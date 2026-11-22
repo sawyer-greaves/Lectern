@@ -171,3 +171,10 @@ timer rules, Escape from both views and media cleanup, then HTML/PDF output.
 It also opens the bottom notes button, verifies both header Present choices and
 checks the About dialog's disclosure/link without opening an external browser.
 Keep failures and repeat physical checks above; no new integration is implied.
+
+
+Interactive HTML objects have an Interact control in the audience view. Their
+scripts run in an opaque-origin sandbox with the presenter bridge in a separate
+JavaScript world. Notes and next-slide preview remain private/static. Escape
+ends the whole session; advancing from the console disposes the active figure.
+See [interactive HTML](INTERACTIVE_HTML.md).

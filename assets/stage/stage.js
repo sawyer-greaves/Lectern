@@ -144,6 +144,7 @@ window.editorRender = async (html, session) => {
   window.slideReady = renderSlide();
   return await window.slideReady;
 };
+slide.addEventListener('click',event=>{const b=event.target.closest('.interact-html');if(!b||!window.editorEnabled||editing||playing)return;event.preventDefault();event.stopPropagation();finishGesture(true);send({kind:'interact',id:b.dataset.objectId});});
 // Playback is an explicit temporary preview, separate from editable slide objects.
 slide.addEventListener('click', event => {
   const button = event.target.closest('.preview-video');
@@ -192,7 +193,7 @@ slide.addEventListener('click', event => {
 });
 window.closeMediaPreview = () => closePlayback?.();
 slide.addEventListener('pointerdown', event => {
-  if (!window.editorEnabled || editing || playing || event.button !== 0 || event.target.closest('.preview-video')) return;
+  if (!window.editorEnabled || editing || playing || event.button !== 0 || event.target.closest('.preview-video,.interact-html')) return;
   const element = event.target.closest('.element');
   if (!element) { select(null); return; }
   event.preventDefault();

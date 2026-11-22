@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><title>Isolation fixture</title><p>Interactive isolation fixture</p><script>
+addEventListener('message',async e=>{if(e.source!==parent||e.data!=='compat-test')return;const result={compat:'security',ok:false};
+try{let denied=false;try{void parent.document.body;}catch(_){denied=true;}result.parentDenied=denied;
+result.noBridge=!window.webkit?.messageHandlers?.editor&&!window.webkit?.messageHandlers?.presenter;
+result.noStorage=false;try{localStorage.setItem('lectern-isolation-test','x');}catch(_){result.noStorage=true;}
+result.noNetwork=false;try{await fetch('https://lectern.invalid/blocked-html-test');}catch(_){result.noNetwork=true;}
+result.noFile=false;try{await fetch('file:///lectern-forbidden-fixture');}catch(_){result.noFile=true;}
+result.noPopup=window.open('https://lectern.invalid/blocked-popup')===null;
+result.ok=result.parentDenied&&result.noBridge&&result.noStorage&&result.noNetwork&&result.noFile&&result.noPopup;
+}catch(error){result.error=String(error);}parent.postMessage(result,'*');});
+</script>

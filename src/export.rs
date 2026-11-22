@@ -1,7 +1,7 @@
 //! Frozen, portable exports. No live state, source paths or editor HTML is persisted.
 use std::{collections::{BTreeMap,BTreeSet},fs::{self,OpenOptions},io::{Read,Write},os::unix::fs::{MetadataExt,OpenOptionsExt},path::{Path,PathBuf}};
 use adw::glib;
-use crate::{figures::{Image,View,Views},model::{Content,Deck,MediaType},render};
+use crate::{figures::{Image,View,Views},model::{Deck,MediaType},render};
 const MAX_INPUT:usize=128*1024*1024;
 const MAX_HTML:usize=256*1024*1024;
 pub fn read_regular(path:&Path,limit:usize)->Result<Vec<u8>,String>{
@@ -16,20 +16,21 @@ pub fn read_regular(path:&Path,limit:usize)->Result<Vec<u8>,String>{
 }
 fn stamp(meta:&fs::Metadata)->(u64,u64,i64,i64,i64,i64){(meta.ino(),meta.len(),meta.mtime(),meta.mtime_nsec(),meta.ctime(),meta.ctime_nsec())}
 fn uri(mime:&str,bytes:&[u8])->String{format!("data:{mime};base64,{}",glib::base64_encode(bytes))}
-pub struct Snapshot {deck:Deck,views:Views,images:BTreeMap<String,String>,media:BTreeMap<String,(String,String)>,fonts:String}
+pub struct Snapshot {deck:Deck,views:Views,images:BTreeMap<String,String>,media:BTreeMap<String,(String,String)>,fonts:String,html_figures:BTreeMap<String,String>}
 impl Snapshot {
     pub fn deck(&self)->&Deck {&self.deck}
     pub fn freeze(deck:&Deck,directory:Option<&Path>)->Result<Self,String>{
         deck.validate()?;let mut used=BTreeSet::new();
-        for object in deck.slides.iter().flat_map(|slide|&slide.elements){if let Content::Figure{asset_id}|Content::Video{asset_id,..}=&object.content{used.insert(asset_id.as_str());}}
+        for object in deck.slides.iter().flat_map(|slide|&slide.elements){for id in object.content.asset_ids(){used.insert(id);}}
         if let Some(id)=&deck.template.logo_asset_id {if deck.template.id=="academic" || crate::customization::layout(deck).is_some_and(|t|t.shared_components.header.visible){used.insert(id);}}
-        let mut views=Views::new();let mut images=BTreeMap::new();let mut media=BTreeMap::new();let mut total=0;let mut encoded=0;
+        let mut views=Views::new();let mut images=BTreeMap::new();let mut media=BTreeMap::new();let mut total=0;let mut encoded=0;let mut html_figures=BTreeMap::new();
         for id in used {
             let asset=deck.assets.iter().find(|asset|asset.id==id).ok_or("Export asset is missing.")?;
             let path=crate::figures::resolve(asset,directory)?;
             let label=path.file_name().and_then(|name|name.to_str()).unwrap_or("linked asset");
             let source=read_regular(&path,if asset.media_type.is_video(){crate::video::MAX_SOURCE_BYTES}else{crate::figures::MAX_SOURCE_BYTES}).map_err(|error|format!("Cannot export {label}: {error}"))?;
             total+=source.len();if total>MAX_INPUT{return Err("Frozen media exceeds the 128 MiB export budget. Use smaller source files.".into());}
+            if asset.media_type==MediaType::Html {let data=crate::interactive::encoded(crate::interactive::validate(&source)?)?;encoded+=data.len();if encoded>192*1024*1024{return Err("Interactive HTML exceeds the export budget.".into());}html_figures.insert(id.to_string(),data);continue;}
             let mut image:Image=if asset.media_type.is_video(){
                 let before=crate::video::stamp(&path)?;let image=crate::video::load(&path,asset.media_type).map_err(|error|format!("Cannot export {label}: {error}"))?;
                 // Ensure media and poster came from the same immutable source version.
@@ -48,7 +49,7 @@ impl Snapshot {
             images.insert(id.to_string(),frozen);views.insert(id.to_string(),View{image:Some(image),message:String::new()});
         }
         let fonts=crate::export_fonts::css(deck)?;
-        Ok(Self{deck:deck.clone(),views,images,media,fonts})
+        Ok(Self{deck:deck.clone(),views,images,media,fonts,html_figures})
     }
     pub fn html(&self,pdf:bool)->Result<String,String>{
         let mut slides=String::new();
@@ -71,8 +72,14 @@ impl Snapshot {
         let dimensions=self.deck.dimensions;
         let css=format!("{}\n{}\n{}\n{}\n@page{{size:{}px {}px;margin:0}}",include_str!("../assets/stage/stage.css"),katex_css,self.fonts,include_str!("../assets/export/export.css"),dimensions.width,dimensions.height);
         let media=if pdf {"{}".to_string()}else{serde_json::to_string(&self.media).map_err(|_|"Cannot freeze playback data.")?};
-        let scripts=format!("{}\n{}\nwindow.lecternMedia={media};window.lecternPDF={pdf};\n{}",include_str!("../assets/vendor/katex/katex.min.js"),include_str!("../assets/stage/math.js"),include_str!("../assets/export/export.js"));
-        let html=format!("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src blob: data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'\"><title>{}</title><style>{css}</style></head><body><main id=\"slides\">{slides}</main><nav id=\"viewer-controls\" aria-label=\"Presentation\"><button id=\"previous\" type=\"button\">Previous</button><output id=\"slide-count\"></output><button id=\"next\" type=\"button\">Next</button><button id=\"fullscreen\" type=\"button\">Fullscreen</button></nav><p id=\"export-status\" role=\"status\"></p><script>{}</script></body></html>",render::escape(&self.deck.title),scripts.replace("</script", "<\\/script"));
+        let html_figures=if pdf{"{}".to_string()}else{serde_json::to_string(&self.html_figures).map_err(|_|"Cannot freeze interactive HTML.")?};
+        let interactive=include_str!("../assets/interactive/interactive.js");
+        let scripts=format!("{}\n{}\nwindow.lecternMedia={media};window.lecternHTML={html_figures};window.lecternPDF={pdf};\n{interactive}\n{}",include_str!("../assets/vendor/katex/katex.min.js"),include_str!("../assets/stage/math.js"),include_str!("../assets/export/export.js"));
+        let frames=if !pdf && !self.html_figures.is_empty(){"blob:"}else{"'none'"};
+        let extra_scripts=if !pdf && !self.html_figures.is_empty(){" 'unsafe-eval' data: blob:"}else{""};
+        let resources=if !pdf && !self.html_figures.is_empty(){" data: blob:"}else{""};
+        let font_resources=if !pdf && !self.html_figures.is_empty(){" blob:"}else{""};
+        let html=format!("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'{extra_scripts}; style-src 'unsafe-inline'{resources}; img-src data: blob:; font-src data:{font_resources}; media-src blob: data:; connect-src 'none'; frame-src {frames}; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'\"><title>{}</title><style>{css}</style></head><body><main id=\"slides\">{slides}</main><nav id=\"viewer-controls\" aria-label=\"Presentation\"><button id=\"previous\" type=\"button\">Previous</button><output id=\"slide-count\"></output><button id=\"next\" type=\"button\">Next</button><button id=\"fullscreen\" type=\"button\">Fullscreen</button></nav><p id=\"export-status\" role=\"status\"></p><script>{}</script></body></html>",render::escape(&self.deck.title),scripts.replace("</script", "<\\/script"));
         if html.len()>MAX_HTML{return Err("Export exceeds the 256 MiB HTML budget.".into());}Ok(html)
     }
 }

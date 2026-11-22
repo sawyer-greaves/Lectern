@@ -12,8 +12,10 @@ impl Renderer {
         let session=webkit6::NetworkSession::new_ephemeral();session.connect_download_started(|_,download|download.cancel());
         let settings=webkit6::Settings::builder().enable_javascript(true).enable_media(true).media_playback_requires_user_gesture(false)
             .print_backgrounds(true).allow_file_access_from_file_urls(false).allow_universal_access_from_file_urls(false).enable_html5_local_storage(false)
-            .enable_media_stream(false).enable_webaudio(false).enable_webgl(false).javascript_can_access_clipboard(false).javascript_can_open_windows_automatically(false).build();
+            .enable_webrtc(false).enable_media_stream(false).enable_webaudio(false).enable_webgl(false).javascript_can_access_clipboard(false).javascript_can_open_windows_automatically(false).build();
         let view=webkit6::WebView::builder().network_session(&session).settings(&settings).build();
+        crate::interactive_ui::offline_filter(&view).await?;
+        view.connect_create(|_,_|None);view.connect_script_dialog(|_,dialog|{dialog.close();true});
         view.connect_permission_request(|_,request|{request.deny();true});
         let allowed=file.map(|path|gio::File::for_path(path).uri().to_string()).unwrap_or_else(||"about:blank".into());
         let external=Rc::new(Cell::new(false));let observed=external.clone();let initial=allowed.clone();
@@ -23,7 +25,7 @@ impl Renderer {
         view.connect_decide_policy(move |_,decision,kind|{
             if kind==webkit6::PolicyDecisionType::NavigationAction {
                 let uri=decision.downcast_ref::<webkit6::NavigationPolicyDecision>().and_then(|v|v.navigation_action()).and_then(|v|v.request()).and_then(|r|r.uri());
-                if uri.as_deref()!=Some(allowed.as_str()){decision.ignore();return true;}
+                if uri.as_deref()!=Some(allowed.as_str()) && !uri.as_deref().is_some_and(|u|u.starts_with("blob:")){decision.ignore();return true;}
             }false
         });
         let finished=Rc::new(Cell::new(false));let done=finished.clone();

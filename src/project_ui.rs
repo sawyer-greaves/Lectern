@@ -5,10 +5,11 @@ use lectern::{object_clipboard::{self, ObjectCopy}, editor::{History, Request}, 
 use crate::workspace::Workspace;
 use webkit6::prelude::WebViewExt;
 
-enum Command { About, Present(bool), Notes, Help, Demo, New, Open, Save, SaveAs, Rename, Close, OpenPath(PathBuf), Export(bool) }
+enum Command { Interact(String), About, Present(bool), Notes, Help, Demo, New, Open, Save, SaveAs, Rename, Close, OpenPath(PathBuf), Export(bool) }
 
 pub struct ProjectWindow {
     pub window: adw::ApplicationWindow,
+    pub html_preview:RefCell<Option<Rc<crate::interactive_ui::Preview>>>,
     pub presentation:RefCell<Option<Rc<crate::presenter_ui::Session>>>,
     pub workspace: RefCell<Workspace>,
     deck: Rc<RefCell<Deck>>,
@@ -92,7 +93,7 @@ impl ProjectWindow {
             .content(&content).build();
         window.add_css_class("lectern-window");
         let keys = crate::navigation::install(&window, &workspace.slides, workspace.prepared.clone(), deck.borrow().slides.len(), workspace.stage.clone());
-        let this = Rc::new(Self { window, presentation:RefCell::new(None),workspace: RefCell::new(workspace), deck, location: RefCell::new(location),
+        let this = Rc::new(Self { window, html_preview:RefCell::new(None),presentation:RefCell::new(None),workspace: RefCell::new(workspace), deck, location: RefCell::new(location),
             title, content, headers, keys: RefCell::new(keys), actions: RefCell::new(Vec::new()),
             saved, history: RefCell::new(History::default()), text_session: RefCell::new(None), dirty: Cell::new(false), rename_folder: Cell::new(false), busy: Cell::new(false), allow_close: Cell::new(false), figure_links, clipboard_busy: Cell::new(false), last_paste: RefCell::new(Vec::new()), paste_serial: Cell::new(0) });
         for (name, accelerator) in [("about",""),("present","F5"),("present-current","<Shift>F5"),("notes","<Control><Shift>n"),("help", "F1"), ("demo", "<Control><Alt>d"), ("new", "<Control>n"), ("open", "<Control>o"), ("save", "<Control>s"),
@@ -153,6 +154,7 @@ impl ProjectWindow {
         this.window.connect_close_request(move |_| {
             let Some(this) = weak.upgrade() else { return glib::Propagation::Proceed; };
             if this.allow_close.get() { return glib::Propagation::Proceed; }
+            if let Some(preview)=this.html_preview.borrow().as_ref(){preview.end();return glib::Propagation::Stop;}
             if let Some(session)=this.presentation.borrow().as_ref(){session.end();return glib::Propagation::Stop;}
             this.start(Command::Close);
             glib::Propagation::Stop
@@ -276,17 +278,21 @@ impl ProjectWindow {
         for (button,relink) in [(workspace.inspector.add_figure.clone(),false),(workspace.inspector.relink.clone(),true)] {
             let weak = Rc::downgrade(self);
             button.connect_clicked(move |_| { if let Some(this) = weak.upgrade() {
+                if relink && this.selected().is_some_and(|(_,e)|matches!(e.content,Content::InteractiveHtml{..})){this.choose_html(true);return;}
                 if relink && this.selected().is_some_and(|(_,element)|matches!(element.content,Content::Video {..})){this.choose_video(true);}else{this.choose_figure(relink);}
             } });
         }
         let weak = Rc::downgrade(self);
+        workspace.inspector.add_html.connect_clicked(move |_|{if let Some(this)=weak.upgrade(){this.choose_html(false);}});
+        let weak=Rc::downgrade(self);workspace.inspector.interact_html.connect_clicked(move |_|{if let Some(this)=weak.upgrade(){if let Some((_,e))=this.selected(){this.start(Command::Interact(e.id));}}});
+        let weak=Rc::downgrade(self);
         workspace.inspector.add_video.connect_clicked(move |_| {if let Some(this)=weak.upgrade(){this.choose_video(false);}});
         let weak = Rc::downgrade(self);
         workspace.inspector.fit_figure.connect_clicked(move |_| {
             let Some(this) = weak.upgrade() else { return; };
             if !this.can_edit() { return; }
             let Some((slide_id,element)) = this.selected() else { return; };
-            let (Content::Figure {asset_id} | Content::Video {asset_id,..}) = &element.content else { return; };
+            let Some(asset_id)=element.content.poster_id() else{return;};
             let rect = this.figure_links.views.borrow().get(asset_id).and_then(|view|view.image.as_ref())
                 .map(|image|lectern::figures::fitted_rect(image.width,image.height,element.rect));
             if let Some(rect) = rect { this.apply_edit(Operation::SetRect {slide_id,element_id:element.id,rect}); }
@@ -398,6 +404,9 @@ impl ProjectWindow {
 
     fn refresh_figure_inspector(&self) {
         let Some((_,element)) = self.selected() else { return; };
+        if let Content::InteractiveHtml{asset_id,poster_asset_id}=&element.content{
+            let data=self.deck.borrow();let inspector=self.workspace.borrow().inspector.clone();let names:Vec<_>=[asset_id,poster_asset_id].iter().filter_map(|id|data.assets.iter().find(|a|&a.id==*id)).map(|a|match &a.source{AssetSource::External{path}=>path.clone(),AssetSource::Project{path}=>format!("Project: {path}")}).collect();inspector.figure_source.set_text(&names.join("\nPreview: "));let views=self.figure_links.views.borrow();let errors:Vec<_>=[asset_id,poster_asset_id].iter().filter_map(|id|views.get(*id)).map(|v|v.message.as_str()).filter(|m|!m.is_empty()).collect();inspector.figure_status.set_text(if errors.is_empty(){"Linked HTML + static companion · Interact runs offline · external resources disabled"}else{errors[0]});inspector.fit_figure.set_visible(views.get(poster_asset_id).and_then(|v|v.image.as_ref()).is_some_and(|i|{let r=lectern::figures::fitted_rect(i.width,i.height,element.rect);(r.width-element.rect.width).abs()>0.01||(r.height-element.rect.height).abs()>0.01}));return;
+        }
         let is_video=matches!(element.content,Content::Video {..});
         let (Content::Figure {asset_id} | Content::Video {asset_id,..}) = element.content else { return; };
         let data = self.deck.borrow();
@@ -483,6 +492,33 @@ impl ProjectWindow {
             };
             if let Err(error) = result { this.message("Figure was not linked",&error).await; }
         });
+    }
+
+    pub async fn set_html_paths(self:&Rc<Self>,path:PathBuf,poster_path:PathBuf,relink:bool)->Result<(),String>{
+        self.commit_inspector(false);if !self.can_edit()||self.workspace.borrow().inspector.pending.get(){return Err("Finish the current edit before linking HTML.".into());}
+        let index=self.workspace.borrow().stage.index();let slide_id=self.deck.borrow().slides[index].id.clone();let target=if relink{Some(self.selected().filter(|(_,e)|matches!(e.content,Content::InteractiveHtml{..})).ok_or("Select interactive HTML to relink.")?.1)}else{None};
+        let directory=self.location.borrow().as_ref().map(|l|l.directory.clone());let asset=lectern::interactive::asset_for_path(&path,directory.as_deref())?;let poster=lectern::figures::asset_for_path(&poster_path,directory.as_deref())?;
+        self.busy.set(true);self.refresh();let media=poster.media_type;let result=io(move||{lectern::interactive::load(&path)?;lectern::figures::load(&poster_path,media)}).await;self.busy.set(false);self.refresh();let image=result?;
+        let (op,id)=if let Some(e)=target{(Operation::SetInteractiveSources{slide_id,element_id:e.id.clone(),asset,poster},e.id)}else{
+            let rect=lectern::customization::media_box(&self.deck.borrow(),false).map(|r|lectern::figures::fitted_rect(image.width,image.height,r)).unwrap_or_else(||lectern::figures::initial_rect(&image,&self.deck.borrow()));let element=Element{id:new_id(),rect,content:Content::InteractiveHtml{asset_id:asset.id.clone(),poster_asset_id:poster.id.clone()}};let id=element.id.clone();(Operation::Paste{slide_id,element,assets:vec![asset,poster],macros:Default::default()},id)};
+        if self.history.borrow_mut().apply(&mut self.deck.borrow_mut(),op)?{self.workspace.borrow().stage.selection.replace(Some(id));self.figure_links.poll(&self.deck.borrow(),directory);self.after_edit(true);}Ok(())
+    }
+    fn choose_html(self:&Rc<Self>,relink:bool){
+        self.commit_inspector(false);if !self.can_edit()||self.workspace.borrow().inspector.pending.get(){return;}self.busy.set(true);self.refresh();let this=self.clone();
+        glib::spawn_future_local(async move{
+            let result:Result<Option<(PathBuf,PathBuf)>,String>=async{
+                let filter=gtk::FileFilter::new();filter.set_name(Some("Self-contained HTML · libraries and data must be embedded"));for suffix in ["html","htm"]{filter.add_suffix(suffix);}let filters=gio::ListStore::new::<gtk::FileFilter>();filters.append(&filter);
+                let pick=gtk::FileDialog::builder().title(if relink{"Relink interactive HTML source"}else{"Link interactive HTML source"}).filters(&filters).modal(true).build();
+                let source=match pick.open_future(Some(&this.window)).await{Ok(f)=>f.path().ok_or("Choose a local HTML file.")?,Err(e) if e.matches(gtk::DialogError::Dismissed)||e.matches(gtk::DialogError::Cancelled)=>return Ok(None),Err(e)=>return Err(e.to_string())};
+                let filter=gtk::FileFilter::new();filter.set_name(Some("Static companion for preview and PDF · PNG, JPEG, SVG, PDF"));for suffix in ["png","jpg","jpeg","svg","pdf"]{filter.add_suffix(suffix);}let filters=gio::ListStore::new::<gtk::FileFilter>();filters.append(&filter);
+                let pick=gtk::FileDialog::builder().title("Choose static companion figure for previews and PDF").filters(&filters).modal(true).build();
+                match pick.open_future(Some(&this.window)).await{Ok(f)=>Ok(Some((source,f.path().ok_or("Choose a local static companion figure.")?))),Err(e) if e.matches(gtk::DialogError::Dismissed)||e.matches(gtk::DialogError::Cancelled)=>Ok(None),Err(e)=>Err(e.to_string())}
+            }.await;this.busy.set(false);this.refresh();let result=match result{Ok(Some((a,p)))=>this.set_html_paths(a,p,relink).await,Ok(None)=>Ok(()),Err(e)=>Err(e)};if let Err(e)=result{this.message("HTML was not linked",&e).await;}
+        });
+    }
+    async fn interact_html(self:&Rc<Self>,id:&str)->Result<(),String>{
+        let deck=self.deck_snapshot();let index=self.workspace.borrow().stage.index();let object=deck.slides[index].elements.iter().find(|e|e.id==id).ok_or("The interactive object no longer exists.")?;let Content::InteractiveHtml{asset_id,..}=&object.content else{return Err("Select interactive HTML.".into());};let asset=deck.assets.iter().find(|a|a.id==*asset_id).ok_or("HTML source link missing.")?;let directory=self.location.borrow().as_ref().map(|l|l.directory.clone());let path=lectern::figures::resolve(asset,directory.as_deref())?;let source=io(move||lectern::interactive::load(&path)).await?;
+        let preview=crate::interactive_ui::Preview::prepare(&self.window,&source).await?;self.html_preview.replace(Some(preview.clone()));preview.run().await;self.html_preview.borrow_mut().take();self.window.present();Ok(())
     }
 
     fn choose_video(self:&Rc<Self>, relink:bool) {
@@ -637,6 +673,7 @@ impl ProjectWindow {
         }
         if !self.can_edit() { return; }
         match request {
+            Request::Interact{id}=>self.start(Command::Interact(id)),
             Request::Select { id } => {
                 self.workspace.borrow().stage.view.grab_focus();
                 if *self.workspace.borrow().stage.selection.borrow() == id { return; }
@@ -1029,6 +1066,7 @@ impl ProjectWindow {
     }
     async fn execute(self: &Rc<Self>, command: Command) -> Result<(), String> {
         match command {
+            Command::Interact(id)=>self.interact_html(&id).await?,
             Command::About=>{crate::about_ui::show(&self.window);},
             Command::Present(current)=>self.present(current).await?,
             Command::Notes=>self.edit_notes().await,

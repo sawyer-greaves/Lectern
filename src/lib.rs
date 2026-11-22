@@ -18,3 +18,5 @@ pub mod design_library;
 pub mod help;
 pub mod demo;
 pub mod presenter;
+
+pub mod interactive;

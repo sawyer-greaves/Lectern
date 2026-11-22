@@ -1,4 +1,4 @@
-# Lectern project format, schema 5
+# Lectern project format, schema 6
 
 A project is a named ordinary folder, for example `Gaussian integral/`, with
 `deck.json` inside. First Save and Save As ask for a name and a parent location,
@@ -17,7 +17,7 @@ is a small, persistent hidden advisory lock file, not evidence of a stale
 session; never remove it to bypass a busy-project warning. Opening a project
 does not modify it. Schema-1 projects open through an in-memory migration that
 adds the original default font and inheriting text-box styles, preserving IDs,
-geometry and source. The file stays unchanged until Save. New saves use schema 5;
+geometry and source. The file stays unchanged until Save. New saves use schema 6;
 older Lectern builds that only support schema 1 cannot open those new saves.
 
 Rename stages a new title and folder name, marked as unsaved. Save shows the
@@ -34,7 +34,7 @@ not implemented in Milestone 2.
 
 `deck.json` contains UTF-8 structured JSON, independent of rendered HTML:
 
-- `schema_version`: currently `5`; schemas 1, 2, 3 and 4 migrate in memory. Other versions
+- `schema_version`: currently `6`; schemas 1, 2, 3, 4 and 5 migrate in memory. Other versions
   and unknown fields are rejected without rewriting the project.
 - `default_font`: the presentation font family, initially `Adwaita Sans`.
   Text styles use optional `font_family`: null inherits the default, and a named
@@ -214,3 +214,15 @@ in memory without rewriting files until Save. Older builds reject schema 5.
 Notes stay in structured project data, never slide HTML, thumbnails, object
 clipboard, audience/next-preview documents or HTML/PDF exports. Timer, display
 choice and live navigation state are not persisted. See [presenter mode](PRESENTER.md).
+
+
+## Schema 6: interactive HTML source and static companion
+
+`interactive_html` content has `asset_id` (media_type `html`) and
+`poster_asset_id` (a static PNG/JPEG/SVG/single-page PDF asset). Both are linked
+sources, using existing project-relative/external path semantics and safe Save As
+rebasing. Deck JSON/clipboard carry links, not HTML markup or running state.
+SetInteractiveSources replaces both links atomically without touching geometry.
+Object clipboard version 2 carries the pair; ordinary objects retain version 1.
+Schemas 1–5 migrate in memory; old builds reject schema 6. HTML cannot be a static
+figure, companion or template logo. See [interactive HTML](INTERACTIVE_HTML.md).

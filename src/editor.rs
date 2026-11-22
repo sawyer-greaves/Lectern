@@ -58,6 +58,7 @@ pub struct Message { pub session: String, pub request: Request }
 #[derive(Debug, serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Request {
+    Interact { id:String },
     Select { id: Option<String> },
     Nudge { direction: NudgeDirection },
     Align { id: String, align: crate::model::Alignment },

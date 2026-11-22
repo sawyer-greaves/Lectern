@@ -1,7 +1,7 @@
 //! Session-only image cache and directory watches. Never changes deck geometry.
 use std::{cell::{Cell, RefCell}, collections::{BTreeMap, BTreeSet}, path::{Path, PathBuf}, rc::Rc};
 use adw::{gio, glib, prelude::*};
-use lectern::{figures::{self, Stamp, View, Views}, model::{AssetSource, Content, Deck, LinkedAsset}};
+use lectern::{figures::{self, Stamp, View, Views}, model::{AssetSource, Deck, LinkedAsset}};
 
 #[derive(Clone, Debug, PartialEq)]
 struct Seen { asset: LinkedAsset, path: Result<PathBuf,String>, stamp: Result<Stamp,String> }
@@ -56,7 +56,7 @@ impl Links {
     /// missing/replaced parent directories and filesystems with limited watches.
     pub fn poll(self: &Rc<Self>, deck: &Deck, directory: Option<PathBuf>) {
         let mut used: BTreeSet<&str> = deck.slides.iter().flat_map(|slide| &slide.elements)
-            .filter_map(|element| if let Content::Figure {asset_id} | Content::Video {asset_id,..} = &element.content {Some(asset_id.as_str())} else {None}).collect();
+            .flat_map(|element| element.content.asset_ids()).collect();
         if let Some(id) = deck.template.logo_asset_id.as_deref() { used.insert(id); }
         let assets: Vec<_> = deck.assets.iter().filter(|asset| used.contains(asset.id.as_str())).cloned().collect();
         *self.media_sources.borrow_mut()=assets.iter().filter(|asset|asset.media_type.is_video()).filter_map(|asset|figures::resolve(asset,directory.as_deref()).ok().map(|path|(asset.id.clone(),path))).collect();
@@ -93,6 +93,7 @@ impl Links {
                     let seen = Seen {asset:asset.clone(),path:path.clone(),stamp:stamp.clone()};
                     if !force && previous.get(&asset.id) == Some(&seen) { continue; }
                     budget = budget.saturating_sub(sizes.remove(&asset.id).unwrap_or(0));
+                    if asset.media_type==lectern::model::MediaType::Html {let message=stamp.and_then(|_|path.and_then(|p|lectern::interactive::load(&p))).err().unwrap_or_default();updates.push((asset.id,seen,View{image:None,message}));continue;}
                     let loaded = stamp.and_then(|_| path.and_then(|path| if asset.media_type.is_video(){lectern::video::load(&path,asset.media_type)}else{figures::load(&path,asset.media_type)}));
                     let view = match loaded {
                         Ok(image) if budget + image.png.len() <= figures::MAX_CACHE_BYTES => {

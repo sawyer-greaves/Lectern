@@ -3493,3 +3493,127 @@ docs/PRESENTER.md. Stop for testing before the next large feature; no packaging.
 Final Rust rerun on the completed popup/diagnostic source also passed all 90 tests
 and doc-tests, without compiler warnings. `git diff --check` passed. Preparing
 focused commit and normal origin/main push with icon changes excluded.
+
+## 2026-11-21 — Feature 2: self-contained interactive HTML figures
+
+User accepted the small presenter/About/README changes and clarified that HTML
+figures should use browser-side zoom/pan/tooltips (mpld3/Plotly), not Python-backed
+callbacks/kernels/servers. Implementing a general linked HTML object with a linked
+authored static companion, explicit isolated interaction, and frozen offline HTML
+export. Update AGENTS/SPEC authorization; packaging remains gated. Existing icon
+assets and their unstaged NOTES/SPEC refinements are preserved separately.
+
+Explained files/scope before edits. Changes cover schema 6 typed HTML/companion
+references, atomic pair relink, history/clipboard v2 for the pair, existing linked
+source monitoring, proportional static editing, native Add Object chooser pair
+and Interact window, shared static rendering, sandboxed HTML export/audience
+interaction and static PDF/next-preview. Imported source is never executed during
+link/reopen/thumbnail/PDF/export preparation. It never enters the privileged
+editor DOM/bridge; presenter native bridge moved into an isolated script world.
+The iframe has allow-scripts only, opaque origin, restrictive pre-source CSP and
+no parent data access. Existing settings disable file/media-stream/clipboard/
+WebRTC/WebGL/fullscreen permissions; an offline WebKit filter additionally blocks
+HTTP/WebSocket/FTP. Static companion remains independently authored, preserving
+vector SVG/PDF export. Missing/external dependencies are blocked, not fetched;
+size/encoding validation does not prove all dynamic JS dependencies are embedded.
+
+Test preparation: no plotting libraries existed in the host Python environment.
+Prepared dev/fixtures/interactive-libraries.json, then requested approval because
+AGENTS explicitly requires manual approval for dependency downloads. The user
+approved the three exact bounded/versioned JS inputs and isolated execution.
+Downloaded only into .cache/interactive-libraries (no installation):
+- Plotly 4.1.1, cdn.plot.ly/plotly-4.1.1.min.js, 4,815,814 bytes,
+  SHA-256 3b6e15d45dbb7fca5bd2094291e961ddc5472cd887009e6009a56dab668d721f.
+- mpld3 0.5.12, mpld3.github.io/js/mpld3.v0.5.12.js, 64,176 bytes,
+  SHA-256 7a5a6ab63301a98aa5aafc280e11be1a17b36875d532645f9dad5dfe65bbc96d.
+- D3 5.16.0, cdn.jsdelivr.net/npm/d3@5.16.0/dist/d3.min.js, 248,314 bytes,
+  SHA-256 5dbe924b3847df010f0b8572dd6ef42ea87d6370eeff72b13ea236247412a53c.
+The manifest records hashes; dev/prepare-html-fixtures.py verifies cached inputs
+and constructs test pages offline, without executing libraries or downloading.
+Real JS runtime/spec compatibility fixtures, not a Python Matplotlib conversion
+claim. These libraries are test inputs, not app/runtime dependencies. No tools,
+packages, permissions, mounts or desktop integrations added; cleanup tools stay
+unchanged. Added authored curve.html/SVG example requiring no third-party input.
+
+Observed early results/fixes:
+- Initial compile succeeded with unused-import warnings, subsequently removed.
+- First Rust run found the clipboard rejection test still used version 2 as an
+  unsupported version. Version 2 is now supported for two-link objects; changed
+  rejection case to 99 and added pair-specific tests. Offline suite then passed
+  95 Rust tests, including five new input/model/migration/clipboard/export tests.
+  Logs .cache/interactive-tests.log / interactive-build.log.
+- First native HTML diagnostic failed before source execution because WebKit's
+  filter regex subset rejects disjunction ('|'). Split it into three simple rules.
+  Log .cache/interactive-native.log. Its error dialog left that failed diagnostic
+  alive; stopped only the process with LECTERN_VERIFY_HTML=1 (not ordinary app
+  instances) and added visible-dialog cleanup on diagnostic failure. Repeat
+  results will be recorded below. No filter/isolation requirement was relaxed.
+
+Planned completion checks: final offline Rust tests/build, existing JS suite,
+windowed X11 HTML diagnostic with approved Plotly/mpld3 inputs, presenter native
+regression, app-only capture review and PDF still inspection. Commands/expected
+results/manual exercises are in docs/INTERACTIVE_HTML.md. No physical output,
+sound/camera/microphone or physical printer testing is involved. User-specific
+exported figures and real input/two-screen behavior remain manual acceptance.
+
+Observed completion checks:
+- First successful native HTML run exited zero, including genuine Plotly/mpld3
+  rendering and API zoom/hover checks, parent/bridge/storage/network/file/popup
+  denial, history, relink failure atomicity, source replacement, save/reopen,
+  HTML/PDF creation and audience/next-preview isolation. Fixture
+  .cache/interactive-check-0f9c730d-b152-4b90-ba0b-06be483baac8;
+  log .cache/interactive-native-repeat.log. Reviewed plotly.png, mpld3.png and
+  interactive-editor.png app captures: plots draw, Plotly hover label visible,
+  static companion and Interact button present, no editor markup in the figure.
+- Extended compatibility checks also passed both libraries in frozen exports,
+  navigation cleanup and exported-file reopen. Fixture
+  .cache/interactive-check-c4f35533-5bbc-4ff9-a603-7959be7e2557;
+  log .cache/interactive-native-final.log.
+- Review caught a JavaScript exponent syntax error in the authored curve example,
+  which source-only Rust validation correctly does not execute. Fixed it and
+  added actual sample zoom/pan/hover/reset plus static-companion watcher tests to
+  native diagnostics, and two JS parser checks (no execution of downloaded JS).
+- Final `bash dev/cargo.sh test --locked` passed 95 Rust tests, no warnings;
+  `bash dev/cargo.sh build --locked` succeeded warning-free/offline. Final JS:
+  `node --test dev/tests/inline-editor.test.cjs dev/tests/math.test.cjs dev/tests/interactive.test.cjs`
+  passed all 12. Logs .cache/interactive-tests.log, interactive-build.log and
+  interactive-js.log. `git diff --check` passed.
+- Final full HTML command:
+  `GDK_BACKEND=x11 G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_HTML=1 LECTERN_VERIFY_HTML_LIBRARIES=1 ./target/debug/lectern`
+  passed with exit zero. Log .cache/interactive-native-complete.log; fixture
+  .cache/interactive-check-c500e386-066d-4e26-89d7-6436fe33829d. It includes the
+  corrected sample's synthetic wheel/pointer/hover/reset controls, independent
+  companion source watcher refresh without geometry edits, both real libraries
+  in native and frozen export viewers, file-based portable HTML, PDF creation,
+  security fixture and whole-session native Escape during HTML interaction.
+- Existing presenter regression:
+  `GDK_BACKEND=x11 G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_PRESENTER=1 ./target/debug/lectern`
+  passed, parent exit zero (.cache/interactive-presenter-regression.log), fixture
+  .cache/presenter-check-16a95cea-ee37-4523-b938-667200ea2ae7. Covers notes editor,
+  bottom notes/Present choices/About, first/current, isolated-world audience
+  keyboard navigation, stopwatch, muted video playback/Escape and exports.
+- Inspected generated interactive.pdf with existing pdfinfo/pdftoppm, reviewed
+  .cache/interactive-pdf-review.png: three 960×540 pt pages, no PDF JavaScript,
+  authored SVG companion renders clearly, no live HTML or interaction controls.
+  Fixture deliberately overlays the added object on existing sample objects;
+  this is not an app positioning defect. Render log .cache/interactive-pdf-render.log.
+
+Manual acceptance remains the six exercises in docs/INTERACTIVE_HTML.md: actual
+native file chooser cancellation, your exported plots/versions and interactions,
+source missing/restore/relink, save/reopen/Save As/rename, real mouse/keyboard and
+physical dual-display privacy/focus, portable HTML in your browser and static PDF
+appearance. API/synthetic input checks do not establish every plot/library/browser
+or physical-device behavior. Native WebGL/3D/network/server-dependent plots and
+plot toolbar file downloads are deliberately outside current support. No Python
+or new app dependencies, installs, packaging or broader integration were added.
+
+Existing editor regression also passed with parent exit zero and no teardown
+failure observed:
+`GDK_BACKEND=x11 G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 LECTERN_VERIFY_EDITOR_ONLY=1 ./target/debug/lectern`.
+It exercised the already approved test clipboard replacement, Arrange, native
+Add, fractional/deferred properties, steppers, Shift gestures at bounds, scaled
+drag/resize, selection, direct text/literal HTML/stale messages, history and fresh
+reopen. Log .cache/interactive-editor-regression.log; fixture
+.cache/milestone3-check-380923c4-90ce-439f-803f-bfd1743d78a7.
+Prior UI checkpoint e35ac3e was normally pushed (9fae821..e35ac3e); this feature
+will receive its own focused commit/push. Pre-existing icon work remains excluded.

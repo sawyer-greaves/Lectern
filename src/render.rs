@@ -176,6 +176,13 @@ pub fn slide_body(deck: &Deck, index: usize, figures: &crate::figures::Views) ->
                     write!(body,"<div class=\"figure-placeholder\" data-asset=\"{}\">{}<br>Use Relink in the inspector.</div>",escape(asset_id),escape(message)).ok()?;
                 }
             }
+            Content::InteractiveHtml{asset_id,poster_asset_id}=>{
+                write!(body,"<section class=\"interactive-element\" data-html-id=\"{}\">",escape(asset_id)).ok()?;
+                if let Some(image)=figures.get(poster_asset_id).and_then(|v|v.image.as_ref()){
+                    write!(body,"<img class=\"linked-figure\" data-asset=\"{}\" src=\"lectern://app/figures/asset-{}/{}.png\" alt=\"Interactive figure static companion\" draggable=\"false\">",escape(poster_asset_id),escape(poster_asset_id),escape(&image.revision)).ok()?;
+                }else{body.push_str("<div class=\"figure-placeholder\">Static companion unavailable. Relink HTML + preview.</div>");}
+                write!(body,"<button class=\"interact-html\" data-object-id=\"{}\" type=\"button\">Interact</button></section>",escape(&element.id)).ok()?;
+            }
             Content::Figure { asset_id } => {
                 if let Some(image) = figures.get(asset_id).and_then(|view| view.image.as_ref()) {
                     write!(body,"<img class=\"linked-figure\" data-asset=\"{}\" src=\"lectern://app/figures/asset-{}/{}.png\" alt=\"Linked figure\" draggable=\"false\">",

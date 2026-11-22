@@ -73,17 +73,14 @@ pub struct ObjectCopy {
 impl ObjectCopy {
     pub fn capture(deck: &Deck, element: &Element, directory: Option<&Path>) -> Result<Self,String> {
         deck.validate()?;
-        let assets = match &element.content {
-            Content::Figure { asset_id } | Content::Video {asset_id,..} => vec![deck.assets.iter().find(|asset| &asset.id == asset_id).ok_or("Figure link is missing.")?.clone()],
-            Content::Text { .. } | Content::Math { .. } | Content::Diagram { .. } => Vec::new(),
-        };
+        let assets=element.content.asset_ids().into_iter().map(|id|deck.assets.iter().find(|a|a.id==id).cloned().ok_or("Object link is missing.")).collect::<Result<Vec<_>,_>>()?;
         let mut element=element.clone();if let Content::Text{style,..}=&mut element.content{*style=crate::customization::resolved_text_style(deck,style);}
-        let copy = Self { version:1,source_deck:deck.id.clone(),source_directory:directory.map(|path| path.to_string_lossy().into_owned()),
+        let copy = Self { version:if matches!(element.content,Content::InteractiveHtml{..}){2}else{1},source_deck:deck.id.clone(),source_directory:directory.map(|path| path.to_string_lossy().into_owned()),
             palette:crate::customization::palette_snapshot(deck),dimensions:deck.dimensions,default_font:deck.default_font.clone(),element:element.clone(),assets,macros:macro_dependencies(&element.content,&deck.math_macros) };
         copy.validate()?; Ok(copy)
     }
     fn validate(&self) -> Result<(),String> {
-        if self.version != 1 || self.assets.len() > 1 || self.source_deck.len() > 128 {
+        if !(1..=2).contains(&self.version) || self.assets.len() > if self.version==2{2}else{1} || self.source_deck.len() > 128 {
             return Err("Unsupported object clipboard data.".into());
         }
         if self.source_directory.as_ref().is_some_and(|path| path.len()>4096 || path.contains('\0') || !Path::new(path).is_absolute()) {
@@ -106,7 +103,7 @@ impl ObjectCopy {
     pub fn plain_text(&self) -> String {
         match &self.element.content {
             Content::Text { text, .. } => text.clone(), Content::Math { latex, .. } => latex.clone(),
-            Content::Diagram { caption, .. } => caption.clone(), Content::Figure { .. } => "Linked figure".into(), Content::Video {..} => "Video".into(),
+            Content::Diagram { caption, .. } => caption.clone(), Content::Figure { .. } => "Linked figure".into(), Content::Video {..} => "Video".into(), Content::InteractiveHtml{..}=>"Interactive HTML figure".into(),
         }
     }
     pub fn prepare(&self, deck: &Deck, slide_id: &str, directory: Option<&Path>, serial: u32) -> Result<(Operation,String),String> {
@@ -133,7 +130,8 @@ impl ObjectCopy {
         if let Content::Text { style, .. } = &mut element.content {
             if style.font_family.is_none() && self.default_font != deck.default_font { style.font_family = Some(self.default_font.clone()); }
         }
-        if let Content::Figure { asset_id } | Content::Video {asset_id,..} = &mut element.content {
+        let ids:Vec<&mut String>=match &mut element.content{Content::Figure{asset_id}|Content::Video{asset_id,..}=>vec![asset_id],Content::InteractiveHtml{asset_id,poster_asset_id}=>vec![asset_id,poster_asset_id],_=>vec![]};
+        for asset_id in ids {
             let original = self.assets.iter().find(|asset| &asset.id == asset_id).ok_or("Figure link is missing.")?;
             let same_folder = self.source_directory.as_deref().map(Path::new) == directory;
             let can_reuse = self.source_deck == deck.id && deck.assets.iter().any(|asset| asset == original)

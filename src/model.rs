@@ -2,7 +2,7 @@
 use std::{collections::{BTreeMap, HashSet}, path::{Component, Path}};
 use serde::{Deserialize, Serialize};
 
-pub const SCHEMA_VERSION: u32 = 5;
+pub const SCHEMA_VERSION: u32 = 6;
 pub const MAX_SLIDES: usize = 256;
 pub const MAX_SLIDE_NOTES_BYTES:usize=32_768;
 pub const MAX_NOTES_BYTES:usize=1_048_576;
@@ -68,11 +68,17 @@ pub struct Element { pub id: String, pub rect: Rect, pub content: Content }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Content {
+    InteractiveHtml { asset_id:String, poster_asset_id:String },
     Text { text: String, style: TextStyle },
     Math { latex: String, caption: String, style: MathStyle },
     Diagram { diagram: Diagram, caption: String },
     Figure { asset_id: String },
     Video { asset_id: String, #[serde(default)] playback: VideoPlayback },
+}
+
+impl Content {
+    pub fn asset_ids(&self)->Vec<&str>{match self{Self::Figure{asset_id}|Self::Video{asset_id,..}=>vec![asset_id],Self::InteractiveHtml{asset_id,poster_asset_id}=>vec![asset_id,poster_asset_id],_=>vec![]}}
+    pub fn poster_id(&self)->Option<&str>{match self{Self::Figure{asset_id}|Self::Video{asset_id,..}=>Some(asset_id),Self::InteractiveHtml{poster_asset_id,..}=>Some(poster_asset_id),_=>None}}
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -142,11 +148,12 @@ pub struct LinkedAsset {
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum MediaType { Png, Jpeg, Svg, Pdf, Mp4, Gif, Webm }
+pub enum MediaType { Png, Jpeg, Svg, Pdf, Mp4, Gif, Webm, Html }
 impl MediaType {
+    pub fn is_static(self)->bool{!self.is_video() && self!=Self::Html}
     pub fn is_video(self) -> bool {matches!(self,Self::Mp4|Self::Gif|Self::Webm)}
-    pub fn extension(self) -> &'static str {match self {Self::Mp4=>"mp4",Self::Gif=>"gif",Self::Webm=>"webm",Self::Png=>"png",Self::Jpeg=>"jpg",Self::Svg=>"svg",Self::Pdf=>"pdf"}}
-    pub fn mime(self) -> &'static str {match self {Self::Mp4=>"video/mp4",Self::Gif=>"image/gif",Self::Webm=>"video/webm",Self::Png=>"image/png",Self::Jpeg=>"image/jpeg",Self::Svg=>"image/svg+xml",Self::Pdf=>"application/pdf"}}
+    pub fn extension(self) -> &'static str {match self {Self::Html=>"html",Self::Mp4=>"mp4",Self::Gif=>"gif",Self::Webm=>"webm",Self::Png=>"png",Self::Jpeg=>"jpg",Self::Svg=>"svg",Self::Pdf=>"pdf"}}
+    pub fn mime(self) -> &'static str {match self {Self::Html=>"text/html",Self::Mp4=>"video/mp4",Self::Gif=>"image/gif",Self::Webm=>"video/webm",Self::Png=>"image/png",Self::Jpeg=>"image/jpeg",Self::Svg=>"image/svg+xml",Self::Pdf=>"application/pdf"}}
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -155,6 +162,7 @@ pub enum AssetSource { Project { path: String }, External { path: String } }
 
 #[derive(Clone, Debug)]
 pub enum Operation {
+    SetInteractiveSources {slide_id:String,element_id:String,asset:LinkedAsset,poster:LinkedAsset},
     SetSlideNotes {slide_id:String,notes:String},
     SetCustomization { designs: crate::customization::Designs, theme_id: String, template: Template, logo: Option<LinkedAsset> },
     SetDesigns { designs: crate::customization::Designs, theme_id: String, template_id: String },
@@ -280,7 +288,7 @@ impl Deck {
         if self.template.logo_asset_id.as_deref().is_some_and(|id| !asset_exists(id)) {
             return Err("The template references an unknown logo asset.".into());
         }
-        if self.template.logo_asset_id.as_ref().is_some_and(|id|self.assets.iter().any(|asset|&asset.id==id && asset.media_type.is_video())) {return Err("Template logos must be static figures.".into());}
+        if self.template.logo_asset_id.as_ref().is_some_and(|id|self.assets.iter().any(|asset|&asset.id==id && !asset.media_type.is_static())) {return Err("Template logos must be static figures.".into());}
         for (name, value) in &self.math_macros {
             text(name, 128, "Macro name")?; text(value, 8192, "Macro definition")?;
             if !name.starts_with('\\') || name.len() < 2 || !name[1..].bytes().all(|ch| ch.is_ascii_alphabetic()) {
@@ -323,7 +331,8 @@ impl Deck {
                     }
                     Content::Diagram { caption, .. } => text(caption, 4096, "Diagram caption")?,
                     Content::Figure { asset_id } if !asset_exists(asset_id) => return Err("Figure references an unknown asset.".into()),
-                    Content::Figure {asset_id} => {if self.assets.iter().any(|asset|asset.id==*asset_id && asset.media_type.is_video()){return Err("Animated media must use a video object.".into());}}
+                    Content::Figure {asset_id} => {if self.assets.iter().any(|asset|asset.id==*asset_id && !asset.media_type.is_static()){return Err("Static figures require PNG, JPEG, SVG or PDF assets.".into());}}
+                    Content::InteractiveHtml {asset_id,poster_asset_id} => {if !self.assets.iter().any(|a|a.id==*asset_id && a.media_type==MediaType::Html) || !self.assets.iter().any(|a|a.id==*poster_asset_id && a.media_type.is_static()){return Err("Interactive HTML requires an HTML source and a static companion figure.".into());}},
                     Content::Video {asset_id,..} => {if !self.assets.iter().any(|asset|asset.id==*asset_id && asset.media_type.is_video()){return Err("Video references an unknown or unsupported media asset.".into());}}
                 }
             }
@@ -334,6 +343,7 @@ impl Deck {
     pub fn apply(&mut self, operation: Operation) -> Result<(), String> {
         let mut candidate = self.clone();
         match operation {
+            Operation::SetInteractiveSources{slide_id,element_id,asset,poster}=>{let element=candidate.slides.iter_mut().find(|s|s.id==slide_id).and_then(|s|s.elements.iter_mut().find(|e|e.id==element_id)).ok_or("The interactive figure no longer exists.")?;if !matches!(element.content,Content::InteractiveHtml{..}){return Err("Select an interactive HTML object.".into());}element.content=Content::InteractiveHtml{asset_id:asset.id.clone(),poster_asset_id:poster.id.clone()};candidate.assets.extend([asset,poster]);},
             Operation::SetSlideNotes{slide_id,notes}=>{candidate.slides.iter_mut().find(|s|s.id==slide_id).ok_or("The slide no longer exists.")?.notes=notes;},
             Operation::SetCustomization {designs,theme_id,template,logo} => {candidate.designs=designs;candidate.theme_id=theme_id;candidate.apply(Operation::SetTemplate{template,logo})?;}
             Operation::SetDesigns {designs,theme_id,template_id} => {candidate.designs=designs;candidate.theme_id=theme_id;candidate.template.id=template_id;}
@@ -365,7 +375,7 @@ impl Deck {
                 let old = std::mem::replace(&mut candidate.template, template).logo_asset_id;
                 if let Some(old) = old {
                     if candidate.template.logo_asset_id.as_ref() != Some(&old) && !candidate.slides.iter().flat_map(|slide| &slide.elements)
-                        .any(|element| matches!(&element.content, Content::Figure {asset_id} if *asset_id == old)) {
+                        .any(|element| element.content.asset_ids().contains(&old.as_str())) {
                         candidate.assets.retain(|asset| asset.id != old);
                     }
                 }
@@ -407,7 +417,7 @@ impl Deck {
                 let old = std::mem::replace(asset_id,asset.id.clone());
                 candidate.assets.push(asset);
                 if candidate.template.logo_asset_id.as_ref() != Some(&old) && !candidate.slides.iter().flat_map(|slide| &slide.elements)
-                    .any(|element| matches!(&element.content, Content::Figure {asset_id} if *asset_id == old)) {
+                    .any(|element| element.content.asset_ids().contains(&old.as_str())) {
                     candidate.assets.retain(|asset| asset.id != old);
                 }
             }

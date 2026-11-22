@@ -22,3 +22,6 @@ html[data-pdf] #viewer-controls, html[data-pdf] .play-media { display:none; }
 
 #viewer-controls button { color:#fff; background:#333; border:1px solid #666; }
 #viewer-controls button:disabled { opacity:.4; cursor:default; }
+
+.interact-html { display:block; }
+html[data-pdf] .interact-html { display:none; }

@@ -37,6 +37,13 @@
     closeMedia=()=>{if(player.pause)player.pause();player.removeAttribute('src');if(player.load)player.load();URL.revokeObjectURL(url);overlay.remove();closeMedia=null;button.focus();};
     close.onclick=closeMedia;close.focus();if(player.play)player.play().catch(()=>message.textContent='Press Play to begin.');
   });
+  document.addEventListener('click',event=>{
+    const button=event.target.closest?.('.interact-html');if(!button||window.lecternPDF||closeMedia)return;
+    const source=window.lecternHTML[button.closest('.interactive-element').dataset.htmlId];if(!source)return;
+    const overlay=document.createElement('section');overlay.className='media-preview';const nav=document.createElement('nav'),close=document.createElement('button');close.textContent='Close interactive figure (Esc)';nav.append(close);overlay.append(nav);document.body.append(overlay);
+    const widget=LecternInteractive.open(source,overlay,()=>closeMedia?.());
+    closeMedia=()=>{widget.dispose();overlay.remove();closeMedia=null;button.focus();};close.onclick=closeMedia;close.focus();
+  });
   addEventListener('pagehide',()=>closeMedia?.());
   window.lecternShow=show;
   window.exportReady=(async()=>{

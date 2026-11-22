@@ -1,6 +1,6 @@
 # Academic Presentation App — AI Agent Handoff
 
-**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–7 and presenter mode accepted; small UI follow-ups authorized; packaging on hold
+**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–7 and presenter mode accepted; small UI follow-ups accepted; interactive HTML authorized; packaging on hold
 
 > **AI agent:** Read this specification before acting. The user is an academic and a first-time app developer. Start with **Milestone 0 only**. Explain changes and request approval before installing software, writing code, or modifying the system. Stop after each milestone for user testing and approval.
 
@@ -675,3 +675,28 @@ repository. Distinguish bundled third-party libraries from Lectern's generated
 code. Opening the dialog must work offline; only the user activating the link
 opens the repository. Preserve notes history/privacy and presentation semantics.
 No new large feature, packaging, installations or desktop integrations here.
+
+
+## 36. Interactive HTML figures — 2026-11-21
+
+The user accepted the small UI/About/README follow-ups and authorized the second
+large pre-packaging feature: self-contained exported HTML figures, with Plotly/
+mpld3 JavaScript zoom/pan/tooltips rather than Python-backed execution. General
+HTML figures are appropriate within an isolated offline boundary. This supersedes
+historical interactive-figure exclusions, not data-only theme/template rules.
+
+Use linked bounded HTML plus a linked authored static companion (PNG/JPEG/SVG/
+single-page PDF), ordinary object editing/history/clipboard/persistence and source
+refresh/relink. Do not execute imported source during linking/reopening/thumbnails,
+PDF or initial export rendering. Interact explicitly in a separate bridge-free
+native viewer, and sandboxed iframe for frozen HTML/audience presentation. Keep
+private notes out; next preview stays static. Preserve whole-presentation Escape,
+cleanup, shared rendering and existing vector PDF/export behavior. No Python,
+local server, remote resources, downloads-on-import, package installations or
+packaging tools. Schema/version compatibility and useful atomic failure required.
+
+User separately approved the exact bounded versioned JavaScript test inputs in
+dev/fixtures/interactive-libraries.json, cached only and executed only in isolated
+compatibility previews. Record hashes/results; no installation/integration implied.
+See docs/INTERACTIVE_HTML.md for contract and physical/manual acceptance. Finish
+checks, offline build, docs and focused commit/push, then stop for user testing.
