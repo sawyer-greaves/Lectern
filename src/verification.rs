@@ -1,4 +1,16 @@
 //! Opt-in integration check. Captures this app's widget tree, never the desktop.
+// A portal directory can be usable by absolute path while Rust getcwd returns
+// ENOENT. Keep the process cwd app-private and explicitly select diagnostic data.
+pub fn directory() -> std::io::Result<std::path::PathBuf> {
+    if let Some(path) = std::env::var_os("LECTERN_VERIFY_DIRECTORY") {
+        let path = std::path::PathBuf::from(path);
+        if path.is_absolute() && path.is_dir() { return Ok(path); }
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput,
+            "LECTERN_VERIFY_DIRECTORY must name an existing absolute directory"));
+    }
+    std::env::current_dir()
+}
+
 use std::{cell::Cell, collections::HashSet, rc::Rc, time::Duration};
 use adw::{glib, gtk, prelude::*};
 use crate::workspace::Workspace;
@@ -305,7 +317,7 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
                 snapshot_after_frame(&controller.window,"text-polish-editing").await?;
                 script(&controller,"document.querySelector('.inline-editor').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return true;").await?;wait(&controller).await?;
                 if controller.deck_snapshot()!=before || controller.workspace.borrow().stage.editing.get(){return Err("Style/editor cancellation changed source or remained active".into());}
-                let folder=std::env::current_dir().map_err(|e|e.to_string())?.join(".cache").join(format!("text-polish-{}",lectern::model::new_id()));std::fs::create_dir(&folder).map_err(|e|e.to_string())?;
+                let folder=crate::verification::directory().map_err(|e|format!("Figure diagnostic working directory: {e}"))?.join(".cache").join(format!("text-polish-{}",lectern::model::new_id()));std::fs::create_dir(&folder).map_err(|e|e.to_string())?;
                 controller.export_path(folder.join("polish.html"),false).await?;controller.export_path(folder.join("polish.pdf"),true).await?;
                 eprintln!("POLISH CHECK PASSED: rounded code/tasks, live source/cancel, light/dark captures and exports; {}",folder.display());return Ok(());
             }
@@ -1077,6 +1089,37 @@ pub fn run_figures(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc
         let result:Result<(),String>=async {
             // Give the initial file reconciliation a chance to start on reopen.
             glib::timeout_future(Duration::from_millis(900)).await;wait(&controller).await?;
+            if let Some(source) = std::env::var_os("LECTERN_VERIFY_PORTAL_WATCH") {
+                let replacement=std::env::var_os("LECTERN_VERIFY_PORTAL_RELINK").ok_or("Supply a separately granted relink figure")?;
+                let add=controller.workspace.borrow().inspector.add_slide.clone();add.emit_clicked();wait(&controller).await?;
+                controller.set_figure_path(source.into(),false).await?;wait(&controller).await?;
+                let original=controller.deck_snapshot();let object=original.slides.last().and_then(|s|s.elements.last()).ok_or("Portal figure missing")?;
+                let id=object.content.asset_ids()[0].to_string();let rect=object.rect;let object_id=object.id.clone();
+                let revision=|c:&crate::project_ui::ProjectWindow|c.workspace.borrow().stage.figures.borrow().get(&id).and_then(|v|v.image.as_ref()).map(|i|i.revision.clone());
+                for phase in ["in-place","atomic"] {
+                    let before=revision(&controller).ok_or("Portal image missing before replacement")?;
+                    eprintln!("PORTAL WATCH READY: {phase}");let mut changed=false;
+                    for _ in 0..600 {glib::timeout_future(Duration::from_millis(100)).await;if revision(&controller).is_some_and(|r|r!=before){changed=true;break;}}
+                    if !changed{return Err(format!("Host {phase} source change did not refresh"));}
+                    wait(&controller).await?;
+                    if controller.deck_snapshot()!=original{return Err("Source refresh changed deck geometry/content".into());}
+                    eprintln!("PORTAL WATCH OBSERVED: {phase}");
+                }
+                eprintln!("PORTAL WATCH READY: missing");let mut missing=false;
+                for _ in 0..600 {glib::timeout_future(Duration::from_millis(100)).await;if revision(&controller).is_none(){missing=true;break;}}
+                if !missing{return Err("Host source removal was not detected".into());}wait(&controller).await?;
+                if controller.deck_snapshot()!=original{return Err("Missing source edited deck".into());}
+                controller.set_figure_path(replacement.into(),true).await?;wait(&controller).await?;
+                let mut linked=controller.deck_snapshot();let e=linked.slides.last().and_then(|s|s.elements.last()).ok_or("Relinked object missing")?;
+                if e.id!=object_id || e.rect!=rect || revision(&controller).is_none(){return Err("Portal relink changed geometry or failed to load".into());}
+                snapshot_after_frame(&controller.window,"portal-source-relinked").await?;
+                linked.title=format!("Portal watched project {}",lectern::model::new_id());
+                let saved=lectern::project::create_named(&crate::verification::directory().map_err(|e|e.to_string())?,&linked)?;
+                if lectern::project::load(&saved.location.directory)?.deck!=linked{return Err("Portal watched project reload differs".into());}
+                eprintln!("PORTAL WATCH PROJECT: {}",saved.location.directory.display());
+                eprintln!("PORTAL WATCH CHECK PASSED: host edits, atomic replacement, missing/relink and stable geometry");
+                return Ok(());
+            }
             if std::env::var_os("LECTERN_VERIFY_FIGURES_REOPEN").is_some() {
                 let last=controller.deck_snapshot().slides.len()-1;
                 let list=controller.workspace.borrow().slides.clone();list.select_row(list.row_at_index(last as i32).as_ref());wait(&controller).await?;
@@ -1084,7 +1127,7 @@ pub fn run_figures(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc
                 script(&controller,"if (!document.querySelector('img.linked-figure') || [...document.querySelectorAll('img.linked-figure')].some(image=>!image.complete || !image.naturalWidth)) throw new Error('Reopened figures not rendered'); return true;").await?;
                 verify(&controller).await?;snapshot_after_frame(&controller.window,"milestone5-reopened").await?;return Ok(());
             }
-            let parent=std::env::current_dir().map_err(|error|error.to_string())?.join(".cache").join(format!("milestone5-check-{}",lectern::model::new_id()));
+            let parent=crate::verification::directory().map_err(|error|format!("Figure diagnostic working directory: {error}"))?.join(".cache").join(format!("milestone5-check-{}",lectern::model::new_id()));
             std::fs::create_dir(&parent).map_err(|error|error.to_string())?;
             let source=parent.join("source image.png");std::fs::write(&source,image(0x3584e4ff,80,40,"png")?).map_err(|error|error.to_string())?;
             let jpeg=parent.join("replacement.jpg");std::fs::write(&jpeg,image(0xe5a50aff,40,80,"jpeg")?).map_err(|error|error.to_string())?;

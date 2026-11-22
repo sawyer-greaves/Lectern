@@ -13,7 +13,7 @@ async fn theme(c:&ProjectWindow,id:&str,apply:bool)->Result<(),String>{
 }
 pub fn run(controller:&Rc<ProjectWindow>,failed:Rc<Cell<bool>>){let c=controller.clone();adw::glib::spawn_future_local(async move{
     let result:Result<(),String>=async{
-        wait(&c).await?;let root=std::env::current_dir().unwrap().join(format!(".cache/help-check-{}",lectern::model::new_id()));std::fs::create_dir(&root).map_err(|e|e.to_string())?;
+        wait(&c).await?;let root=crate::verification::directory().unwrap().join(format!(".cache/help-check-{}",lectern::model::new_id()));std::fs::create_dir(&root).map_err(|e|e.to_string())?;
         let original=c.deck_snapshot();c.window.lookup_action("help").ok_or("Help action missing")?.activate(None);
         adw::glib::timeout_future(Duration::from_millis(300)).await;let dialog=c.window.visible_dialog().and_then(|d|d.downcast::<adw::AlertDialog>().ok()).ok_or("Help dialog missing")?;
         let mut texts=vec![];collect::<gtk::TextView>(&dialog.extra_child().ok_or("Help content missing")?,&mut texts);let b=texts.first().ok_or("Offline guide missing")?.buffer();if !b.text(&b.start_iter(),&b.end_iter(),true).contains("text_styles"){return Err("Authoring guide incomplete".into());}

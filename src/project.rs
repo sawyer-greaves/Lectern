@@ -1,5 +1,5 @@
 //! Bounded, validated project I/O and atomic replacement on the target filesystem.
-use std::{fs::{self, File, OpenOptions}, io::{Read, Write}, os::unix::fs::OpenOptionsExt, path::{Path, PathBuf}};
+use std::{fs::{self, File, OpenOptions}, io::{Read, Write}, os::{fd::AsRawFd, unix::fs::OpenOptionsExt}, path::{Path, PathBuf}};
 use crate::model::{self, Deck, SCHEMA_VERSION};
 use adw::{gio, prelude::*};
 
@@ -82,11 +82,48 @@ fn optional_directory(path: &Path) -> Result<(), String> {
     }
 }
 
-// Release the advisory lock explicitly: a concurrently spawned child may briefly
-// inherit the open-file description before exec closes its copy of the FD.
-struct ProjectLock(File);
+// Keep descriptor-scoped POSIX exclusion across native paths and document-portal
+// aliases. Also retain flock where supported, for compatibility with older app
+// versions. Portal FUSE supports OFD locks but returns ENOSYS for flock.
+struct ProjectLock { file: File, ofd: bool, flock: bool }
+fn ofd_lock(file: &File, kind: libc::c_short) -> std::io::Result<()> {
+    // SAFETY: flock consists of integer fields; zero is a valid starting value.
+    let mut lock: libc::flock = unsafe { std::mem::zeroed() };
+    lock.l_type = kind;
+    lock.l_whence = libc::SEEK_SET as libc::c_short;
+    // SAFETY: a live owned descriptor and initialized flock are valid for this
+    // nonblocking kernel call. The descriptor remains open for the guard lifetime.
+    if unsafe { libc::fcntl(file.as_raw_fd(), libc::F_OFD_SETLK, &lock) } == -1 {
+        Err(std::io::Error::last_os_error())
+    } else { Ok(()) }
+}
+fn unsupported_lock(error: &std::io::Error) -> bool {
+    matches!(error.raw_os_error(), Some(libc::ENOSYS | libc::EOPNOTSUPP))
+}
+impl ProjectLock {
+    fn acquire(file: File) -> std::io::Result<Self> {
+        let mut guard = Self { file, ofd: false, flock: false };
+        match ofd_lock(&guard.file, libc::F_WRLCK as libc::c_short) {
+            Ok(()) => guard.ofd = true,
+            Err(error) if unsupported_lock(&error) => (),
+            Err(error) => return Err(error),
+        }
+        match guard.file.try_lock() {
+            Ok(()) => guard.flock = true,
+            Err(std::fs::TryLockError::Error(error)) if guard.ofd && unsupported_lock(&error) => (),
+            Err(std::fs::TryLockError::Error(error)) => return Err(error),
+            Err(std::fs::TryLockError::WouldBlock) => return Err(std::io::ErrorKind::WouldBlock.into()),
+        }
+        Ok(guard)
+    }
+}
 impl Drop for ProjectLock {
-    fn drop(&mut self) { let _ = self.0.unlock(); }
+    fn drop(&mut self) {
+        // Explicit release also handles a concurrently inherited/cloned FD that
+        // shares the open-file description; closing just this FD is insufficient.
+        if self.flock { let _ = self.file.unlock(); }
+        if self.ofd { let _ = ofd_lock(&self.file, libc::F_UNLCK as libc::c_short); }
+    }
 }
 
 struct PendingFile(PathBuf);
@@ -191,8 +228,7 @@ fn save_internal(directory: &Path, deck: &Deck, expected: Option<&[u8]>, rename:
     }
     let lock = OpenOptions::new().read(true).write(true).create(true).truncate(false).mode(0o600)
         .open(&lock_path).map_err(|error| format!("Could not lock the project: {error}"))?;
-    lock.try_lock().map_err(|error| format!("The project is busy or cannot be locked: {error}"))?;
-    let _lock = ProjectLock(lock);
+    let _lock = ProjectLock::acquire(lock).map_err(|error| format!("The project is busy or cannot be locked: {error}"))?;
     require_revision(&original, expected)?;
     let old_permissions = fs::metadata(original.join("deck.json")).ok().map(|metadata| metadata.permissions());
     if old_permissions.as_ref().is_some_and(|permissions| permissions.readonly()) {
@@ -243,18 +279,34 @@ mod tests {
     use super::*;
 
     #[test]
+    fn project_lock_excludes_independent_descriptors_and_partial_acquisition_unwinds() {
+        let path = std::env::temp_dir().join(format!("lectern-ofd-test-{}", model::new_id()));
+        let open = || OpenOptions::new().read(true).write(true).create(true).truncate(false).mode(0o600).open(&path).unwrap();
+        let legacy = open(); legacy.try_lock().unwrap();
+        assert!(ProjectLock::acquire(open()).is_err()); // OFD acquired, flock fails.
+        let probe = open(); ofd_lock(&probe, libc::F_WRLCK as libc::c_short).unwrap();
+        ofd_lock(&probe, libc::F_UNLCK as libc::c_short).unwrap();
+        legacy.unlock().unwrap();
+        let held = ProjectLock::acquire(open()).unwrap();
+        drop(open()); // Closing an unrelated FD must not drop descriptor-owned locks.
+        assert!(ofd_lock(&probe, libc::F_WRLCK as libc::c_short).is_err());
+        assert!(ProjectLock::acquire(open()).is_err());
+        drop(held);
+        let next = ProjectLock::acquire(open()).unwrap(); drop(next);
+        drop(probe); drop(legacy); fs::remove_file(path).unwrap();
+    }
+
+    #[test]
     fn releasing_a_project_lock_does_not_wait_for_an_inherited_descriptor() {
         let path = std::env::temp_dir().join(format!("lectern-lock-test-{}", model::new_id()));
         let file = OpenOptions::new().read(true).write(true).create_new(true).mode(0o600).open(&path).unwrap();
-        file.try_lock().unwrap();
-        let guard = ProjectLock(file);
+        let guard = ProjectLock::acquire(file).unwrap();
         // A cloned descriptor shares the same kernel open-file description,
         // as an inherited descriptor does during another thread's process spawn.
-        let inherited = guard.0.try_clone().unwrap();
+        let inherited = guard.file.try_clone().unwrap();
         drop(guard);
         let reopened = OpenOptions::new().read(true).write(true).open(&path).unwrap();
-        reopened.try_lock().expect("Save must release its lock even while another descriptor exists");
-        reopened.unlock().unwrap();
+        let reopened = ProjectLock::acquire(reopened).expect("Save must release both locks even while another descriptor exists");
         drop(inherited);
         drop(reopened);
         fs::remove_file(path).unwrap();

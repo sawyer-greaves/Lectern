@@ -4249,3 +4249,84 @@ used as proof. Added packaging/flatpak/fonts.conf, installed at the standard
 child sandbox. Rejects installed *.woff/*.woff2, preserves TTF/OTF. No permissions
 changed. CSS webfont behavior remains to be checked. App-local probe file retained
 for now, to be renamed aside (not deleted) before validating the bundled fix.
+
+## 2026-11-22 — Installed feature passes; portal project locking fix
+
+Font-data-only candidate 97f52f3afa7ece42d470d66f633bfd4a51c1b419515c615d7241476ff5e80d81
+was exported from a COPY of the completed build with only /app/etc/fonts/local.conf
+added (526 bytes). Original build/cache untouched. App binary SHA-256 unchanged:
+fd65994b8d6f2a51e38c1d3c933cfd5de6355550f09d35ab32f56ad47c37c091;
+metadata cmp identical. Local-origin update succeeded. Renamed the app-user config
+probe to .conf.disabled (preserved); renderer then passed with normal settings:
+installed-render-bundled-font-filter.log, exit 0, including math webfonts.
+
+Normal recipe rebuild c9126c6771ae succeeded, export commit
+aaf69bef072c7da0478349a8909c4ecc1a82f6d64636dc98cc8e06ed4de9c2c6.
+Its binary, metadata and font config exactly match the tested data-only candidate.
+Updated installed app to normal-recipe commit locally, no downloads/new grants.
+All seven installed app-private suites passed, exit 0:
+FIGURES, VIDEO, PRESENTER, HTML (approved cached Plotly/mpld3), CUSTOMIZATION,
+EXPORT and HELP. See installed-private-summary.log and installed-*-private.log.
+Fresh installed figure/video/frozen-HTML cold-reopen checks passed (three exit 0),
+installed-{figures,video,export}-cold.log. These are actual installed checks, but
+app-private data does not establish portal media/picker acceptance.
+
+Initial portal-root batch failed: figures/video/HTML/export no-such-file;
+presenter/customization fixture saves failed at lock acquisition (diagnostic
+unwraps aborted); Help failed. All failures retained in installed-*-portal.log.
+A small local C filesystem probe inside only the granted disposable folder
+confirmed: getcwd works in C; flock returns ENOSYS; OFD fcntl lock succeeds;
+file fsync succeeds; atomic mkdir succeeds. A held portal OFD lock blocked the
+native host alias with EAGAIN; native flock alone did not conflict. Logs
+portal-primitives*.log, portal-held-lock.log, native-versus-portal-lock.log.
+No helper downloads or host installation; executable resides only in .cache and
+app-private data. No host-wide settings or permissions changed.
+
+Updated project locking to acquire OFD lock and preserve flock when supported;
+only ENOSYS/EOPNOTSUPP are acceptable unsupported cases, and at least one lock
+is required. All other errors/contention still block save. Explicitly release
+both on Drop, including partial acquisition failure and inherited descriptors.
+Uses the ALREADY locked/cached libc 0.2.191 crate directly (root manifest/lock
+entry only; no new crate version, download or license input). Existing lockfile,
+revision checks, atomic writes and save/rename semantics unchanged. Added tests
+for exclusion, unrelated descriptor close and partial acquisition cleanup;
+updated inherited-descriptor test. `bash dev/cargo.sh test --locked`: 98 passed;
+`bash dev/cargo.sh build --locked`: warning-free success. Logs portal-lock-tests,
+portal-lock-build. These new checks address filesystem changes, not a repeat of
+unrelated small UI polish checks.
+
+Added examples/portal-filesystem-check.rs and built with existing offline image.
+Executed helper in installed sandbox via stdin/app-private storage, passing the
+explicit portal parent. It passed create/save/reopen, stale revision rejection,
+rename, Save As preserving original, collision rejection, confirmed overwrite
+and a fresh /app/bin/lectern --check-project. Log portal-project-helper.log.
+Repeat with cwd INSIDE portal printed std::env::current_dir() ENOENT but all
+explicit-path operations still passed (portal-project-helper-cwd.log), isolating
+the no-such-file failures to diagnostic cwd, not selected project paths.
+
+Added LECTERN_VERIFY_DIRECTORY for diagnostic fixture roots; launch from private
+cwd and supply absolute granted parent explicitly. Personal verification catalog
+and app captures can remain private. Production I/O already uses explicit paths.
+Documented locking and diagnostic scope. New native dev build uses both locks and
+remains available; older flock-only builds should not simultaneously edit the
+same project as Flatpak. Final SDK build and portal GUI diagnostics pending.
+A fresh read-only document grant to ONE SVG outside the folder grant survived a
+host atomic replacement. Fresh installed process hashes changed from
+ca6d72db27f61b3dc026bc91785470b7025ea1c19be36a123e0cdc2fd83c2847 to
+8357ce183111219ef8050361af79da9e95385d36455fec09ab894ab072de4933, matching
+the new host contents at the same granted path. Paths/logs in single-file-*.txt/
+.log. No extra source-folder grant needed for this observed replacement case.
+
+Added focused LECTERN_VERIFY_PORTAL_WATCH / PORTAL_RELINK hooks to the existing
+figure diagnostic. Host-controlled barriers test in-place overwrite, atomic
+replacement, missing source, relink, unchanged deck geometry, and saved project
+reopen using separately granted read-only files. SDK execution pending.
+Diagnostic-root change initially failed compilation because an inner module doc
+comment followed the new helper; moved the comment back to module start.
+Subsequent offline native builds passed warning-free, including watch diagnostic
+(portal-diagnostic-build.log, portal-watch-build.log).
+
+The existing SDK contains /usr/bin/ccache (checked with flatpak build). The next
+build enables builder --ccache to retain compiler results inside project-local
+builder state. No host package/install/removal entry is introduced; existing
+.cache cleanup scope already covers it. Never run cleanup removal mode.

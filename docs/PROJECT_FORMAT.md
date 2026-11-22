@@ -226,3 +226,16 @@ SetInteractiveSources replaces both links atomically without touching geometry.
 Object clipboard version 2 carries the pair; ordinary objects retain version 1.
 Schemas 1–5 migrate in memory; old builds reject schema 6. HTML cannot be a static
 figure, companion or template logo. See [interactive HTML](INTERACTIVE_HTML.md).
+
+
+### Descriptor locks and document portals
+
+Saving holds a nonblocking open-file-description POSIX lock on `.lectern.lock`.
+Where supported, it also retains the existing flock lock for compatibility.
+Document-portal FUSE forwards the POSIX lock but rejects flock with ENOSYS;
+unsupported mechanisms are skipped only when the other lock was acquired.
+Contention or any other locking error still prevents saving. Both locks are
+explicitly released, including when another descriptor was inherited by a child.
+Current native and Flatpak builds therefore coordinate through portal aliases.
+Avoid editing one project concurrently in an older development build, which only
+uses flock, and the Flatpak. Revision checks and atomic writes remain in place.

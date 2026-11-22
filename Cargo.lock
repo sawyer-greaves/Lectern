@@ -426,6 +426,7 @@ name = "lectern"
 version = "0.1.0"
 dependencies = [
  "libadwaita",
+ "libc",
  "serde",
  "serde_json",
  "webkit6",

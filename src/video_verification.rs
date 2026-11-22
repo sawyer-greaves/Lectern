@@ -33,7 +33,7 @@ pub fn run(controller:&Rc<ProjectWindow>,failed:Rc<Cell<bool>>){
                 script(&controller,"const video=document.querySelector('video.preview-player');for(let i=0;i<60&&video.readyState<2&&!video.error;i++)await new Promise(resolve=>setTimeout(resolve,100));if(video.error||video.readyState<2||!video.muted)throw Error('Cold MP4 reopen');await video.play();await new Promise(resolve=>setTimeout(resolve,250));if(!video.currentTime)throw Error('Cold video did not advance');return true;").await?;
                 video_frame(&controller).await?;capture(&controller,"video-reopened").await?;script(&controller,"window.closeMediaPreview();return true;").await?;return Ok(());
             }
-            let root=std::env::current_dir().map_err(|error|error.to_string())?;
+            let root=crate::verification::directory().map_err(|error|format!("Video diagnostic working directory: {error}"))?;
             let parent=root.join(".cache").join(format!("video-check-{}",lectern::model::new_id()));std::fs::create_dir(&parent).map_err(|error|error.to_string())?;
             let source=parent.join("sources");std::fs::create_dir(&source).map_err(|error|error.to_string())?;
             for name in ["video.gif","video.webm","video.mp4"]{std::fs::copy(root.join("tests/fixtures").join(name),source.join(name)).map_err(|error|error.to_string())?;}

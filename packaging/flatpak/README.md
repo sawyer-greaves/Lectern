@@ -133,12 +133,15 @@ recorded environment; investigate changes before building. Then, with explicit
 authorization, a build can use this command (replace `<id>`):
 
 ```bash
-flatpak-builder --sandbox --disable-rofiles-fuse --disable-download --jobs=2 --default-branch=stable \
+flatpak-builder --sandbox --ccache --disable-rofiles-fuse --disable-download --jobs=2 --default-branch=stable \
   --state-dir=.cache/flatpak/builder-state \
   --repo=.cache/flatpak/repo \
   .cache/flatpak/build-<id> \
   .cache/flatpak/prepared-<id>/io.github.sawyer_greaves.Lectern.json
 ```
+
+`--ccache` uses the already-installed SDK compiler cache, retained under the
+project-local builder state; it installs no host tool.
 
 `--disable-rofiles-fuse` uses ordinary copies instead of a FUSE cache optimization
 that cannot mount in this development environment; it does not change the app
@@ -193,3 +196,11 @@ This location is visible inside WebKit's child sandbox; user-specific app config
 is not sufficient. No host font or sandbox permissions change. CSS-loaded
 webfonts (including bundled KaTeX) remain separately verified by native checks.
 Reassess this narrow workaround when the runtime incorporates the upstream fix.
+
+
+Installed diagnostics should launch from the app's private data directory and use
+`LECTERN_VERIFY_DIRECTORY=<absolute disposable portal path>` for fixtures.
+Rust getcwd can fail inside the document-portal mount even when explicit paths
+work. The developer helper `examples/portal-filesystem-check.rs` exercises the
+same project I/O through an explicit granted parent without WebKit. It retains
+uniquely named test projects; it does not grant access or replace picker testing.

@@ -43,9 +43,9 @@ pub fn run(controller:&Rc<ProjectWindow>,failed:Rc<Cell<bool>>){
         let result:Result<(),String>=async{
             for _ in 0..600{glib::timeout_future(Duration::from_millis(100)).await;let workspace=controller.workspace.borrow();if workspace.prepared.get()&&workspace.stage.is_ready()&&!controller.figures_busy(){break;}}
             if let Some(path)=std::env::var_os("LECTERN_VERIFY_EXPORT_REOPEN") {inspect_html(std::path::Path::new(&path)).await?;return Ok(());}
-            let folder=std::env::current_dir().map_err(|e|e.to_string())?.join(".cache").join(format!("export-check-{}",lectern::model::new_id()));std::fs::create_dir(&folder).map_err(|e|e.to_string())?;
+            let folder=crate::verification::directory().map_err(|e|format!("Export diagnostic working directory: {e}"))?.join(".cache").join(format!("export-check-{}",lectern::model::new_id()));std::fs::create_dir(&folder).map_err(|e|e.to_string())?;
             let sources=folder.join("sources");std::fs::create_dir(&sources).map_err(|e|e.to_string())?;
-            let root=std::env::current_dir().map_err(|e|e.to_string())?;
+            let root=crate::verification::directory().map_err(|e|format!("Export diagnostic working directory: {e}"))?;
             let image=gdk_pixbuf::Pixbuf::new(gdk_pixbuf::Colorspace::Rgb,false,8,400,180).ok_or("Image allocation")?;image.fill(0x3584e4ff);
             image.savev(sources.join("figure.png"),"png",&[]).map_err(|e|e.to_string())?;
             image.savev(sources.join("figure.jpg"),"jpeg",&[]).map_err(|e|e.to_string())?;

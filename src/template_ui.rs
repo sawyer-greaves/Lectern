@@ -274,7 +274,7 @@ pub fn verify(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<std:
                 if selected.as_ref()!=Some(&e.id){return Err("Creation selection lost".into());}
                 let view=controller.workspace.borrow().stage.view.clone();
                 view.call_async_javascript_function_future("const s=document.querySelector('.slide');if(getComputedStyle(s).backgroundColor!=='rgb(23, 42, 49)')throw Error('paper');const t=[...document.querySelectorAll('.text-element')].at(-1);if(getComputedStyle(t).color!=='rgb(244, 246, 243)')throw Error('role');if(getComputedStyle(document.querySelector('.section')).color!==getComputedStyle(document.querySelector('.slide-header')).color)throw Error('header-role');if(!document.querySelector('.slide-header').style.width)throw Error('layout');return true;",None,None,Some("lectern://app/importer-check")).await.map_err(|e|e.to_string())?;
-                let dir=std::env::current_dir().unwrap().join(format!(".cache/importer-result-{}",new_id()));std::fs::create_dir(&dir).map_err(|e|e.to_string())?;
+                let dir=crate::verification::directory().unwrap().join(format!(".cache/importer-result-{}",new_id()));std::fs::create_dir(&dir).map_err(|e|e.to_string())?;
                 lectern::project::save(&dir,&with_new,None)?;
                 if lectern::project::load(&dir)?.deck!=with_new{return Err("Custom save/reopen mismatch".into());}
                 controller.export_path(dir.join("custom.html"),false).await?;controller.export_path(dir.join("custom.pdf"),true).await?;
@@ -318,6 +318,6 @@ pub fn customization_fixture() -> lectern::project::Loaded {
     let mut palette=lectern::customization::decode(include_bytes!("../examples/customization/palette.starter.json")).unwrap();
     if let lectern::customization::Imported::Palette(p)=&mut palette {p.colors.insert("paper".into(),"#172a31".into());p.colors.insert("ink".into(),"#f4f6f3".into());p.colors.insert("muted".into(),"#c5d3ce".into());p.colors.insert("accent".into(),"#80d6bc".into());for (role,value) in [("surface","#28434a"),("surface_border","#587078"),("divider","#587078"),("code_surface","#294c51"),("code_border","#587078"),("task_border","#c5d3ce"),("task_fill","#80d6bc"),("task_mark","#172a31")]{p.colors.insert(role.into(),value.into());}}
     deck.designs.import(palette).unwrap();deck.designs.import(lectern::customization::decode(include_bytes!("../examples/customization/template.starter.json")).unwrap()).unwrap();
-    let dir=std::env::current_dir().unwrap().join(format!(".cache/importer-check-{}",new_id()));std::fs::create_dir(&dir).unwrap();
+    let dir=crate::verification::directory().unwrap().join(format!(".cache/importer-check-{}",new_id()));std::fs::create_dir(&dir).unwrap();
     lectern::project::save(&dir,&deck,None).unwrap();eprintln!("IMPORTER FIXTURE: {}",dir.display());lectern::project::load(&dir).unwrap()
 }
