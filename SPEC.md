@@ -1,6 +1,6 @@
 # Academic Presentation App — AI Agent Handoff
 
-**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–7 and presenter mode accepted; small UI follow-ups accepted; interactive HTML accepted; final UI polish accepted; private Flatpak packaging authorized
+**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–7 and presenter mode accepted; small UI follow-ups accepted; interactive HTML accepted; final UI polish accepted; Milestone 8 accepted; v1.0 released
 
 > **AI agent:** Read this specification before acting. The user is an academic and a first-time app developer. Start with **Milestone 0 only**. Explain changes and request approval before installing software, writing code, or modifying the system. Stop after each milestone for user testing and approval.
 
@@ -804,3 +804,7 @@ request. The user supplied an updated selected icon immediately afterward.
 Preserve their exact SVG and include it in an icon-only 1.0.1 follow-up; preserve
 the existing release/tag. All runtime behavior and sandbox permissions stay as
 accepted. Intermittent drag-outline ghosting remains deferred by the user.
+
+Final icon-only 1.0.1 was built offline, installed, startup/icon/hash checked and
+published as Latest with exact matching source/notices/checksums. Milestone 8
+and the requested v1.0 release handoff are complete.

@@ -6,8 +6,9 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 
 - Installed rc.2 acceptance and final 1.0.0 checks passed; v1.0.0 was published
   on 2026-11-22 under the user’s release request. The user immediately supplied
-  an updated selected SVG. Preserve it unchanged and include it in an icon-only
-  1.0.1 follow-up; retain existing release tags/artifacts and sandbox permissions.
+  an updated selected SVG. It was preserved unchanged in the installed, verified
+  and published icon-only 1.0.1 follow-up (Latest); existing release tags/artifacts
+  and sandbox permissions were retained. Milestone 8/release work is complete.
 
 - On 2026-11-22 the user reported all installed rc.2 kit checks passed, including
   the corrected Rename and Save flow. They requested final v1.0, small UI changes

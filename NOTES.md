@@ -4572,3 +4572,46 @@ Preserve the user's exact SVG bytes. Publish an icon-only 1.0.1 update, preservi
 the already published immutable v1.0.0 tag/artifacts. Cargo/AppStream version
 metadata updated; editing/render/persistence code unchanged. Repeat icon/native
 build and installed startup smoke, not unrelated full feature suites.
+
+Icon patch checks: XML parses with 128×128 viewBox; existing `rsvg-convert`
+rendered .cache/flatpak/user-icon-1.0.1.png, reviewed successfully.
+AppStream validation passed (same nonfatal pedantic suggestion); git diff --check
+passed. Offline native build passed without warnings (v101-native-build.log).
+Direct `gresource extract target/debug/lectern` failed because Rust embeds the
+archive as bytes rather than an ELF resource section. Corrected the check to
+extract from the generated lectern.gresource and verify that exact archive blob
+occurs in the native executable; exact user SVG bytes/hash matched. No artwork
+modified. Patch source 3f2bdd9ed32d0c322ffd749e5ffc6c3d0c52aa6d pushed normally.
+Prepared c1204dc1d453 offline; source/checksum check passed. SDK build in
+build-c1204dc1d453.log; dependency versions/permissions unchanged.
+
+Icon-only SDK build passed, export/installed commit
+22182b19f7a681dbd3edf01ce5076ba8dc9ef88d00714a8c50954b16ff287cdc.
+Compared prepared source inputs with v1.0.0: only the exact user SVG, Cargo.toml,
+Cargo.lock and AppStream release metadata changed. Manifest finish-args identical.
+The packaged launcher SVG and SVG bytes embedded in the packaged executable both
+matched the user hash exactly. `flatpak build-bundle` and actual-bundle reinstall
+(--user --reinstall --no-deps --no-related) succeeded with no downloads; installed
+version observed as 1.0.1. App-only installed STARTUP diagnostic passed
+(installed-startup-v101.log); no unrelated feature suites repeated for icon-only
+changes. Existing accepted native development app rebuilt and retained.
+
+The initial v101 source-archive helper started before bundle completion and
+failed FileNotFoundError; retained v101-source-archive.log. Rerunning after bundle
+completion succeeded, fully verified exact source/vendor/archive inputs and
+excluded private metadata (v101-source-archive-final.log). All local release
+checksums passed. Bundle SHA256:
+b25829ac465f5fc6bb2a765ef8323f28a68caa3e6dd9faf521011a34f21a5127.
+Uploaded six explicit assets to draft v1.0.1 at exact source
+3f2bdd9ed32d0c322ffd749e5ffc6c3d0c52aa6d; verified remote names, sizes, uploaded
+state and SHA256 for each asset, then published Latest/non-prerelease.
+Observed latest API and remote tags confirm:
+https://github.com/sawyer-greaves/Lectern/releases/tag/v1.0.1
+v1.0.0 retained at 989defb; v1.0.1 at 3f2bdd9. No visibility change/force push.
+Full release assets retained in dist/v1.0.1 (matching source and install guide).
+Milestone 8 installed/user acceptance and v1.0 release work complete. Known
+deferred checks/limitations remain documented: intermittent drag-outline
+ghosting, diagnostic sample equation-box clipping, upstream installed-WOFF font
+enumeration workaround; no new physical audio/camera/mic/printer or display
+reconfiguration tests. Future regressions should use a fresh disposable project
+and existing approved diagnostic commands; do not broaden sandbox grants.
