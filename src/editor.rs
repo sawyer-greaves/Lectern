@@ -114,20 +114,23 @@ pub fn toggle_format(source: &str, start: usize, end: usize, marker: &str) -> (S
 }
 
 
-/// UI coordinates use the object's center; stored rectangles stay top-left based.
-pub fn fractional_center(rect: crate::model::Rect, size: crate::model::Dimensions) -> [f64; 2] {
-    [(rect.x + rect.width / 2.0) / size.width as f64, (rect.y + rect.height / 2.0) / size.height as f64]
+/// Inspector-only choice; stored rectangles always retain their top-left origin.
+#[derive(Clone,Copy,Debug,Default,PartialEq,Eq)]
+pub enum ReferencePoint {TopLeft,Top,TopRight,Left,#[default] Center,Right,BottomLeft,Bottom,BottomRight}
+impl ReferencePoint {
+    pub const ALL:[Self;9]=[Self::TopLeft,Self::Top,Self::TopRight,Self::Left,Self::Center,Self::Right,Self::BottomLeft,Self::Bottom,Self::BottomRight];
+    pub fn index(self)->usize{Self::ALL.iter().position(|p|*p==self).unwrap()}
+    pub fn factors(self)->[f64;2]{let i=self.index();[(i%3) as f64/2.0,(i/3) as f64/2.0]}
+    pub fn label(self)->&'static str{["Top left","Top center","Top right","Middle left","Center","Middle right","Bottom left","Bottom center","Bottom right"][self.index()]}
 }
-
-/// Only explicitly changed fields are converted, avoiding drift from rounded UI text.
-/// Width/height alone keep the existing top-left, matching canvas resizing.
-pub fn apply_fractional_fields(mut rect: crate::model::Rect, size: crate::model::Dimensions, fields: [Option<f64>; 4]) -> crate::model::Rect {
-    if let Some(width) = fields[2] { rect.width = width; }
-    if let Some(height) = fields[3] { rect.height = height; }
-    if let Some(x) = fields[0] { rect.x = x * size.width as f64 - rect.width / 2.0; }
-    if let Some(y) = fields[1] { rect.y = y * size.height as f64 - rect.height / 2.0; }
-    rect
+pub fn fractional_position(rect:crate::model::Rect,size:crate::model::Dimensions,point:ReferencePoint)->[f64;2]{let [x,y]=point.factors();[(rect.x+rect.width*x)/size.width as f64,(rect.y+rect.height*y)/size.height as f64]}
+/// Only explicitly edited fields are converted; size-only edits retain top-left.
+pub fn apply_reference_fields(mut rect:crate::model::Rect,size:crate::model::Dimensions,point:ReferencePoint,fields:[Option<f64>;4])->crate::model::Rect{
+    if let Some(w)=fields[2]{rect.width=w;}if let Some(h)=fields[3]{rect.height=h;}
+    let [x,y]=point.factors();if let Some(value)=fields[0]{rect.x=value*size.width as f64-rect.width*x;}if let Some(value)=fields[1]{rect.y=value*size.height as f64-rect.height*y;}rect
 }
+pub fn fractional_center(rect:crate::model::Rect,size:crate::model::Dimensions)->[f64;2]{fractional_position(rect,size,ReferencePoint::Center)}
+pub fn apply_fractional_fields(rect:crate::model::Rect,size:crate::model::Dimensions,fields:[Option<f64>;4])->crate::model::Rect{apply_reference_fields(rect,size,ReferencePoint::Center,fields)}
 
 /// Convert a gap between rows into an index after removing the dragged row.
 pub fn reorder_destination(source: usize, boundary: usize, count: usize) -> Option<usize> {

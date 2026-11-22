@@ -130,7 +130,7 @@ impl ProjectWindow {
         clipboard_keys.connect_key_pressed(move |_,key,_,modifiers| {
             let Some(this) = weak.upgrade() else { return glib::Propagation::Proceed; };
             if !modifiers.contains(gtk::gdk::ModifierType::CONTROL_MASK) || modifiers.intersects(gtk::gdk::ModifierType::ALT_MASK | gtk::gdk::ModifierType::SHIFT_MASK) { return glib::Propagation::Proceed; }
-            if this.workspace.borrow().stage.editing.get() || gtk::prelude::RootExt::focus(&this.window).is_some_and(|widget| widget.is::<gtk::Editable>() || widget.is::<gtk::TextView>()) { return glib::Propagation::Proceed; }
+            if this.workspace.borrow().stage.editing.get() || gtk::prelude::RootExt::focus(&this.window).is_some_and(|widget| widget.is::<gtk::Editable>() || widget.is::<gtk::TextView>() || widget.downcast_ref::<gtk::Label>().is_some_and(|label|label.is_selectable())) { return glib::Propagation::Proceed; }
             if key == gtk::gdk::Key::c && this.selected().is_some() { this.copy_object(); glib::Propagation::Stop }
             else if key == gtk::gdk::Key::v { this.paste_object(); glib::Propagation::Stop }
             else { glib::Propagation::Proceed }
@@ -259,6 +259,7 @@ impl ProjectWindow {
         workspace.stage.set_handler(move |request| {
             if let Some(this) = weak.upgrade() { this.editor_request(request); }
         });
+        for(i,button)in workspace.inspector.reference_buttons.iter().enumerate(){let weak=Rc::downgrade(self);button.connect_clicked(move |_|{let Some(this)=weak.upgrade()else{return;};let inspector=this.workspace.borrow().inspector.clone();let old=inspector.reference.get();this.commit_inspector(false);if inspector.pending.get(){for(j,b)in inspector.reference_buttons.iter().enumerate(){b.set_active(j==old.index());}return;}inspector.set_reference(lectern::editor::ReferencePoint::ALL[i]);});}
         for (button, equation) in [(workspace.inspector.add.clone(), false), (workspace.inspector.add_equation.clone(), true)] {
             let weak = Rc::downgrade(self);
             button.connect_clicked(move |_| {
@@ -404,30 +405,23 @@ impl ProjectWindow {
 
     fn refresh_figure_inspector(&self) {
         let Some((_,element)) = self.selected() else { return; };
-        if let Content::InteractiveHtml{asset_id,poster_asset_id}=&element.content{
-            let data=self.deck.borrow();let inspector=self.workspace.borrow().inspector.clone();let names:Vec<_>=[asset_id,poster_asset_id].iter().filter_map(|id|data.assets.iter().find(|a|&a.id==*id)).map(|a|match &a.source{AssetSource::External{path}=>path.clone(),AssetSource::Project{path}=>format!("Project: {path}")}).collect();inspector.figure_source.set_text(&names.join("\nPreview: "));let views=self.figure_links.views.borrow();let errors:Vec<_>=[asset_id,poster_asset_id].iter().filter_map(|id|views.get(*id)).map(|v|v.message.as_str()).filter(|m|!m.is_empty()).collect();inspector.figure_status.set_text(if errors.is_empty(){"Linked HTML + static companion · Interact runs offline · external resources disabled"}else{errors[0]});inspector.fit_figure.set_visible(views.get(poster_asset_id).and_then(|v|v.image.as_ref()).is_some_and(|i|{let r=lectern::figures::fitted_rect(i.width,i.height,element.rect);(r.width-element.rect.width).abs()>0.01||(r.height-element.rect.height).abs()>0.01}));return;
+        let ids=element.content.asset_ids();if ids.is_empty(){return;}
+        let data=self.deck.borrow();let inspector=self.workspace.borrow().inspector.clone();let views=self.figure_links.views.borrow();
+        let mut ready=true;let mut loading=false;let mut details=Vec::new();let mut names=Vec::new();
+        for(id_index,id)in ids.iter().enumerate(){
+            let Some(asset)=data.assets.iter().find(|a|a.id==*id)else{ready=false;continue;};
+            let source=match &asset.source{AssetSource::External{path}=>path.clone(),AssetSource::Project{path}=>format!("Project: {path}")};
+            let view=views.get(*id);let valid=view.is_some_and(|v|v.image.is_some()||(asset.media_type==lectern::model::MediaType::Html&&v.message.is_empty()));ready&=valid;
+            loading|=view.is_none()||view.is_some_and(|v|v.message.starts_with("Loading"));
+            let role=if matches!(element.content,Content::InteractiveHtml{..}){if id_index==0{"HTML"}else{"Preview"}}else{"Source"};
+            let message=if valid{"Linked"}else{view.map(|v|v.message.as_str()).filter(|s|!s.is_empty()).unwrap_or("Loading…")};details.push(format!("{role}\n{source}\n{message}"));
+            names.push(std::path::Path::new(match &asset.source{AssetSource::External{path}|AssetSource::Project{path}=>path}).file_name().and_then(|n|n.to_str()).unwrap_or("Source").to_string());
         }
-        let is_video=matches!(element.content,Content::Video {..});
-        let (Content::Figure {asset_id} | Content::Video {asset_id,..}) = element.content else { return; };
-        let data = self.deck.borrow();
-        let Some(asset) = data.assets.iter().find(|asset| asset.id == asset_id) else { return; };
-        let source = match &asset.source { AssetSource::External {path} => path.clone(), AssetSource::Project {path} => format!("Project: {path}") };
-        let views = self.figure_links.views.borrow();
-        let view = views.get(&asset_id);
-        let message = view.filter(|view| view.image.is_none()).map(|view| view.message.as_str()).unwrap_or("Linked figure · updates automatically");
-        let inspector = self.workspace.borrow().inspector.clone();
-        if is_video {
-            let gif=asset.media_type==lectern::model::MediaType::Gif;
-            inspector.video_loop.set_visible(!gif);inspector.video_muted.set_visible(!gif);
-            inspector.video_hint.set_label(if gif {"GIF preview uses the file's original timing and repeat settings. Thumbnails show its first frame."}else{"Select Preview video on the canvas to play. Thumbnails show the first frame; editing and navigation resume after closing preview."});
-        }
-        inspector.figure_source.set_label(&source); inspector.figure_source.set_tooltip_text(Some(&source));
-        inspector.figure_status.set_label(if is_video && view.is_some_and(|view|view.image.is_some()) {"Linked video · first-frame poster · updates automatically"}else{message});
-        let padded = view.and_then(|view|view.image.as_ref()).is_some_and(|image| {
-            let fitted = lectern::figures::fitted_rect(image.width,image.height,element.rect);
-            (fitted.width-element.rect.width).abs() > 0.01 || (fitted.height-element.rect.height).abs() > 0.01
-        });
-        inspector.fit_figure.set_visible(padded);
+        inspector.figure_source.set_text(&details.join("\n\n"));inspector.source_details.set_tooltip_text(Some(&names.join(" · ")));
+        inspector.figure_status.set_text(if ready{"Linked"}else if loading{"Loading…"}else{"Source unavailable"});
+        inspector.video_hint.set_visible(false);
+        if let Content::Video{asset_id,..}=&element.content{let gif=data.assets.iter().any(|a|a.id==*asset_id&&a.media_type==lectern::model::MediaType::Gif);inspector.video_loop.set_visible(!gif);inspector.video_muted.set_visible(!gif);}
+        let padded=element.content.poster_id().and_then(|id|views.get(id)).and_then(|v|v.image.as_ref()).is_some_and(|image|{let r=lectern::figures::fitted_rect(image.width,image.height,element.rect);(r.width-element.rect.width).abs()>0.01||(r.height-element.rect.height).abs()>0.01});inspector.fit_figure.set_visible(padded);
     }
 
     pub fn figures_busy(&self) -> bool { self.figure_links.is_busy() }
@@ -869,6 +863,7 @@ impl ProjectWindow {
     }
 
     fn replace(self: &Rc<Self>, deck: Deck, location: Option<Location>) {
+        let reference=self.workspace.borrow().inspector.reference.get();
         let positions = { let old = self.workspace.borrow(); (old.root.position(), old.inner.position()) };
         self.window.remove_controller(&*self.keys.borrow());
         let stage = self.workspace.borrow().stage.clone();
@@ -886,6 +881,7 @@ impl ProjectWindow {
         self.rename_folder.set(false);
         for (pane,header) in self.workspace.borrow().panes.iter().zip(&self.headers) { pane.remove(header); }
         let workspace = Workspace::with_stage(self.deck.clone(), Some(stage));
+        workspace.inspector.set_reference(reference);
         for (pane,header) in workspace.panes.iter().zip(&self.headers) { pane.add_top_bar(header); }
         workspace.root.set_position(positions.0);
         workspace.inner.set_position(positions.1);

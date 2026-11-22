@@ -24,7 +24,8 @@ like $x^2$. Arrow into it to edit the LaTeX. Code keeps dollar signs literal.
 
 Drag a selected object or its resize handle. Shift preserves text/equation box
 proportions; figures/videos preserve proportions automatically. Numeric Width and
-Height remain independent. X/Y use the object's fractional center. Objects stay
+Height remain independent. X/Y describe the selected reference point (center
+by default) as slide fractions. Objects stay
 on the slide. Rulers and blue projections help positioning; snapping is not enabled.
 
 Plain arrows nudge a selected object one slide unit. In text/fields they move the
@@ -57,6 +58,23 @@ HTML exports play frozen media; PDF uses still posters.
 Keep linked media available after saving. Save As retains the original sources;
 it does not collect them. External source files are not copied automatically.
 Demo sources live in Lectern's private app-data demo folder, not the source repo.
+
+Create groups Add blank slide, Add Object, Math macros and Sections. Edit starts
+with Slide section, followed by selected-object controls.
+
+## Position and source controls
+
+Choose a corner, edge midpoint or center on the centered Reference point rectangle
+above X/Y. The selected point is highlighted. Switching it changes the displayed
+coordinates without moving the object. X/Y are slide fractions: center 0.5/0.5,
+top-left 0/0 or bottom-right 1/1. Width/Height stay independent and size-only edits
+retain the top-left. Pending valid fields commit before a reference change;
+correct invalid fields before switching. The reference is per-window UI state.
+
+Linked objects show Linked, Loading or Source unavailable. Source details opens
+their full paths and error details; Relink and Fit stay in the main panel. HTML
+lists its source and static preview separately. Presenter notes is a normal
+bottom-bar button, and equation input is labelled LaTeX.
 
 ## Interactive HTML figures
 

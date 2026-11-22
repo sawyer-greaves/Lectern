@@ -3,7 +3,7 @@
 .slides-pane:backdrop { background: @sidebar_backdrop_color; }
 .inspector-pane { background: @sidebar_bg_color; color: @sidebar_fg_color; }
 .inspector-pane:backdrop { background: @sidebar_backdrop_color; }
-.content-pane { background: @window_bg_color; }
+.content-pane { background: @view_bg_color; }
 .lectern-window headerbar, .lectern-window toolbarview > .top-bar { background: transparent; box-shadow: none; border: none; }
 .slides-panel, .inspector-panel { background: transparent; }
 .lectern-window paned.horizontal > separator { min-width: 1px; padding: 0; border: none; box-shadow: none; background: @sidebar_border_color; }
@@ -16,7 +16,8 @@ row:selected .slide-thumbnail { outline: 2px solid @accent_bg_color; outline-off
 .slide-caption { font-size: 11px; margin-top: 7px; }
 .slide-number { font-size: 11px; margin-right: 7px; }
 .stage-area { background: @view_bg_color; }
-.stage-status { font-size: 11px; padding: 8px 18px; border-top: 1px solid alpha(@borders, .55); }
+.stage-status { padding: 8px 18px; border-top: 1px solid alpha(@borders, .55); }
+.stage-status > label { font-size:11px; }
 .inspector-content { padding: 4px 18px 18px; }
 .inspector-placeholder { padding: 24px 4px; }
 .inspector-placeholder label { font-size: 12px; }
@@ -31,3 +32,8 @@ row:selected .slide-thumbnail { outline: 2px solid @accent_bg_color; outline-off
 .presenter-notes { font-size: 20px; }
 
 .presenter-timer { font-size: 24px; font-family: monospace; font-weight: 600; }
+
+.reference-outline { border:1px solid alpha(@window_fg_color,.6); background:alpha(@accent_bg_color,.06); border-radius:2px; }
+.reference-point { min-width:14px; min-height:14px; padding:0; border-radius:50%; border:1px solid alpha(@window_fg_color,.7); background:@view_bg_color; box-shadow:none; }
+.reference-point:checked { background:@accent_bg_color; border-color:@accent_bg_color; }
+.reference-point:focus-visible { outline:2px solid @accent_bg_color; outline-offset:2px; }

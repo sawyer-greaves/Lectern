@@ -4,6 +4,9 @@ use lectern::model::{Content, Dimensions, Element, Rect};
 
 #[derive(Clone)]
 pub struct Inspector {
+    pub reference:Rc<Cell<lectern::editor::ReferencePoint>>,
+    pub reference_buttons:[gtk::ToggleButton;9],
+    current_rect:Rc<Cell<Option<Rect>>>,
     pub alignment: gtk::DropDown,
     pub text_preset:gtk::DropDown,
     pub reset_text_preset:gtk::Button,
@@ -16,6 +19,7 @@ pub struct Inspector {
     pub revision: Rc<Cell<u64>>,
     syncing: Rc<Cell<bool>>,
     pub error: gtk::Label,
+    pub position_error:gtk::Label,
     pub label: gtk::Label,
     pub fields: gtk::Box,
     pub rect: [gtk::SpinButton; 4],
@@ -44,6 +48,7 @@ pub struct Inspector {
     pub video_muted: gtk::CheckButton,
     pub video_hint: gtk::Label,
     pub figure_fields: gtk::Box,
+    pub source_details:gtk::MenuButton,
     pub figure_source: gtk::Label,
     pub figure_status: gtk::Label,
     pub relink: gtk::Button,
@@ -83,13 +88,13 @@ impl Inspector {
         presentation_font.set_level(gtk::FontLevel::Family);
         presentation_font.set_tooltip_text(Some("Default font for text boxes without a font override"));
         root.append(&presentation_font);
-        let macros = gtk::Button::with_label("Math macros…"); root.append(&macros);
+        let macros = gtk::Button::with_label("Math macros…");
         let palette = gtk::Button::with_label("Theme…"); root.append(&palette);
         let template = gtk::Button::with_label("Template & branding…"); root.append(&template);
-        let sections = gtk::Button::with_label("Sections…"); root.append(&sections);
+        let sections = gtk::Button::with_label("Sections…");
         let create_title = gtk::Label::new(Some("Create")); create_title.set_xalign(0.0); create_title.add_css_class("heading"); root.append(&create_title);
         let add_slide = gtk::Button::with_label("Add blank slide"); root.append(&add_slide);
-        let section = gtk::Button::with_label("Slide section…"); root.append(&section);
+        let section = gtk::Button::with_label("Slide section…");
         let chooser = gtk::MenuButton::builder().label("Add Object").build();
         let choices = gtk::Box::new(gtk::Orientation::Vertical, 4);
         let add = gtk::Button::with_label("Text");
@@ -102,21 +107,26 @@ impl Inspector {
             choices.append(button); let menu = popover.downgrade();
             button.connect_clicked(move |_| { if let Some(menu) = menu.upgrade() { menu.popdown(); } });
         }
-        root.append(&chooser);
-        let edit_title = gtk::Label::new(Some("Edit")); edit_title.set_xalign(0.0); edit_title.add_css_class("heading"); root.append(&edit_title);
+        root.append(&chooser);root.append(&macros);root.append(&sections);
+        let edit_title = gtk::Label::new(Some("Edit")); edit_title.set_xalign(0.0); edit_title.add_css_class("heading"); root.append(&edit_title);root.append(&section);
         let selection = gtk::Box::new(gtk::Orientation::Vertical, 0); selection.add_css_class("card");
         let label = gtk::Label::new(Some("Select an object on the slide"));
         label.set_wrap(true); label.set_xalign(0.0); label.add_css_class("heading");
         label.set_margin_start(10); label.set_margin_end(10); label.set_margin_top(10); label.set_margin_bottom(10);
         selection.append(&label); root.append(&selection);
         let fields = gtk::Box::new(gtk::Orientation::Vertical, 8); root.append(&fields);
+        let reference_label=gtk::Label::new(Some("Reference point"));reference_label.set_xalign(0.0);fields.append(&reference_label);
+        let diagram=gtk::Overlay::new();diagram.set_size_request(132,84);diagram.set_halign(gtk::Align::Center);diagram.set_tooltip_text(Some("Choose which point X and Y describe. Changing the reference does not move the object."));
+        let outline=gtk::Box::new(gtk::Orientation::Vertical,0);outline.add_css_class("reference-outline");outline.set_margin_start(22);outline.set_margin_end(22);outline.set_margin_top(14);outline.set_margin_bottom(14);outline.set_can_target(false);diagram.set_child(Some(&outline));
+        let grid=gtk::Grid::new();grid.set_row_homogeneous(true);grid.set_column_homogeneous(true);let reference_buttons=std::array::from_fn(|i|{let point=lectern::editor::ReferencePoint::ALL[i];let button=gtk::ToggleButton::new();button.set_size_request(20,20);button.add_css_class("reference-point");button.set_halign(gtk::Align::Center);button.set_valign(gtk::Align::Center);button.set_focus_on_click(false);button.set_tooltip_text(Some(point.label()));button.update_property(&[gtk::accessible::Property::Label(point.label())]);button.set_active(i==4);grid.attach(&button,(i%3) as i32,(i/3) as i32,1,1);button});diagram.add_overlay(&grid);fields.append(&diagram);
+        let position_error=gtk::Label::new(None);position_error.set_wrap(true);position_error.set_xalign(0.0);position_error.add_css_class("error");position_error.set_visible(false);fields.append(&position_error);
         let rect = std::array::from_fn(|index| {
             let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-            let label = gtk::Label::new(Some(["Center X", "Center Y", "Width", "Height"][index])); label.set_hexpand(true); label.set_xalign(0.0);
+            let label = gtk::Label::new(Some(["X", "Y", "Width", "Height"][index])); label.set_hexpand(true); label.set_xalign(0.0);
             let input = if index < 2 { gtk::SpinButton::with_range(0.0, 1.0, 0.01) }
                 else { gtk::SpinButton::with_range(1.0, 16384.0, 1.0) };
             input.set_digits(if index < 2 { 5 } else { 3 }); input.set_width_chars(8);
-            input.set_tooltip_text(Some(if index < 2 { "Object center as a fraction of the slide: 0.5 is halfway. The whole object must remain on-slide." }
+            input.set_tooltip_text(Some(if index < 2 { "Selected reference point as a fraction of the slide: 0.5 is halfway. The whole object must remain on-slide." }
                 else { "Size in slide units; independent of the position anchor" }));
             row.append(&label); row.append(&input); fields.append(&row); input
         });
@@ -139,7 +149,7 @@ impl Inspector {
         let family = gtk::FontDialogButton::new(Some(gtk::FontDialog::new())); family.set_level(gtk::FontLevel::Family);
         family.set_sensitive(false); text_fields.append(&family);
         let math_fields = gtk::Box::new(gtk::Orientation::Vertical, 8); fields.append(&math_fields);
-        let source_label = gtk::Label::new(Some("Equation · LaTeX source")); source_label.set_xalign(0.0); math_fields.append(&source_label);
+        let source_label = gtk::Label::new(Some("LaTeX")); source_label.set_xalign(0.0); math_fields.append(&source_label);
         let latex = gtk::TextView::new(); latex.set_monospace(true); latex.set_wrap_mode(gtk::WrapMode::WordChar);
         latex.set_tooltip_text(Some("Enter LaTeX without $ delimiters. Changes commit when you leave this field."));
         let source_scroll = gtk::ScrolledWindow::builder().has_frame(true).min_content_height(110).child(&latex).build(); math_fields.append(&source_scroll);
@@ -147,15 +157,16 @@ impl Inspector {
         let panel = gtk::CheckButton::with_label("Background"); math_fields.append(&panel);
         let figure_fields = gtk::Box::new(gtk::Orientation::Vertical, 8); fields.append(&figure_fields);
         let figure_source = gtk::Label::new(None); figure_source.set_wrap(true); figure_source.set_xalign(0.0); figure_source.set_selectable(true);
-        figure_source.set_wrap_mode(gtk::pango::WrapMode::WordChar); figure_fields.append(&figure_source);
+        figure_source.set_wrap_mode(gtk::pango::WrapMode::WordChar);figure_source.set_max_width_chars(45);
+        let source_details=gtk::MenuButton::builder().label("Source details").build();let popover=gtk::Popover::new();let details=gtk::Box::new(gtk::Orientation::Vertical,8);details.set_margin_start(12);details.set_margin_end(12);details.set_margin_top(12);details.set_margin_bottom(12);details.append(&figure_source);popover.set_child(Some(&details));source_details.set_popover(Some(&popover));figure_fields.append(&source_details);
         let figure_status = gtk::Label::new(None); figure_status.set_wrap(true); figure_status.set_xalign(0.0); figure_fields.append(&figure_status);
         let relink = gtk::Button::with_label("Relink…"); figure_fields.append(&relink);
         let fit_figure = gtk::Button::with_label("Fit box to image"); fit_figure.set_visible(false); figure_fields.append(&fit_figure);
         fit_figure.set_tooltip_text(Some("Remove empty space around the image without moving its visible content"));
         let interact_html=gtk::Button::with_label("Interact with HTML");interact_html.set_visible(false);figure_fields.append(&interact_html);
         let video_fields=gtk::Box::new(gtk::Orientation::Vertical,8); fields.append(&video_fields);
-        let video_loop=gtk::CheckButton::with_label("Loop video");video_fields.append(&video_loop);
-        let video_muted=gtk::CheckButton::with_label("Muted");video_fields.append(&video_muted);
+        let video_loop=gtk::CheckButton::with_label("Loop video");video_loop.set_tooltip_text(Some("Repeat playback while the preview is open"));video_fields.append(&video_loop);
+        let video_muted=gtk::CheckButton::with_label("Muted");video_muted.set_tooltip_text(Some("Keep video audio muted"));video_fields.append(&video_muted);
         let video_hint=gtk::Label::new(None);video_hint.set_wrap(true);video_hint.set_xalign(0.0);video_fields.append(&video_hint);
         let appearance = gtk::Box::new(gtk::Orientation::Vertical, 8); fields.append(&appearance);
         let alignment_label = gtk::Label::new(Some("Alignment")); alignment_label.set_xalign(0.0); appearance.append(&alignment_label);
@@ -169,7 +180,7 @@ impl Inspector {
         color.set_tooltip_text(Some("Use #rrggbb for a fixed override, or role:ink / role:accent / another palette role to follow the selected palette."));
         let color_row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         color_row.append(&color_picker); color_row.append(&color); appearance.append(&color_row);
-        let error = gtk::Label::new(None); error.set_wrap(true); error.set_xalign(0.0); error.add_css_class("error"); fields.append(&error);
+        let error=gtk::Label::new(None);error.set_wrap(true);error.set_xalign(0.0);error.add_css_class("error");error.set_visible(false);let position=position_error.downgrade();error.connect_label_notify(move|label|{let message=label.label();let bounds=message.as_str()=="Cannot place object out of bounds";label.set_visible(!message.is_empty()&&!bounds);if let Some(position)=position.upgrade(){position.set_label(if bounds{message.as_str()}else{""});position.set_visible(bounds);}});fields.append(&error);
         let arrange = gtk::Label::new(Some("Arrange")); arrange.set_xalign(0.0); arrange.add_css_class("heading"); fields.append(&arrange);
         let layers = ["Backward", "Forward", "To Back", "To Front"].map(gtk::Button::with_label);
         for (button, hint) in layers.iter().zip(["Move back one object", "Move forward one object", "Send behind all objects", "Bring ahead of all objects"]) {
@@ -186,7 +197,7 @@ impl Inspector {
         }
         for spin in rect.iter().chain(std::iter::once(&font)) { focus_only_scroll(spin); }
         fields.set_visible(false);
-        Self { add_html,interact_html,text_preset,reset_text_preset,reset_style:Rc::new(Cell::new(false)),add_video, video_fields, video_loop, video_muted, video_hint, alignment, dimensions, rect_values: Rc::new(Cell::new([0.0;4])), rect_display: Rc::new(RefCell::new(Default::default())), palette, template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
+        Self { position_error,reference:Rc::new(Cell::new(Default::default())),reference_buttons,current_rect:Rc::new(Cell::new(None)),source_details,add_html,interact_html,text_preset,reset_text_preset,reset_style:Rc::new(Cell::new(false)),add_video, video_fields, video_loop, video_muted, video_hint, alignment, dimensions, rect_values: Rc::new(Cell::new([0.0;4])), rect_display: Rc::new(RefCell::new(Default::default())), palette, template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
     }
     pub fn connect_commits(&self, commit: impl Fn() + 'static) {
         let commit: Rc<dyn Fn()> = Rc::new(commit);
@@ -305,7 +316,7 @@ impl Inspector {
     }
     fn populate(&self, element: Option<&Element>) {
         self.fields.set_visible(element.is_some());
-        let Some(element) = element else { self.label.set_label("Select an object on the slide"); return; };
+        let Some(element) = element else { self.current_rect.set(None);self.label.set_label("Select an object on the slide"); return; };
         self.label.set_label(&format!("Selected: {}", match element.content { Content::Text { .. } => "Text object", Content::Math { .. } => "Equation", Content::Diagram { .. } => "Diagram", Content::Figure { .. } => "Figure", Content::InteractiveHtml{..}=>"Interactive HTML", Content::Video {..} => "Video" }));
         self.sync_rect(element.rect);
         self.text_fields.set_visible(matches!(element.content, Content::Text { .. }));
@@ -333,9 +344,13 @@ impl Inspector {
             if let Ok(rgba) = gtk::gdk::RGBA::parse(&style.color) { self.color_picker.set_rgba(&rgba); }
         }
     }
+    pub fn set_reference(&self,point:lectern::editor::ReferencePoint){
+        self.reference.set(point);for(i,b)in self.reference_buttons.iter().enumerate(){b.set_active(i==point.index());}if let Some(rect)=self.current_rect.get(){self.sync_rect(rect);}
+    }
     pub fn sync_rect(&self, rect: Rect) {
+        self.current_rect.set(Some(rect));
         let old = self.syncing.replace(true);
-        let [x, y] = lectern::editor::fractional_center(rect, self.dimensions);
+        let [x, y] = lectern::editor::fractional_position(rect, self.dimensions,self.reference.get());
         for (input, value) in self.rect.iter().zip([x, y, rect.width, rect.height]) { input.set_value(value); }
         *self.rect_display.borrow_mut() = std::array::from_fn(|i| self.rect[i].text().to_string());
         self.rect_values.set(std::array::from_fn(|i| self.rect[i].value()));
@@ -345,9 +360,12 @@ impl Inspector {
         let mut resync=false;
         let changed: [bool; 4] = std::array::from_fn(|i| self.rect[i].text().as_str() != self.rect_display.borrow()[i] || self.rect[i].value() != self.rect_values.get()[i]);
         let syncing = self.syncing.replace(true);
-        for spin in self.rect.iter().chain(std::iter::once(&self.font)) { spin.update(); }
+        // Do not parse rounded display text for untouched coordinates, especially
+        // after a rejected draft: doing so turns an unchanged edge into drift.
+        for(i,spin)in self.rect.iter().enumerate(){if changed[i]{spin.update();}}
+        self.font.update();
         self.syncing.set(syncing);
-        element.rect = lectern::editor::apply_fractional_fields(element.rect, self.dimensions,
+        element.rect = lectern::editor::apply_reference_fields(element.rect, self.dimensions,self.reference.get(),
             std::array::from_fn(|i| changed[i].then(|| self.rect[i].value())));
         if let Content::Text { text, style } = &mut element.content {
             let buffer = self.text.buffer(); *text = buffer.text(&buffer.start_iter(), &buffer.end_iter(), true).to_string();

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>Lectern podium with contrasting platform edge</title>
+  <defs>
+    <linearGradient id="top" x2="0" y2="1"><stop stop-color="#e5a463"/><stop offset="1" stop-color="#d18b49"/></linearGradient>
+    <linearGradient id="base" x2="0" y2="1"><stop stop-color="#c78045"/><stop offset="1" stop-color="#b96832"/></linearGradient>
+    <linearGradient id="mic" x2="0" y2="1"><stop stop-color="#77767b"/><stop offset="1" stop-color="#5e5c64"/></linearGradient>
+  </defs>
+  <path fill="#8b4c27" d="M34 98h60v8a6 6 0 0 1-6 6H40a6 6 0 0 1-6-6z"/>
+  <rect fill="url(#base)" x="34" y="92" width="60" height="16" rx="6"/>
+  <path fill="#995b30" d="M44 55h40v45H44z"/>
+  <!-- Lighter than the support but darker than the reading surface. -->
+  <path fill="#b7743d" d="M28 41h72v15a6 6 0 0 1-6 6H34a6 6 0 0 1-6-6z"/>
+  <rect fill="url(#top)" x="28" y="22" width="72" height="36" rx="6"/>
+  <ellipse fill="#9a5b2e" cx="64" cy="28" rx="5" ry="2.5"/>
+  <path stroke="#3d3846" stroke-width="3" stroke-linecap="round" d="M64 28V16"/>
+  <rect fill="#3d3846" x="60" y="10" width="8" height="10" rx="4"/>
+  <rect fill="url(#mic)" x="60" y="8" width="8" height="10" rx="4"/>
+  <path stroke="#9a9996" stroke-width="1" stroke-linecap="round" d="M62.5 12h3M62.5 14h3"/>
+</svg>

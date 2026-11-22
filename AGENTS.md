@@ -12,14 +12,18 @@ Read `SPEC.md` before working. It is the authoritative product specification.
   Milestone 7 passed all seven manual checks. The user accepted the importer and
   all design/library/dark-theme/text-style/Help/demo follow-ups on 2026-11-21.
   The user approved presenter mode and the bottom-notes/Present/About/README
-  follow-ups on 2026-11-21. Current work is the second large feature: general
-  self-contained interactive HTML figures, including Plotly/mpld3 JavaScript
-  zoom/pan/tooltips; no live Python/kernel/server. Use linked HTML plus a static
-  companion for editing/thumbnails/PDF, explicit isolated interaction, offline
-  frozen HTML export and presenter integration. Preserve all accepted behavior,
-  private notes and whole-mode Escape. Imported code must never get the editor
-  bridge, parent/private data, local files or network access. Theme/template
-  imports remain data-only. Stop for user acceptance before packaging.
+  follow-ups and interactive HTML on 2026-11-21. Current authorized final polish:
+  centered graphical nine-point position reference selector above X/Y (changing
+  reference does not move/resize objects or add history), normal notes button,
+  exact central header/canvas background match in both appearances, LaTeX label,
+  bounds warning immediately above X/Y,
+  concise linked-source status with in-app source details, Math macros/Sections
+  under Create and Slide section under Edit, and the user-selected
+  assets/icons/candidates/podium-contrasting-edge.svg. Preserve the existing
+  blue-papers-shaded alternative and user's asset bytes. Review basic missing
+  features and suggest them; do not implement unspecified extras. Packaging is
+  still gated on subsequent approval. Preserve all accepted behavior, independent
+  Width/Height, private notes, isolated HTML and whole-mode presentation Escape.
   On 2026-11-21 the user explicitly approved downloading only the three versioned
   JS compatibility inputs in dev/fixtures/interactive-libraries.json into .cache,
   and executing them in the isolated viewer. No package installation or new
@@ -29,7 +33,7 @@ Read `SPEC.md` before working. It is the authoritative product specification.
   remains on hold while these pre-packaging features are implemented/tested.
   Use linked sources consistently with figures, explicit editor preview and stable
   posters; preserve all accepted editing behavior. Stop for user testing/approval
-  before Milestone 8. A selectable position anchor remains future work. Software installation, dependency downloads and
+  before Milestone 8. The position reference selector is now authorized. Software installation, dependency downloads and
   desktop integration still require manual approval; the existing native
   template/editor/figure diagnostics and app-only captures are approved.
 - On 2026-11-21 the user approved the Milestone 7 native export diagnostic,

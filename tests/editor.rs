@@ -273,3 +273,18 @@ fn arrow_nudges_preserve_fractional_geometry_stop_at_bounds_and_support_history(
     assert!(matches!(parse_message(r#"{"session":"check","kind":"nudge","direction":"left"}"#).unwrap().request,Request::Nudge{direction:Left}));
     assert!(parse_message(r#"{"session":"check","kind":"nudge","direction":"diagonal"}"#).is_err());
 }
+
+#[test]
+fn reference_point_coordinates_do_not_change_geometry_and_all_nine_points_position_correctly(){
+    use lectern::editor::{ReferencePoint as P,fractional_position,apply_reference_fields};
+    let size=Dimensions{width:1280,height:720};let r=Rect{x:103.123456789,y:70.234567891,width:400.25,height:200.5};
+    for p in P::ALL{
+        assert_eq!(apply_reference_fields(r,size,p,[None;4]),r);
+        let [fx,fy]=p.factors();let pos=fractional_position(r,size,p);assert_eq!(pos,[(r.x+r.width*fx)/1280.,(r.y+r.height*fy)/720.]);
+        let placed=apply_reference_fields(r,size,p,[Some(0.5),Some(0.5),None,None]);assert_eq!(fractional_position(placed,size,p),[0.5,0.5]);
+        let resized=apply_reference_fields(r,size,p,[None,None,Some(300.),Some(100.)]);assert_eq!((resized.x,resized.y),(r.x,r.y));
+        let both=apply_reference_fields(r,size,p,[Some(0.5),Some(0.5),Some(300.),Some(100.)]);assert_eq!(fractional_position(both,size,p),[0.5,0.5]);
+    }
+    let mut d=Deck::blank();let mut e=lectern::customization::new_element(&d,false);e.rect=apply_reference_fields(r,size,P::TopLeft,[Some(0.),Some(0.),None,None]);let id=e.id.clone();let slide_id=d.slides[0].id.clone();d.apply(Operation::Add{slide_id:slide_id.clone(),element:e}).unwrap();
+    let br=apply_reference_fields(r,size,P::BottomRight,[Some(1.),Some(1.),None,None]);d.apply(Operation::SetRect{slide_id:slide_id.clone(),element_id:id.clone(),rect:br}).unwrap();let before=d.clone();assert!(d.apply(Operation::SetRect{slide_id,element_id:id,rect:apply_reference_fields(r,size,P::Center,[Some(0.),None,None,None])}).is_err());assert_eq!(d,before);
+}

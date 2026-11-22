@@ -1,6 +1,6 @@
 # Academic Presentation App — AI Agent Handoff
 
-**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–7 and presenter mode accepted; small UI follow-ups accepted; interactive HTML authorized; packaging on hold
+**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–7 and presenter mode accepted; small UI follow-ups accepted; interactive HTML accepted; final UI polish authorized; packaging on hold
 
 > **AI agent:** Read this specification before acting. The user is an academic and a first-time app developer. Start with **Milestone 0 only**. Explain changes and request approval before installing software, writing code, or modifying the system. Stop after each milestone for user testing and approval.
 
@@ -663,6 +663,16 @@ placement/hotplug and physical input remain manual acceptance. Update Help/demo,
 project format and acceptance documentation, commit/push focused validated work,
 and stop for Feature 1 testing before proceeding to the next requested feature.
 
+## 34. App icon decision — 2026-11-21
+
+The user selected the speaker-facing podium with a centered microphone as the
+current Lectern app icon: `assets/icons/candidates/podium-contrasting-edge.svg`.
+This final refinement has a darker shaded support and a contrasting front edge.
+Keep `assets/icons/candidates/podium-blue-papers-shaded.svg` as an alternative for a
+possible 1.0 decision. Both are editable scalable SVGs. The icon is a design
+decision only: installation, application identity, a matching symbolic icon and
+packaging integration remain to be handled when packaging is authorized.
+
 ## 35. Presenter UI and repository introduction — 2026-11-21
 
 The user approved presenter mode and requested four small follow-ups before the
@@ -700,3 +710,34 @@ dev/fixtures/interactive-libraries.json, cached only and executed only in isolat
 compatibility previews. Record hashes/results; no installation/integration implied.
 See docs/INTERACTIVE_HTML.md for contract and physical/manual acceptance. Finish
 checks, offline build, docs and focused commit/push, then stop for user testing.
+
+
+## 37. Final inspector and chrome polish — 2026-11-21
+
+The user approved interactive HTML. Before packaging, add a centered graphical
+rectangle above X/Y with selectable corners, edge midpoints and center. Reference
+changes only alter readouts, never object geometry/history; X/Y edits position the
+chosen reference using existing fractional coordinates. Preserve precision,
+Enter/focus-loss commits, immediate steppers, bounds/error and independent sizes.
+Retain the selector through document switches within the window; it is UI state,
+not presentation content. Default to center for accepted behavior compatibility.
+
+Use normal button styling for presenter notes; match the central title/header
+background exactly to the canvas surround in light and dark mode. Use simple
+LaTeX wording. Simplify linked figure/video/HTML inspector status and expose paths/
+detailed errors on demand in a native Source details popover. Keep relink, Fit,
+playback settings and clear error recovery. No new file-manager integration.
+The user's chosen icon is assets/icons/candidates/podium-contrasting-edge.svg;
+preserve it unchanged, retain the shaded blue-papers alternative and use the
+selected resource in About. Desktop installation remains packaging work.
+
+Review basic missing features and give suggestions separately; unspecified
+features are not authorized here. Finish checks/build/docs/focused commits and
+pushes, then stop for user testing before packaging/Milestone 8.
+
+The user additionally requested Math macros and Sections in Create, and Slide
+section in Edit. Keep these slide/deck controls independent of object selection.
+
+The user requested out-of-bounds warnings immediately by the position controls,
+so the bounds warning appears between the reference selector and X/Y. Other
+validation messages retain their existing placement beside appearance fields.

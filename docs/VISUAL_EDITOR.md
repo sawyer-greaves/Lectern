@@ -52,15 +52,27 @@ the selection. Add Object offers Text, Equation and Figure.
 ### Fractional rulers and position
 
 Top and left rulers show fractions of slide width and height, from 0 to 1.
-Center X and Center Y position the object's center: 0.5 / 0.5 centers the object
-on the paper. Enter commits typed values; leaving a field also commits. Steppers
-move by 0.01 of the relevant slide dimension immediately. Fields display five
-decimal places. Width and Height remain independent sizes in slide units;
-changing size alone retains the top-left corner and updates the center readout.
-Unchanged coordinates retain their full saved precision when editing other
-properties. The on-slide bounds rule still applies: setting a positive-size
-object's center to exactly 0 or 1 would place part of it outside the paper and
-shows “Cannot place object out of bounds”. Undo or correct the field to recover.
+The centered **Reference point** rectangle above X/Y has nine clickable points:
+corners, edge midpoints and center. The highlighted point determines which part
+of the object's frame the **X** and **Y** fields describe. Tooltips name each
+point; keyboard Tab and Space can select it. Center is the initial choice.
+Switching the reference changes only the readouts; it does not move/resize the
+object, dirty the project or add an undo step. It stays selected across objects
+and document switches in the same window; it is not saved as deck content.
+
+X/Y are fractions of slide width/height. With Center selected, 0.5 / 0.5 centers
+the object. With Top left, 0 / 0 places its corner at the slide's top left; with
+Bottom right, 1 / 1 places its corner at the bottom right. The whole object must
+stay on-slide. Center at 0 / 0 is invalid and shows “Cannot place object out of bounds”
+immediately above X/Y, below the reference selector.
+
+Enter commits typed values; leaving the field also commits. Steppers move by
+0.01 of the relevant slide dimension immediately. Changing reference first
+commits pending valid values using the old reference; an invalid draft blocks
+the switch until corrected. Fields display five decimal places, while unchanged
+coordinates retain full saved precision. Width/Height remain independent sizes
+in slide units: size-only changes retain the top-left corner and update the
+selected-point readout. Undo/Redo tracks geometry edits, not reference choices.
 
 Select an object to see four solid projection lines for its left/right/top/bottom
 edges and two dashed center projections. Vertical guides reach the top ruler;
@@ -82,7 +94,7 @@ anchor is documented future work.
    frame edges and its center. Drag/resize, including proportional figure resize
    and Shift text/equation resize near slide bounds. Guides should track and
    cancel cleanly with Escape. Deselect: guides disappear, rulers remain.
-3. Type Center X = 0.5 and Center Y = 0.5; expect the object centered after Enter
+3. Select the center reference point and type X = 0.5 and Y = 0.5; expect the object centered after Enter
    or focus loss. Test slow typing and immediate +/- steps of 0.01. Try center 0:
    expect the concise bounds error and unchanged document; correct to recover.
 4. Change Width alone: its top-left stays fixed, height stays unchanged and the
@@ -607,3 +619,45 @@ Notes are native private slide metadata with Apply/Cancel/history/save, never
 canvas objects or export content. Escape ends the entire presentation from
 either view, including during media playback. See [presenter mode](PRESENTER.md)
 for screen selection, timing, privacy, cleanup and eight acceptance exercises.
+
+
+## Source details and final UI checks
+
+Linked figures, videos and HTML show **Linked**, **Loading…** or **Source
+unavailable**. **Source details** reveals the file path(s) and full diagnostics
+without expanding the main inspector. HTML lists both HTML and Preview sources.
+Select/copy paths there; Relink and Fit remain in the main panel. No file manager
+opens. Loop/Muted controls retain explanatory tooltips; longer usage guidance is
+in Help. Equation source is simply labelled **LaTeX**. The bottom Presenter notes
+button uses normal button styling. Central header and stage surround use the same
+GNOME view color; sidebar surfaces remain GNOME sidebar colors.
+
+Before packaging, manually check:
+
+1. Select each reference point on the centered mini rectangle. The object stays
+   still and clean until X/Y are edited. Try top-left 0/0 and bottom-right 1/1,
+   invalid center 0, pending-field switch/correction, keyboard selection, sizes,
+   gestures, Undo/Redo and New/Open. All object types should use the same rule.
+2. Read the LaTeX label; open notes with the clearly styled bottom button.
+3. Inspect the central header/surround in light/dark and active/inactive windows.
+   Their blank backgrounds should match exactly. Check dividers and scroll/focus.
+4. Link/move/restore/relink a figure/video/HTML pair: concise status in the panel,
+   full path/error only in Source details; no lost controls or unwanted selection.
+5. Open About and check the selected podium icon. Installed icon/desktop/portal
+   behavior remains part of future packaging acceptance.
+
+Native generated-data/app-only check (no file manager or hardware access):
+
+```bash
+GDK_BACKEND=x11 G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_FINAL_POLISH=1 ./target/debug/lectern
+```
+
+Expected: FINAL POLISH CHECK PASSED, exit zero. It checks nine-point no-op/history,
+position/bounds/correction, retained reference on document switch, source details,
+source error recovery and actual pixel equality for the two central backgrounds
+in light and dark captures. Failure: retain .cache/final-polish*.log and report
+the failed step; use existing offline build tools without permission changes.
+
+Inspector grouping: Defaults has default font, Theme and Template & branding.
+Create has Add blank slide, Add Object, Math macros and Sections. Edit begins
+with Slide section, followed by the object selection card and its fields.

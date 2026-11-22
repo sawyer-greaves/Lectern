@@ -3418,6 +3418,28 @@ log .cache/presenter-help.log, fixture
 allocation warnings were observed in both logs; neither parent failed.
 `git diff --check` passed. Preparing focused commit and normal origin/main push.
 
+## App icon selection — 2026-11-21
+
+The user selected the speaker-facing oak podium with a centered microphone as
+the current app icon and requested retaining the blue-papers alternative. The
+editable SVGs are `assets/icons/candidates/podium-refined-microphone.svg` and
+`assets/icons/candidates/podium-blue-papers.svg`. Other exploration candidates
+were removed at the user's request. Both designs were rendered with
+`rsvg-convert` and compared visually at 32, 64 and large preview sizes; no app
+installation or packaging integration was performed. A symbolic icon and the
+final application-ID-based installation name remain packaging work.
+
+### Final icon refinement — 2026-11-21
+
+The user selected `assets/icons/candidates/podium-contrasting-edge.svg` as the
+current app icon, superseding the earlier microphone candidate: its darker
+support contrasts with both the base and the lighter front edge of the speaking
+platform. The selected SVG
+remains a design asset pending packaging and symbolic-icon integration.
+The user later requested the same support and edge treatment for the blue-papers
+alternative, then removal of its earlier version. The retained alternative is
+`assets/icons/candidates/podium-blue-papers-shaded.svg`.
+
 ## 2026-11-21 — Presenter access, About and README follow-ups
 
 User approved presenter mode and requested bottom-bar notes access, a GUI Present
@@ -3623,3 +3645,134 @@ succeeded normally (e35ac3e..0ddbe4d). HEAD...origin/main was 0/0. The only
 remaining working-tree changes were pre-existing icon assets and their NOTES/
 SPEC decisions. Recording this result in a log-only checkpoint. Interactive HTML
 is ready for user acceptance; passing diagnostics are not packaging approval.
+
+## 2026-11-21 — Final v1 position/inspector/chrome polish
+
+User approved interactive HTML and requested the final pre-packaging polish:
+variable position reference with X/Y labels, obvious notes button, matching
+central title/stage background in light/dark, basic-feature suggestions, simple
+LaTeX label, concise linked-object status, and selected podium icon. They then
+specified a graphical nine-point rectangle instead of dropdown, centered above
+X/Y in the inspection panel. No clarification is needed; no packaging authorized.
+
+Explained scope/files before edits. Added pure Rust nine-point conversions while
+retaining top-left saved geometry and existing center wrappers. Inspector-only
+reference state updates X/Y without history/model writes, retains selection
+across document switches, and commits pending values using the old reference;
+invalid drafts block switching. Width/Height keep independent top-left behavior.
+Added a centered rectangle with named/keyboard-focusable points, normal bottom
+notes button, shared view background token for central header/canvas, LaTeX label,
+and collapsed Source details with Linked/Loading/Source unavailable states for
+figures/video/HTML. Paths and detailed errors remain selectable in the popover;
+no new file-manager integration. Selected SVG is used as a bundled About picture.
+No project schema, content renderer, export format or imported-script permissions
+changed. Updated user guides and authorization; suggestions remain suggestions.
+
+The pre-existing icon assets and icon decision notes/SPEC were present at start.
+The user now explicitly selected podium-contrasting-edge.svg, so preserve/commit
+these existing design assets and their decision record (including the retained
+blue-papers-shaded alternative), without editing SVG bytes. Recorded hashes:
+- podium-contrasting-edge.svg:
+  54494f006dc86e8c1382bdd323cfc399a8e54795540429f10a45db613fed7b48.
+- podium-blue-papers-shaded.svg:
+  192f93c3e305fed9fcb2ba7acd394eccbf2958b853b05d51b35255f55ef2c436.
+No desktop icon installation or integration is done in this work.
+
+Initial offline Rust tests/build passed. First native polish run caught an exact
+undo discrepancy after rejecting an out-of-bounds draft and switching reference;
+not accepted as passing. Log .cache/final-polish-native.log. Added diagnostic
+expected/actual element output for investigation; repeat results below. Keep all
+accepted focus/scroll/typing/stepper behavior and concise bounds error. Planned
+checks are offline tests/build, native app-only light/dark pixel/capture review,
+editor regression and presenter checks; no installation/download/new integrations.
+
+Investigation: the repeat (.cache/final-polish-native-repeat.log) showed the
+apparent undo failure followed a failed correction, not a spurious reference
+history step. Updating every GtkSpinButton parsed an untouched Y field's rounded
+text after an invalid X draft, introducing a tiny out-of-bounds Y value on the
+next attempt. Inspector now parses only explicitly changed rectangle fields;
+untouched numeric precision survives failed attempts. Added a native assertion
+for valid correction before testing undo. The selector is horizontally centered
+as requested; footer font sizing now applies to labels only so the notes button
+uses the same normal native font/style as other buttons.
+
+Native repeat passed the reference/precision/history/source and color checks:
+.cache/final-polish-native-complete.log, fixture
+.cache/final-polish-1fef0c34-3955-40dc-a819-388bd05c17a3. Exact sampled RGB:
+light [255,255,255], dark [29,29,32]. Reviewed captures: nine points lie on the
+rectangle's corners/midpoints/center and the rectangle is centered in the panel.
+Notes is a normal distinct native button. Found the About Picture expanded too
+large, so replaced it with a fixed-size native Image; source popup capture now
+scrolls its button into view, and stage captures warm a WebKit frame after theme
+changes. Added selectable-label clipboard routing so Ctrl+C in Source details
+copies text instead of the selected object; approved diagnostic checks path copy.
+The final visual repeat passed (.cache/final-polish-native-final.log), fixture
+.cache/final-polish-50f17ff1-d209-42f8-a5c1-21b0ae2bd96b.
+
+User then requested Math macros and Sections in Create, and Slide section in Edit.
+Moved those existing widgets without changing behavior or selection requirements;
+added a native grouping assertion and updated the guide. Rebuild/captures follow.
+
+The user additionally requested moving bounds feedback next to position fields.
+Added a bounds-only inline label immediately above X/Y; the existing validation
+label still handles other errors near appearance fields. Both use the same
+validated error text and pending-value behavior. Native checks assert placement
+and capture the visible warning. A temporary GString borrow in the binding failed
+compilation with E0716, corrected by retaining the returned message for the call.
+The final compile/tests below passed. No failed build is claimed as successful.
+
+Final observed checks (stable binary, no concurrent rebuild):
+- `bash dev/cargo.sh test --locked`: 96 Rust tests passed, no warnings, including
+  all nine reference conversions, precise no-ops, combined position/size changes,
+  edge placement, atomic bounds rejection and existing persistence/history tests.
+  `bash dev/cargo.sh build --locked`: passed warning-free/offline using the
+  existing localhost/lectern-dev:video image. Logs .cache/final-polish-tests.log
+  and final-polish-build.log.
+- `node --test dev/tests/inline-editor.test.cjs dev/tests/math.test.cjs dev/tests/interactive.test.cjs`:
+  all 12 passed (.cache/final-polish-js.log).
+- `GDK_BACKEND=x11 G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_FINAL_POLISH=1 ./target/debug/lectern`:
+  passed, parent exit zero. Log .cache/final-polish-bounds.log; fixture
+  .cache/final-polish-18bca7e1-2ff4-4e14-8693-18b379f95341. Covers grouping,
+  nine reference choices without model/history edits, corner bounds, invalid
+  draft blocking, correction/exact Undo/Redo, document-switch retention, source
+  details/error/restore and approved test clipboard path-copy, theme pixel match,
+  selected icon and directly captured source popover (separate native surface).
+- Exact sampled central header/surround RGB: light [255,255,255], dark [29,29,32].
+  Reviewed final-polish-light/dark.png (figure visible after warming the frame),
+  polish-about-icon.png (80px icon), polish-source-popover.png (full selectable
+  path/status), and polish-bounds-warning.png (concise red error directly above
+  X/Y). All captures are app-only under .cache/screenshots.
+- Earlier editor check (.cache/final-polish-editor.log) stalled at prepared=false
+  during thumbnail preparation. The repeat (.cache/final-polish-editor-repeat.log)
+  passed clipboard/Arrange/properties/gestures/add-slide but failed with OS error
+  2 during later checks. Rebuilds were occurring while those diagnostics ran;
+  replacing a running binary can invalidate its current_exe fresh-reopen path.
+  Those are failures, not accepted clean runs. Repeated sequentially after all
+  rebuilds completed to avoid that confounder; no production preview code changed.
+- `GDK_BACKEND=x11 G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 LECTERN_VERIFY_EDITOR_ONLY=1 ./target/debug/lectern`:
+  passed in the final sequential run, parent exit zero, including clipboard,
+  typed/step properties, gestures, Arrange, direct text/task editing, add-slide,
+  cross-slide history, thumbnail refresh and fresh-process reopen. Log
+  .cache/final-polish-editor-clean.log; fixture
+  .cache/milestone3-check-cf871724-218b-4b50-ae41-455d8ba41166.
+- `GDK_BACKEND=x11 G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_PRESENTER=1 ./target/debug/lectern`:
+  passed, parent exit zero (.cache/final-polish-presenter.log); fixture
+  .cache/presenter-check-3ffb65dd-b505-4284-acf5-e83dc4ad2e55. Covers bottom notes,
+  Present routes, notes privacy/history, timer, next preview, muted video Escape,
+  audience close and HTML/PDF generation. No physical printer/audio/camera/mic.
+
+Basic-feature review: Left/Center/Right alignment already exists for Text and
+Equation. Suggested small optional follow-ups are Ctrl+D duplicate object and
+align-selected-object-to-slide edge/center buttons (move the entire object,
+not its text). The user asked what those mean; explained in chat. These remain
+suggestions, not implementations/authorization. Numeric reference positioning
+already permits exact edge/center placement.
+
+Manual acceptance: five final exercises in docs/VISUAL_EDITOR.md cover real
+mouse/keyboard reference and pending-field behavior, notes/LaTeX/grouping,
+light/dark active/backdrop colors, all linked-source types/details/relink and the
+chosen icon. Confirm bounds messages are visible while editing X/Y. Automated
+checks do not establish all physical input/display behavior. Stop for user testing
+before packaging; the parallel tools-preparation work is preserved in its own
+checkpoint c52ce6d and was not performed by this polish task. No installs,
+downloads, app packaging, desktop icon installation or cleanup removal here.
