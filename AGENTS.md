@@ -8,12 +8,18 @@ Read `SPEC.md` before working. It is the authoritative product specification.
   including borderless rulers, thumbnail drag/menu actions and text/math alignment.
   Video objects passed all six manual tests and are accepted. Selected-object
   arrow nudging, removing thumbnail captions/Inspector heading, and focus-only
-  numeric wheel adjustment are authorized before Milestone 7. Use linked sources consistently with
-  figures, explicit editor preview and stable posters; preserve all accepted
-  editing behavior. Milestone 7 is not authorized. A selectable position
-  anchor remains future work. Software installation, dependency downloads and
+  numeric wheel adjustment passed all four manual tests and are accepted.
+  Milestone 7 HTML/PDF export and inspector Escape/blank-area focus release are
+  implemented and ready for manual testing under the user’s authorization.
+  Use linked sources consistently with figures, explicit editor preview and stable
+  posters; preserve all accepted editing behavior. Stop for user testing/approval
+  before Milestone 8. A selectable position anchor remains future work. Software installation, dependency downloads and
   desktop integration still require manual approval; the existing native
   template/editor/figure diagnostics and app-only captures are approved.
+- On 2026-11-21 the user approved the Milestone 7 native export diagnostic,
+  including the existing desktop connection, WebKit Print to File, generated
+  projects/HTML/PDF under .cache, app-only captures and muted exported-media
+  checks. No physical printer, network disconnection or sound/camera/mic test.
 - On 2026-11-21 the user explicitly approved building dev/Media.Containerfile
   as localhost/lectern-dev:video with container-only codec downloads, and running
   LECTERN_VERIFY_VIDEO muted native checks with generated media, app-only captures

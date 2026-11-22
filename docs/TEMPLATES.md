@@ -33,7 +33,7 @@ use concise labels and a practical number of sections for legibility.
 The default theme supplies colors and fonts; template settings supply shared
 branding/layout; slide elements remain independent content. All data uses existing
 schema-2 fields. No rendered HTML or logo pixels are persisted. Frozen HTML/PDF
-export is Milestone 7 and has not been implemented here.
+export is documented in [export](EXPORT.md), using the same derived decorations.
 
 ## Manual acceptance tests
 

@@ -1,7 +1,7 @@
 # Visual editor and mathematics
 
 Milestones 0–6, video and previous refinements are accepted on 2026-11-21.
-Keyboard/sidebar refinements await manual testing; Milestone 7 remains unauthorized.
+Keyboard/sidebar refinements are accepted; Milestone 7 export is authorized.
 
 Build/test in the existing offline rootless development image:
 
@@ -534,3 +534,6 @@ Expected: INPUT CHECK PASSED, EDITOR CHECK PASSED and exit zero. It checks nativ
 and canvas arrows, history, deselected navigation, numeric focus/controller phases
 and sidebar chrome, with an app-only capture. Physical wheel/trackpad scrolling
 still needs the manual exercise above.
+
+Inspector Escape/blank-area focus release accompanies Milestone 7. See
+[export and focus acceptance](EXPORT.md) for behavior and manual tests.

@@ -3,6 +3,8 @@ use adw::{gio, gtk};
 use std::{cell::{Cell, RefCell}, rc::Rc};
 
 mod stage;
+mod export_ui;
+mod export_verification;
 mod inspector;
 mod template_ui;
 mod project_ui;
@@ -69,7 +71,8 @@ fn main() -> adw::glib::ExitCode {
             lectern::project::load(std::path::Path::new(&path)).expect("Load verification project"));
         let controller = project_ui::ProjectWindow::new(app, initial);
         if verify {
-            if std::env::var_os("LECTERN_VERIFY_VIDEO").is_some() { video_verification::run(&controller,check_result.clone()); }
+            if std::env::var_os("LECTERN_VERIFY_EXPORT").is_some() { export_verification::run(&controller,check_result.clone()); }
+            else if std::env::var_os("LECTERN_VERIFY_VIDEO").is_some() { video_verification::run(&controller,check_result.clone()); }
             else if std::env::var_os("LECTERN_VERIFY_TEMPLATES").is_some() {
                 template_ui::verify(&controller, check_result.clone());
             } else if std::env::var_os("LECTERN_VERIFY_FIGURES").is_some() || std::env::var_os("LECTERN_VERIFY_FIGURES_REOPEN").is_some() {

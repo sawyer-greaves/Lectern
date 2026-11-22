@@ -2753,3 +2753,177 @@ No cleanup/container isolation rerun was needed: tooling, mounts and dependencie
 are unchanged. Existing isolation evidence and all prior accepted video behavior
 remain recorded above. Ready to commit/push normally; manual acceptance of these
 four new exercises remains pending before any Milestone 7 work.
+
+## 2026-11-21 — Milestone 7 authorized; export implementation
+
+The user passed all four keyboard/sidebar manual tests and accepted refinements.
+They authorized Milestone 7 and requested inspector Escape/blank-area focus release.
+Read AGENTS.md, SPEC.md, NOTES.md and relevant visual editor, project format,
+template, figure and video documentation. Initial tree clean at 3c2a28c. Explained
+scope/intended files before edits; updated authorization (SPEC section 29).
+Milestone 8 remains unauthorized. Existing desktop-chat/rootless media image,
+offline builds and focused commit/normal push workflow continue. No downloads,
+dependencies, host installation or broader mounts introduced.
+
+Implemented inspector root focus target and Escape/blank-hit handlers. Existing
+focus-loss commits apply typed changes without losing selected-object identity;
+interactive children retain clicks. Extended the approved INPUT diagnostic for
+both actions and typed commits/undo.
+
+Milestone 7 work in progress: shared renderer slide_body, frozen bounded asset
+snapshot, original raster bytes, native Cairo-generated vector SVG from linked
+SVG/single-page PDF (no imported DOM/scripts), portable installed font faces and
+glyph fallbacks, embedded KaTeX assets, independent offline HTML viewer/runtime,
+and native ephemeral WebKit Print to File with exact 16:9 pagination validation.
+Separate HTML/PDF export menu actions; no schema or stored HTML change. Destination
+revision checks and same-folder temporary writes preserve prior outputs on error.
+Source/project paths are blocked as destinations. Sources do not enter HTML.
+Own generated temporary files are cleaned, never user source files.
+
+New intended files include src/export.rs, export_fonts.rs, export_vector.rs,
+export_ui.rs, export_verification.rs, assets/export/export.css/js, tests/export.rs
+and docs/EXPORT.md; existing renderer/controller/inspector/resources/tests/docs
+updated as needed. Read PDF skill for render-and-inspect QA; existing bundled
+Poppler pdfinfo/pdftoppm available, no installation required. This app's WebKit
+printing is used for layout consistency, rather than drawing slide text separately.
+
+Observed failures/fixes so far:
+- Initial compile failed on ambiguous File.by_ref (Read and Write both imported);
+  made Read::by_ref explicit. Corrected an export match arm to consume its Result.
+- First export tests: 2 passed, 1 failed because replacing .woff names also matched
+  the .woff2 prefix. Replaced whole url(fonts/name) tokens instead; all three focused
+  export tests passed offline, including frozen-source independence, vector paths,
+  font data, geometry, missing sources, output conflict and symlink rejection.
+- Generated diagnostic SVG raw string ended at a hex fill color; fixed its raw
+  delimiter. Removed unused diagnostic imports after observing compiler warnings.
+- Warning-free offline builds passed before initial native export run. Added the
+  explicit WebKit print-backgrounds setting during review; native PDF appearance
+  still needs inspection before any success claim.
+- `node --check assets/export/export.js` and `git diff --check` passed.
+
+The user explicitly approved the prepared new native diagnostic:
+`G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EXPORT=1 ./target/debug/lectern`.
+Approval covers existing desktop connection plus WebKit Print to File, generated
+five-slide project/HTML/PDF under .cache/export-check-*, app-only captures and muted
+exported-media checks. No physical printer, network disconnection, sound output,
+camera or microphone. Recorded in AGENTS.md. Running that check now; no export
+pagination, native output or appearance success claimed yet.
+Primary API references consulted:
+https://webkitgtk.org/reference/webkit2gtk/2.25.4/WebKitPrintOperation.html
+https://gnome.pages.gitlab.gnome.org/librsvg/Rsvg-2.0/method.Handle.render_document.html
+https://fontconfig.pages.freedesktop.org/fontconfig/fontconfig-devel/
+
+Native export progress:
+- First run stopped generating JPEG: the native encoder rejected RGBA8. Changed
+  that generated fixture to RGB; this was diagnostic setup, not import/export I/O.
+- Next native run passed HTML/PDF creation and independent Poppler pagination:
+  five pages, each 960×540 points (16:9), unchanged deck. Fixture:
+  .cache/export-check-77fc6c20-b09a-4663-be51-888e18a2b037.
+- Ran `pdfinfo`, `pdffonts`, `pdftotext -layout` and
+  `pdftoppm -scale-to 1400 -png` against its presentation.pdf. Observed 5 pages,
+  correct dimensions, embedded subset fonts, searchable/extracted slide text,
+  no PDF JavaScript. Poppler emitted repeated 'Bad bounding box in Type 3 glyph'
+  warnings from WebKit/Skia's glyph output. Rendered all five pages and visually
+  reviewed them: equations, vectors, raster figures, PDF figure, posters, branding,
+  section highlighting and numbering present with no visible glyph defect.
+  Retain this backend quirk in verification; do not call these commands warning-free.
+- Extended native verification to reopen the actual file:// HTML in a fresh
+  ephemeral view, check navigation, app-only captures, muted MP4/WebM decoded frame
+  pixels and real GIF frame changes. It first failed its synthetic navigation
+  because a dispatched document-target event has no Element.closest method.
+  Hardened the viewer target check and dispatch from body as real keys do.
+- Full offline suite passed 66 Rust tests. JS source syntax and existing ten
+  JavaScript tests passed. Subsequent font/paper/source-alias refinements are
+  being rebuilt/rechecked before the final result is recorded.
+
+Native results after viewer correction:
+- Extended export diagnostic passed exit zero. Fixture:
+  .cache/export-check-8de19ea9-069f-44ef-aec4-fdfe3896910b.
+  It reopened the actual standalone file:// HTML, checked navigation and absent
+  editor DOM, captured slides 1/4/5, verified muted WebM/MP4 playback plus decoded
+  bright fixture pixels, and verified real GIF rendered-frame changes and cleanup.
+  Reviewed all three captures: frozen math/fonts, vector/raster figures, shared
+  branding/roadmap and media posters present. Adjusted toolbar opacity to hide it
+  until bottom-center hover or keyboard focus, keeping footers unobstructed.
+- Copied presentation.html/pdf into .cache/export-portable-8de19ea9 and renamed
+  only the generated fixture's sources/ to sources-away/. While original source
+  paths were unavailable, fresh-process command passed exit zero:
+  `G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EXPORT=1 LECTERN_VERIFY_EXPORT_REOPEN='/home/sawyer-greaves/repos/Lectern/.cache/export-portable-8de19ea9/presentation.html' ./target/debug/lectern`.
+  This included frozen-media decoded pixels/GIF animation, navigation/fonts/math.
+  Moved PDF still reports five 960×540pt pages and renders independently; Poppler
+  glyph warnings persist as noted. Restored only that generated source directory
+  afterward so the saved diagnostic project remains useful. No network setting
+  was changed; explicit network-disconnected browser testing remains manual.
+- Approved editor INPUT diagnostic passed exit zero with new Escape and blank-area
+  callbacks. Both committed different typed center fractions, moved focus to the
+  inspector root, retained selected identity and supported undo; existing native/
+  canvas arrows, focus-only spin wheel phases and sidebar checks also passed.
+- Added further native error checks for linked-PDF source destination aliases and
+  invalid equations, plus a fourth Rust export test for unavailable fonts, literal
+  untrusted titles and rendered glyph/font embedding coverage. Final checks follow.
+
+Final review and regression results:
+- Four export tests plus the previous suite: 67 Rust tests passed offline. Tests
+  cover frozen source independence, original raster resolution, vector paths,
+  fonts/glyphs and unavailable fonts, literal untrusted titles, media embedding,
+  output conflicts/symlinks and preserving literal internal-looking URL text.
+  Embedding now targets image src attributes, never rewrites arbitrary slide text.
+- Final native export run passed all success and error checks, including resource
+  auditing (only initial document/data/blob), invalid-math rejection, linked-PDF
+  destination alias rejection and preserved prior PDF output. Fixture:
+  .cache/export-check-e4329093-889f-4fea-a6c9-f82d2dc88331.
+- Re-ran pdfinfo and rendered all five pages for that fixture. All five PNG hashes
+  exactly match the previously visually reviewed page images. `pdfimages -list`
+  lists only two original raster figures and three video/GIF stills; SVG/PDF
+  figures and shared logos remain vector content, not rasterized slide pictures.
+- Native editor-only regression passed exit zero after the shared-renderer change,
+  including property commits/steppers, clipboard, Arrange/history, Shift gestures
+  at bounds, selection, direct editing, bridge validation and fresh-process reopen.
+  Fixture .cache/milestone3-check-f69f1f60-84f2-4bd1-ac8f-1b605d21b1a8.
+- Native math regression passed exit zero: equation insert/edit, inline active
+  spans, local errors/recovery, macros, clipboard/history and save/reopen. Fixtures
+  .cache/milestone4-check-522d6126-988c-4ee2-a71a-6db155e0b6da and
+  .cache/milestone4-invalid-c7b4bc93-932e-4849-b7c1-c02807b82847.
+- Source-path errors now name the source file; invalid pending inspector drafts
+  block export, and focusable/interactive inspector children retain clicks.
+  PDF figures use the same native page appearance renderer as editor previews.
+- Frozen snapshots expose read-only deck access. Combined encoded vector/media
+  budget is 192 MiB, without retaining duplicate preview PNG buffers; documented
+  alongside 128 MiB input / 64 MiB font CSS / 256 MiB final HTML limits.
+- Existing native runtimes only: Fontconfig/librsvg/Cairo/Poppler were already
+  present in the image and host. No installation, dependency, cleanup-removal
+  list, mount or network-policy change. Future packaging declarations remain M8.
+
+Building the final attribute-embedding revision and repeating approved focused
+export/input checks before commit. Manual Milestone 7 acceptance remains pending;
+docs/EXPORT.md has seven detailed exercises including network-disconnected fresh
+browser/PDF viewing. Do not begin Milestone 8 without user approval.
+
+Final build/checkpoint verification completed:
+- `bash dev/cargo.sh test --locked`: all 67 tests passed on final source.
+- `bash dev/cargo.sh build --locked`: warning-free offline build passed.
+- Final approved export diagnostic passed exit zero; final fixture:
+  .cache/export-check-22c83e18-19e2-4d18-9597-6c1013077e83.
+  Includes actual file reopening, navigation, no external resource requests,
+  muted frozen WebM/MP4 frames, GIF animation, cleanup and error checks.
+- Repeated native INPUT check on final build passed exit zero, including Escape/
+  blank-area commits/undo, focus and selected-object retention, numeric wheel
+  gating and native/canvas arrow behavior. Both focus release modes were observed.
+- Repeated `node --test dev/tests/inline-editor.test.cjs dev/tests/math.test.cjs`
+  passed its ten tests/two file suites. JS syntax and `git diff --check` passed.
+- Final PDF again has five 960×540pt pages. Final page PNGs 1/2/3/5 match prior
+  reviewed images exactly. Page 4 changed after aligning linked-PDF appearance
+  rendering with the editor; viewed that final page separately and confirmed
+  its raster/SVG/portrait PDF figures and branding are correct. Viewed final HTML
+  slide 1 capture: portable font/math layout and unobstructed footer are correct.
+  Poppler's documented Type 3 glyph-box warnings remain, without an observed
+  visual glyph defect. Physical viewer/offline acceptance remains for the user.
+
+All Milestone 7 implementation work is ready for manual testing. Seven acceptance
+exercises are in docs/EXPORT.md; retain failed files/logs for diagnosis. Installation,
+mount/network policies and cleanup tooling are unchanged, so no new isolation or
+cleanup-removal changes were introduced. Stop before Milestone 8 packaging.
+
+Focused inspector checkpoint committed as a87abf7. The remaining export feature,
+regression evidence and authorization documentation are being committed as the
+Milestone 7 checkpoint, followed by a normal origin/main push. No releases.

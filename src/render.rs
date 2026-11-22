@@ -97,6 +97,12 @@ pub fn document(deck: &Deck, index: usize) -> Option<String> {
 }
 
 pub fn document_with_figures(deck: &Deck, index: usize, figures: &crate::figures::Views) -> Option<String> {
+    let body=slide_body(deck,index,figures)?;
+    Some(include_str!("../assets/stage/index.html").replace("{{content}}", &body))
+}
+
+/// Shared content renderer for the editor and frozen exports.
+pub fn slide_body(deck: &Deck, index: usize, figures: &crate::figures::Views) -> Option<String> {
     deck.validate().ok()?;
     let slide = deck.slides.get(index)?;
     let macros = escape(&serde_json::to_string(&deck.math_macros).ok()?);
@@ -172,7 +178,7 @@ pub fn document_with_figures(deck: &Deck, index: usize, figures: &crate::figures
         body.push_str("</div>");
     }
     body.push_str("</article>");
-    Some(include_str!("../assets/stage/index.html").replace("{{content}}", &body))
+    Some(body)
 }
 
 #[cfg(test)]

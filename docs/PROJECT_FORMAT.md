@@ -157,3 +157,7 @@ reject video types safely. Figure objects and logos remain static formats.
 Only linked metadata, geometry and settings persist. Posters, active playback,
 blob URLs and imported bytes do not. Relative/absolute link rules match figures,
 including Save As/history rebasing and rename behavior. See [video](VIDEO.md).
+
+Milestone 7 exports are derived standalone files, separate from project persistence.
+No rendered HTML, frozen bytes or export progress is saved into deck.json. See
+[export](EXPORT.md) for snapshot/font behavior and output limits.

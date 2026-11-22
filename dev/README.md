@@ -504,3 +504,16 @@ The build installed 61 container packages with zero upgrades/removals. Strict
 H.264 MP4 poster decoding passed in that image, alongside GIF/WebM. Isolation
 checks passed with the same narrow mounts, non-root identity and offline policy.
 No host packages or Rust dependencies were added.
+
+
+## Milestone 7 exports
+
+The existing verified video image builds exports offline; no packages or Cargo
+crates were added. Export uses pre-existing Fontconfig, librsvg, Cairo SVG and
+Poppler runtimes, plus the existing WebKit/GTK Print to File support. Future
+packaging must declare these runtimes; they remain excluded from host cleanup.
+No host font installation or desktop/printer settings changes are required.
+See [export workflow and acceptance](../docs/EXPORT.md). The user approved native
+export diagnostics including file printing, generated .cache fixtures, app-only
+captures and muted local media. Physical printers and sound-output checks were
+not requested. Normal build/test commands remain unchanged.

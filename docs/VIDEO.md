@@ -47,8 +47,8 @@ URLs. Remote connections, camera/microphone access and imported scripts remain
 disabled. A project can reference external local media, just as it can reference
 external figures. This does not establish future Flatpak portal access.
 
-For Milestone 7, standalone HTML will need frozen playable media snapshots, and
-PDF will use still posters. That export work has not begun. No autoplay setting
+Milestone 7 standalone HTML embeds frozen playable media snapshots; PDF uses
+still posters. See [export](EXPORT.md) for portable output and acceptance. No autoplay setting
 is exposed yet; editor preview always starts explicitly.
 
 ## Manual acceptance

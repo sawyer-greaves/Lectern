@@ -1,6 +1,6 @@
 # Academic Presentation App — AI Agent Handoff
 
-**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–6 and refinements accepted; video accepted; keyboard/sidebar refinements authorized
+**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–6 and refinements accepted; all refinements accepted; Milestone 7 ready for testing
 
 > **AI agent:** Read this specification before acting. The user is an academic and a first-time app developer. Start with **Milestone 0 only**. Explain changes and request approval before installing software, writing code, or modifying the system. Stop after each milestone for user testing and approval.
 
@@ -545,3 +545,21 @@ and the redundant Inspector heading. Numeric wheel increments require field focu
 unfocused wheel events should scroll the panel. Preserve Enter/focus-loss commits,
 immediate numeric steppers, selection, history and all accepted behavior.
 Milestone 7 remains unauthorized; stop for manual testing/approval after these fixes.
+
+
+## 29. Milestone 7 authorization — 2026-11-21
+
+The user passed all four keyboard/sidebar manual checks and approved the refinements.
+They explicitly authorized Milestone 7 HTML/PDF export, superseding earlier stops.
+Also allow Escape or clicking a blank inspector area to leave the editing field,
+using its existing focus-loss commit behavior without deselecting the object.
+Preserve all accepted editor/media/template behavior and desktop-chat/rootless-
+container workflow. Use one frozen validated deck/asset/font snapshot for both
+standalone offline HTML and 16:9 PDF. HTML supports navigation and frozen playable
+video/GIF; PDF uses still posters. Include offline KaTeX/macros, branding/roadmap,
+fonts and vector-quality static figures; no editor chrome or persisted HTML.
+Export must not mutate project/history/live links. Surface missing sources,
+invalid math, unavailable/non-embeddable fonts and output conflicts usefully.
+Installation/downloads/new desktop integrations still need manual approval.
+Continue focused commits and normal pushes. Stop for testing/approval before
+Milestone 8; packaging and later features are outside this work.

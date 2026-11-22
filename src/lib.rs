@@ -7,3 +7,7 @@ pub mod object_clipboard;
 pub mod figures;
 mod pdf_figure;
 pub mod video;
+
+pub mod export;
+mod export_fonts;
+pub mod export_vector;

@@ -5,7 +5,7 @@ use lectern::{object_clipboard::{self, ObjectCopy}, editor::{History, Request}, 
 use crate::workspace::Workspace;
 use webkit6::prelude::WebViewExt;
 
-enum Command { New, Open, Save, SaveAs, Rename, Close, OpenPath(PathBuf) }
+enum Command { New, Open, Save, SaveAs, Rename, Close, OpenPath(PathBuf), Export(bool) }
 
 pub struct ProjectWindow {
     pub window: adw::ApplicationWindow,
@@ -70,6 +70,8 @@ impl ProjectWindow {
         menu.append(Some("Paste Object"), Some("win.paste-object"));
         menu.append(Some("Save As…"), Some("win.save-as"));
         menu.append(Some("Rename Presentation…"), Some("win.rename"));
+        menu.append(Some("Export HTML…"), Some("win.export-html"));
+        menu.append(Some("Export PDF…"), Some("win.export-pdf"));
         let more = gtk::MenuButton::builder().icon_name("open-menu-symbolic").menu_model(&menu).build();
         more.set_tooltip_text(Some("Presentation menu"));
         headers[2].pack_end(&more);
@@ -88,13 +90,13 @@ impl ProjectWindow {
             title, content, headers, keys: RefCell::new(keys), actions: RefCell::new(Vec::new()),
             saved, history: RefCell::new(History::default()), text_session: RefCell::new(None), dirty: Cell::new(false), rename_folder: Cell::new(false), busy: Cell::new(false), allow_close: Cell::new(false), figure_links, clipboard_busy: Cell::new(false), last_paste: RefCell::new(Vec::new()), paste_serial: Cell::new(0) });
         for (name, accelerator) in [("new", "<Control>n"), ("open", "<Control>o"), ("save", "<Control>s"),
-            ("save-as", "<Control><Shift>s"), ("rename", "F2")] {
+            ("save-as", "<Control><Shift>s"), ("rename", "F2"), ("export-html", "<Control><Alt>h"), ("export-pdf", "<Control><Alt>p")] {
             let action = gio::SimpleAction::new(name, None);
             let weak = Rc::downgrade(&this);
             action.connect_activate(move |_, _| {
                 if let Some(this) = weak.upgrade() {
                     let command = match name { "new" => Command::New, "open" => Command::Open,
-                        "save" => Command::Save, "save-as" => Command::SaveAs, _ => Command::Rename };
+                        "save" => Command::Save, "save-as" => Command::SaveAs, "export-html"=>Command::Export(false), "export-pdf"=>Command::Export(true), _ => Command::Rename };
                     this.start(command);
                 }
             });
@@ -870,9 +872,9 @@ impl ProjectWindow {
         }
         if self.busy.replace(true) { return; }
         self.refresh();
-        let this = self.clone();
+        let this = self.clone();let exporting=matches!(command,Command::Export(_));
         glib::spawn_future_local(async move {
-            if let Err(error) = this.execute(command).await { this.message("Project operation failed", &error).await; }
+            if let Err(error) = this.execute(command).await { this.message(if exporting {"Export failed"}else{"Project operation failed"}, &error).await; }
             this.busy.set(false);
             this.refresh();
         });
@@ -910,6 +912,40 @@ impl ProjectWindow {
             Err(error) if error.matches(gtk::DialogError::Dismissed) || error.matches(gtk::DialogError::Cancelled) => Ok(None),
             Err(error) => Err(format!("Could not choose a project folder: {error}")),
         }
+    }
+
+    async fn export_choose(self:&Rc<Self>,pdf:bool)->Result<(),String>{
+        let extension=if pdf {"pdf"}else{"html"};let filter=gtk::FileFilter::new();filter.set_name(Some(if pdf {"PDF presentation"}else{"Standalone HTML presentation"}));filter.add_suffix(extension);
+        let filters=gio::ListStore::new::<gtk::FileFilter>();filters.append(&filter);
+        let suggested:String=self.deck.borrow().title.chars().take(120).map(|ch|if ch.is_control() || ch=='/' || ch=='\\' {'-'}else{ch}).collect();
+        let dialog=gtk::FileDialog::builder().title(if pdf {"Export PDF"}else{"Export standalone HTML"}).initial_name(format!("{}.{}",suggested.trim_matches([' ','.']),extension)).filters(&filters).build();
+        let file=match dialog.save_future(Some(&self.window)).await {
+            Ok(file)=>file,Err(error) if error.matches(gtk::DialogError::Dismissed)||error.matches(gtk::DialogError::Cancelled)=>return Ok(()),Err(error)=>return Err(error.to_string()),
+        };
+        let path=file.path().ok_or("Choose a local export destination.")?;
+        self.export_path(path,pdf).await
+    }
+    pub async fn export_path(self:&Rc<Self>,path:PathBuf,pdf:bool)->Result<(),String>{
+        if self.workspace.borrow().inspector.pending.get(){return Err("Correct the pending inspector value before exporting.".into());}
+        let extension=if pdf {"pdf"}else{"html"};if path.extension().and_then(|s|s.to_str()).map(str::to_ascii_lowercase).as_deref()!=Some(extension){return Err(format!("Choose a .{extension} export filename."));}
+        let deck=self.deck.borrow().clone();let directory=self.location.borrow().as_ref().map(|location|location.directory.clone());
+        let canonical=|file:&std::path::Path|std::fs::canonicalize(file).ok().or_else(||Some(std::fs::canonicalize(file.parent()?).ok()?.join(file.file_name()?)));
+        let output=canonical(&path).ok_or("Choose an existing export folder.")?;
+        if directory.as_ref().is_some_and(|base|canonical(&base.join("deck.json")).as_ref()==Some(&output)) || deck.assets.iter().any(|asset|lectern::figures::resolve(asset,directory.as_deref()).ok().and_then(|source|canonical(&source)).as_ref()==Some(&output)){return Err("Choose an output separate from the project and linked source files.".into());}
+        let destination=lectern::export::Destination::inspect(&path)?;
+        self.workspace.borrow().stage.status().set_label("Freezing export assets…");
+        let snapshot=io(move ||lectern::export::Snapshot::freeze(&deck,directory.as_deref())).await?;
+        let dimensions=snapshot.deck().dimensions;let pages=snapshot.deck().slides.len();
+        let html=io(move ||snapshot.html(pdf)).await?;
+        self.workspace.borrow().stage.status().set_label("Preparing portable presentation…");
+        let renderer=crate::export_ui::Renderer::load(&html).await?;
+        let bytes=if pdf {
+            let temp=path.parent().ok_or("Choose an export folder.")?.join(format!(".lectern-pdf-{}.pdf",new_id()));
+            struct Cleanup(PathBuf);impl Drop for Cleanup{fn drop(&mut self){let _=std::fs::remove_file(&self.0);}}
+            let _cleanup=Cleanup(temp.clone());renderer.pdf(&temp,dimensions.width,dimensions.height,pages).await?
+        }else{html.into_bytes()};
+        io(move ||destination.write(&bytes)).await?;
+        self.workspace.borrow().stage.status().set_label(&format!("Exported {}",path.display()));Ok(())
     }
 
     async fn choose_name(&self, heading: &str, body: &str, accept: &str) -> Option<String> {
@@ -976,6 +1012,7 @@ impl ProjectWindow {
 
     async fn execute(self: &Rc<Self>, command: Command) -> Result<(), String> {
         match command {
+            Command::Export(pdf)=>{self.export_choose(pdf).await?;},
             Command::Save => { self.save(false).await?; }
             Command::SaveAs => { self.save(true).await?; }
             Command::Rename => {
