@@ -3776,3 +3776,11 @@ checks do not establish all physical input/display behavior. Stop for user testi
 before packaging; the parallel tools-preparation work is preserved in its own
 checkpoint c52ce6d and was not performed by this polish task. No installs,
 downloads, app packaging, desktop icon installation or cleanup removal here.
+
+### Final polish delivery — 2026-11-21
+
+Observed: commit c2c1369 was created and normal `git push origin main` succeeded
+(c52ce6d..c2c1369). HEAD...origin/main was 0/0. Remaining working-tree changes
+belong to the concurrent licensing/packaging preparation task and are preserved
+unstaged by this task. Recording delivery in a log-only checkpoint; final polish
+awaits user testing/approval. No optional suggested feature was implemented.
