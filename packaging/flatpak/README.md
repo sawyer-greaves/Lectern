@@ -144,6 +144,9 @@ flatpak-builder --sandbox --disable-rofiles-fuse --disable-download --jobs=2 --d
 that cannot mount in this development environment; it does not change the app
 sandbox. `--jobs=2` bounds compilation concurrency.
 
+Lectern’s module supplies `RUSTFLAGS="-L native=/app/lib"` so its direct Rust
+Poppler FFI links the bundled library rather than relying on SDK library paths.
+
 The private recipe uses `build-options.strip: true`: installed ELF binaries
 are stripped with the existing GNU `strip`; no separate debug-symbol extension
 is generated. This avoids requiring the absent host `eu-strip`/`eu-elfcompress`

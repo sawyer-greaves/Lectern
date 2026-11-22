@@ -4074,3 +4074,37 @@ Before retrying, bounded Rust compilation explicitly with
 `CARGO_BUILD_JOBS=2` in the recipe (builder's `--jobs` is not Cargo's own setting).
 This matches the established development-container Cargo concurrency; no new
 resource access. The completed thumbnail/design checks are not repeated.
+
+`bash dev/cargo.sh build --locked` compiled the thumbnail refinement successfully,
+warning-free (`.cache/thumbnail-header-build.log`); no completed regression suites
+rerun, per user request. Native development executable remains available.
+Commits b5160b4 (bundled designs), 8d9113f (thumbnail controls), 1bed3ca (strip
+mode) pushed normally. Final concurrency commit c509a6b prepared offline as
+`.cache/flatpak/prepared-33a896e221a3`; `prepare.py --check` passed. Intermediate
+97d455be0fd8 retained, superseded before build by bounded Cargo jobs.
+
+Current build command:
+`flatpak-builder --sandbox --disable-rofiles-fuse --disable-download --jobs=2
+--default-branch=stable --state-dir=.cache/flatpak/builder-state
+--repo=.cache/flatpak/repo .cache/flatpak/build-33a896e221a3
+.cache/flatpak/prepared-33a896e221a3/io.github.sawyer_greaves.Lectern.json`
+(log `.cache/flatpak/build-33a896e221a3.log`). Exact snapshot includes the latest
+thumbnail refinement, diagnostic updates, stripping option and bounded Rust jobs.
+
+Read-only `flatpak list --app`: no Lectern installation present. Local install
+help confirms `--user --no-deps --no-related` for a user-scoped local candidate
+without runtime/related-ref fetching. No install attempted. Concrete installation
+and desktop integration approval remains required by AGENTS.md and the Flatpak
+guide. Installed portal/persistent-link/restart/export/media/presenter acceptance
+remains outstanding; development diagnostics are not a substitute.
+
+## 2026-11-22 — Flatpak final-link adjustment
+
+Build 33a896e221a3 compiled/stripped Poppler and compiled Rust dependencies, then
+failed at final Lectern link: `unable to find library -l:libpoppler-glib.so.8`.
+The library exists under the app's `/app/lib`; Rust direct FFI linking did not
+search that prefix automatically. Added module-scoped
+`RUSTFLAGS="-L native=/app/lib"` for Lectern only. No dependency/version changes,
+new downloads, host installation or runtime permission changes. Poppler's cached
+module can be reused. Original failure/log retained. No app runtime checks
+claimed. New recipe documentation records the linker path explicitly.

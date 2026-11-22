@@ -67,6 +67,7 @@
     {
       "name": "lectern",
       "buildsystem": "simple",
+      "build-options": {"env": {"RUSTFLAGS": "-L native=/app/lib"}},
       "build-commands": [
         "cargo build --frozen --release",
         "install -Dm755 target/release/lectern /app/bin/lectern",
