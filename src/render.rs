@@ -80,7 +80,7 @@ pub fn markdown(source: &str) -> String {
             let task = item.strip_prefix("[ ] ").map(|text| (false, text))
                 .or_else(|| item.strip_prefix("[x] ").or_else(|| item.strip_prefix("[X] ")).map(|text| (true, text)));
             if let Some((checked, text)) = task {
-                output.push_str(&format!("<li class=\"task-item\"><span role=\"checkbox\" aria-checked=\"{checked}\" aria-disabled=\"true\">{}</span><span>{}</span></li>",
+                output.push_str(&format!("<li class=\"task-item\"><span class=\"task-check\" role=\"checkbox\" aria-checked=\"{checked}\" aria-disabled=\"true\">{}</span><span>{}</span></li>",
                     if checked { "☑" } else { "☐" }, inline_markdown(text)));
             } else { output.push_str(&format!("<li>{}</li>", inline_markdown(item))); }
         } else {

@@ -304,8 +304,8 @@ Pure source/token tests run with `node --test dev/tests/inline-editor.test.cjs`.
 
 Add Object offers Text, Equation and Figure. See [linked figures](LINKED_FIGURES.md)
 for insertion, automatic refresh, placeholders and relinking.
-Updated code/task styling and optional visual alignment snapping/guides remain
-future work in SPEC.md section 18.
+Rounded code/task styling is documented below. Optional visual alignment
+snapping remains future work.
 
 
 ## Optional closeout spot check
@@ -537,3 +537,45 @@ still needs the manual exercise above.
 
 Inspector Escape/blank-area focus release accompanies Milestone 7. See
 [export and focus acceptance](EXPORT.md) for behavior and manual tests.
+
+
+## Accepted export and final editor polish
+
+Milestone 7 passed all seven manual checks. The new focus-scroll fix and visual
+polish await testing. Escape or a blank inspector click leaves field focus without
+scrolling to its top, commits typed values and retains object selection. Scrolling
+across inactive numeric fields should still scroll the panel without changing values.
+
+Existing backtick code uses a softer background, thin border, rounded corners and
+modest padding. Rounded task boxes are drawn consistently rather than relying on
+platform checkbox glyph shapes. They remain noninteractive: change [ ] / [x] in
+Markdown to edit their state. In-place editing shows those markers on the active
+line and styled boxes on inactive lines. This styling does not add fenced-code
+syntax or interactive task toggles. The source, history and saved format stay intact.
+The shared CSS/markup applies to the canvas, thumbnails, offline HTML and PDF.
+
+Manual acceptance (close older instances, run ./target/debug/lectern):
+
+1. Select text and scroll down to font/color/Arrange. Click a field, type a valid
+   value and press Escape. Expect its commit, no field focus, retained selection
+   and unchanged scroll. Repeat with a blank inspector gap/label click. Check
+   inactive wheel scrolling, +/- steppers, Undo/Redo and correcting invalid drafts.
+2. Add text with `a < b`, a wrapped code span, - [ ] Pending and - [x] Complete
+   on separate lines. Check rounded chips and distinct empty/checked boxes,
+   alignment with surrounding text, resizing and appearance in light/dark chrome.
+3. Edit the text in place. Move between task lines/code and plain text: active
+   markers/caret mapping should work; other lines stay styled. Type/edit prefixes,
+   copy/paste text, undo/redo, finish and cancel; save/reopen without source drift.
+4. Check thumbnails and export HTML/PDF. The rounded styling and math/branding
+   should agree, with no checkboxes becoming browser inputs or changing when clicked.
+
+The approved native diagnostics include:
+
+```bash
+G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 LECTERN_VERIFY_INPUT=1 ./target/debug/lectern
+G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 LECTERN_VERIFY_POLISH=1 ./target/debug/lectern
+```
+
+Expected: INPUT/POLISH CHECK PASSED and EDITOR CHECK PASSED, exit zero. They use
+synthetic callbacks, app-only captures and disposable exports. Physical wheel,
+keyboard and PDF/browser viewing remain manual acceptance steps.

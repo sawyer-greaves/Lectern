@@ -284,6 +284,31 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
             if controller.workspace.borrow().previews.iter().any(|picture| picture.paintable().is_none()) {
                 return Err("An initial slide thumbnail is missing".into());
             }
+            if std::env::var_os("LECTERN_VERIFY_POLISH").is_some() {
+                let inspector=controller.workspace.borrow().inspector.clone();inspector.add_slide.emit_clicked();wait(&controller).await?;inspector.add.emit_clicked();wait(&controller).await?;
+                inspector.text.grab_focus();inspector.text.buffer().set_text("Inline `x < limit && ready` stays literal.\n- [ ] Pending task\n- [x] Completed task\n**Strong text** with $x^2$.");
+                inspector.color.grab_focus();wait(&controller).await?;
+                inspector.rect[2].grab_focus();inspector.rect[2].set_text("940");inspector.rect[3].set_text("290");inspector.color.grab_focus();wait(&controller).await?;
+                script(&controller,r#"
+                    const code=document.querySelector('code');if(!code||parseFloat(getComputedStyle(code).borderRadius)<4)throw Error('Code rounding');
+                    const boxes=[...document.querySelectorAll('.task-check')];if(boxes.length!==2||boxes[0].getAttribute('aria-checked')!=='false'||boxes[1].getAttribute('aria-checked')!=='true'||boxes.some(box=>parseFloat(getComputedStyle(box).borderRadius)<4))throw Error('Task box styling');
+                    if(document.querySelector('input[type=checkbox]'))throw Error('Interactive task input');return true;
+                "#).await?;
+                let manager=adw::StyleManager::default();let previous=manager.color_scheme();
+                for (scheme,name) in [(adw::ColorScheme::ForceLight,"light"),(adw::ColorScheme::ForceDark,"dark")] {
+                    manager.set_color_scheme(scheme);glib::timeout_future(Duration::from_millis(200)).await;snapshot_after_frame(&controller.window,&format!("text-polish-{name}")).await?;
+                }manager.set_color_scheme(previous);
+                let before=controller.deck_snapshot();
+                script(&controller,"const object=document.querySelector('.element .text-element');object.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,clientX:object.getBoundingClientRect().x+10,clientY:object.getBoundingClientRect().y+10}));return true;").await?;
+                script(&controller,"const editor=window.activeTextEditor;if(!editor)throw Error('Inline editor missing');editor.select(editor.value.length);return true;").await?;
+                script(&controller,"const root=document.querySelector('.inline-editor');if(root.querySelectorAll('.task-check').length!==2||parseFloat(getComputedStyle(root.querySelector('code')).borderRadius)<4)throw Error('Live styling differs');return true;").await?;
+                snapshot_after_frame(&controller.window,"text-polish-editing").await?;
+                script(&controller,"document.querySelector('.inline-editor').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return true;").await?;wait(&controller).await?;
+                if controller.deck_snapshot()!=before || controller.workspace.borrow().stage.editing.get(){return Err("Style/editor cancellation changed source or remained active".into());}
+                let folder=std::env::current_dir().map_err(|e|e.to_string())?.join(".cache").join(format!("text-polish-{}",lectern::model::new_id()));std::fs::create_dir(&folder).map_err(|e|e.to_string())?;
+                controller.export_path(folder.join("polish.html"),false).await?;controller.export_path(folder.join("polish.pdf"),true).await?;
+                eprintln!("POLISH CHECK PASSED: rounded code/tasks, live source/cancel, light/dark captures and exports; {}",folder.display());return Ok(());
+            }
             if std::env::var_os("LECTERN_VERIFY_SLIDES").is_some() {
             let manager=adw::StyleManager::default();let previous=manager.color_scheme();
             for (scheme,name) in [(adw::ColorScheme::ForceLight,"light"),(adw::ColorScheme::ForceDark,"dark")] {
@@ -390,9 +415,23 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
                         controller_of::<gtk::GestureClick>(&inspector.root).ok_or("Blank-area handler missing")?.emit_by_name::<()>("pressed",&[&1i32,&1.0f64,&1.0f64]);
                     }
                     wait(&controller).await?;
-                    if gtk::prelude::RootExt::focus(&controller.window).as_ref()!=Some(inspector.root.upcast_ref()) || controller.workspace.borrow().stage.selection.borrow().clone()!=selected {return Err("Inspector focus release lost focus target or selection".into());}
+                    if gtk::prelude::RootExt::focus(&controller.window).is_some() || controller.workspace.borrow().stage.selection.borrow().clone()!=selected {return Err("Inspector focus release lost focus target or selection".into());}
                     let actual=lectern::editor::fractional_center(controller.deck_snapshot().slides[0].elements[0].rect,baseline.dimensions)[0];
                     if (actual-value.parse::<f64>().unwrap()).abs()>0.000001 {return Err("Focus release did not commit typed property".into());}
+                    controller.window.lookup_action("undo").unwrap().activate(None);wait(&controller).await?;
+                }
+                let scroller=inspector.root.ancestor(gtk::ScrolledWindow::static_type()).and_then(|widget|widget.downcast::<gtk::ScrolledWindow>().ok()).ok_or("Inspector scroller missing")?;
+                let adjustment=scroller.vadjustment();
+                for escape in [true,false] {
+                    inspector.font.grab_focus();glib::timeout_future(Duration::from_millis(200)).await;
+                    let font_size=inspector.font.value()+1.0;inspector.font.set_text(&font_size.to_string());
+                    adjustment.set_value((adjustment.upper()-adjustment.page_size()).max(0.0));
+                    let before=adjustment.value();if before<50.0{return Err("Inspector scroll fixture has no lower content".into());}
+                    if escape {controller_of::<gtk::EventControllerKey>(&inspector.root).unwrap().emit_by_name::<bool>("key-pressed",&[&gtk::gdk::Key::Escape,&0u32,&gtk::gdk::ModifierType::empty()]);}
+                    else {controller_of::<gtk::GestureClick>(&inspector.root).unwrap().emit_by_name::<()>("pressed",&[&1i32,&1.0f64,&(before+20.0)]);}
+                    glib::timeout_future(Duration::from_millis(250)).await;
+                    if (adjustment.value()-before).abs()>1.0 || gtk::prelude::RootExt::focus(&controller.window).is_some(){return Err(format!("Focus release scrolled inspector: {before} -> {}",adjustment.value()));}
+                    if !matches!(&controller.deck_snapshot().slides[0].elements[0].content,lectern::model::Content::Text{style,..} if style.font_size==font_size){return Err("Scrolled field did not commit".into());}
                     controller.window.lookup_action("undo").unwrap().activate(None);wait(&controller).await?;
                 }
                 let row=controller.workspace.borrow().slides.row_at_index(0).unwrap();

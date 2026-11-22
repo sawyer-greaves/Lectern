@@ -178,7 +178,11 @@
           if (prefix) {
             row.classList.add(task ? 'md-task-line' : 'md-list-line');
             if ((b >= offset && b <= offset+line.length) || (a !== b && Math.min(a,b) <= offset && Math.max(a,b) > offset)) syntax(row,prefix,offset);
-            else leaf(row,task ? (task[1] === ' ' ? '☐ ' : '☑ ') : '• ',offset,offset+prefix.length);
+            else if (task) {
+              const box=document.createElement('span');box.className='task-check';box.setAttribute('role','checkbox');box.setAttribute('aria-checked',String(task[1]!==' '));box.setAttribute('aria-disabled','true');row.append(box);
+              leaf(box,task[1]===' '?'☐':'☑',offset,offset+prefix.length);
+              leaf(row,' ',offset+prefix.length,offset+prefix.length);
+            } else leaf(row,'• ',offset,offset+prefix.length);
           }
           paint(row,tokens(line.slice(prefix.length),offset+prefix.length));
           offset += line.length+1;

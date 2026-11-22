@@ -54,11 +54,10 @@ impl Inspector {
     pub fn new(dimensions: Dimensions) -> Self {
         let root = gtk::Box::new(gtk::Orientation::Vertical, 10);
         root.add_css_class("inspector-content");
-        root.set_focusable(true);
         let keys=gtk::EventControllerKey::new();keys.set_propagation_phase(gtk::PropagationPhase::Capture);
         let weak=root.downgrade();
         keys.connect_key_pressed(move |_,key,_,_| {
-            if key==gtk::gdk::Key::Escape {if let Some(root)=weak.upgrade(){root.grab_focus();}return adw::glib::Propagation::Stop;}
+            if key==gtk::gdk::Key::Escape {if let Some(root)=weak.upgrade(){if let Some(surface)=root.root(){surface.set_focus(None::<&gtk::Widget>);}}return adw::glib::Propagation::Stop;}
             adw::glib::Propagation::Proceed
         });root.add_controller(keys);
         let blank=gtk::GestureClick::new();blank.set_propagation_phase(gtk::PropagationPhase::Capture);
@@ -67,7 +66,7 @@ impl Inspector {
             let Some(root)=weak.upgrade() else{return;};
             let mut target=root.pick(x,y,gtk::PickFlags::DEFAULT);
             while let Some(widget)=target {
-                if widget==root {root.grab_focus();break;}
+                if widget==root {if let Some(surface)=root.root(){surface.set_focus(None::<&gtk::Widget>);}break;}
                 if widget.is_focusable() || widget.is::<gtk::Editable>() || widget.is::<gtk::TextView>() || widget.is::<gtk::Button>() || widget.is::<gtk::CheckButton>() || widget.is::<gtk::DropDown>() || widget.is::<gtk::MenuButton>() || widget.is::<gtk::FontDialogButton>() {break;}
                 target=widget.parent();
             }
