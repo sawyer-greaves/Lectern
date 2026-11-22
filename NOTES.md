@@ -4050,3 +4050,23 @@ Rendered PDF page 4 with `pdftoppm -f 4 -singlefile -scale-to 1000 -png` and
 reviewed `bundled-pdf-page4.png`: branding, text, roadmap/footer match the stage,
 without editor selection/rulers. Poppler emitted the known Type 3 glyph
 bounding-box warning; no visible defect observed in this reviewed page.
+
+## 2026-11-21 — Thumbnail header refinement during packaging
+
+The user requested removing the Slides heading and centering the existing
+reorder buttons, explicitly saying completed checks need not be rerun. Updated
+`src/workspace.rs` (removed the now-unused heading helper; center-aligned the
+compact header) and the existing native diagnostic expectation in
+`src/verification.rs`. No new controls/behavior. `git diff --check` passed;
+completed Rust/JS/native regressions are not being repeated for this small change.
+
+The first Flatpak attempt compiled all 162 Poppler targets, then failed during
+host-side debug symbol extraction: missing `eu-strip`; `eu-elfcompress` also
+absent. No installation attempted. Local `flatpak-manifest(5)` documents
+`build-options.strip: true` for stripping ELF files instead of generating a
+separate debug extension. A tiny locally authored SDK C fixture with that option
+built successfully (`.cache/flatpak/strip-probe.log`, exit 0), using existing
+GNU strip. Updated the private recipe/guide to use this supported option; no
+runtime permission changes or new tools. Original failed build preserved.
+Prepared snapshot 6fd722837113 predates this small UI/recipe change and is retained
+as historical input, not the final candidate.

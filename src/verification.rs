@@ -369,11 +369,8 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
                 let workspace = controller.workspace.borrow();
                 let up = &workspace.move_up; let down = &workspace.move_down;
                 let header = up.parent().and_then(|actions|actions.parent()).ok_or("Reorder control header missing")?;
-                let title = header.first_child().ok_or("Slides heading missing")?;
-                let title_bounds = title.compute_bounds(&header).ok_or("Slides heading bounds missing")?;
-                let up_bounds = up.compute_bounds(&header).ok_or("Reorder button bounds missing")?;
-                if up.height() > 38 || down.height() > 38 || up_bounds.x() - title_bounds.x() - title_bounds.width() > 20.0 {
-                    return Err("Reorder controls are not compact and adjacent to Slides".into());
+                if header.halign()!=gtk::Align::Center || header.first_child().and_then(|child|child.next_sibling()).is_some() || up.height()>38 || down.height()>38 {
+                    return Err("Reorder controls are not compact and centered without a heading".into());
                 }
             }
             script(&controller, r#"

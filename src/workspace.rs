@@ -22,20 +22,13 @@ pub struct Workspace {
     pub frozen_picture: gtk::Picture,
 }
 
-fn heading(title: &str) -> gtk::Label {
-    let label = gtk::Label::new(Some(title));
-    label.set_xalign(0.0);
-    label.add_css_class("panel-heading");
-    label
-}
-
 fn slide_list(deck: &Deck) -> (gtk::Box, gtk::ListBox, Vec<gtk::Picture>, gtk::Button, gtk::Button, crate::slide_controls::Controls) {
     let panel = gtk::Box::new(gtk::Orientation::Vertical, 0);
     panel.add_css_class("slides-panel");
     panel.set_size_request(190, -1);
     let header = gtk::Box::new(gtk::Orientation::Horizontal, 4);
     header.add_css_class("slides-heading");
-    let title = heading("Slides"); header.append(&title);
+    header.set_halign(gtk::Align::Center);
     let up = gtk::Button::from_icon_name("go-up-symbolic"); up.set_tooltip_text(Some("Move selected slide up"));
     let down = gtk::Button::from_icon_name("go-down-symbolic"); down.set_tooltip_text(Some("Move selected slide down"));
     let actions = gtk::Box::new(gtk::Orientation::Horizontal, 2);
