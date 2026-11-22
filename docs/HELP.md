@@ -58,6 +58,30 @@ Keep linked media available after saving. Save As retains the original sources;
 it does not collect them. External source files are not copied automatically.
 Demo sources live in Lectern's private app-data demo folder, not the source repo.
 
+## Presenter notes and presenting
+
+Use the presentation menu's Presenter notes (Ctrl+Shift+N) for the current slide.
+Apply is undoable; Save keeps the notes with the project. They are plain text,
+private to the native console, and omitted from thumbnails, copied objects,
+audience/next-preview documents, HTML and PDF. Duplicate slide copies its notes.
+
+Present or F5 opens setup; Shift+F5 defaults to the current slide. Choose separate audience and private console displays. Lectern prefers an
+external audience output when identifiable and requests fullscreen on the two
+chosen outputs, even when the editor started on the audience screen.
+With one independent display, use windowed rehearsal. Mirrored screens cannot
+keep notes private; Lectern does not reconfigure system displays.
+
+The existing window becomes the console with notes and next-slide preview. Use
+Previous/Next, arrows, PgUp/PgDn, Space and Home/End. Start timer begins timing;
+otherwise the first forward move starts it. Pause/Resume retain elapsed time;
+Reset stops at zero. Moving slides while paused does not resume the stopwatch.
+
+Escape always ends the whole presentation from either view, including during
+media playback. End presentation and closing either view also return to the
+original editor state. Starting/ending and timing do not edit the deck. Fix
+missing sources, invalid math or unavailable fonts if preparation reports them.
+A display layout change ends the session; choose screens again and restart.
+
 ## Themes, templates and text styles
 
 Themes provide colors and named text defaults. Lectern Light and Lectern Dark

@@ -3334,3 +3334,86 @@ Observed checkpoint: commit a239a4f was created and `git push origin main`
 succeeded normally (1572246..a239a4f). Subsequent status was clean and
 HEAD...origin/main was 0/0. Recording this delivery result in a log-only follow-up;
 user testing of the new features and native focus/teardown warnings is pending.
+
+## 2026-11-21 — Feature 1: private notes and native presenter mode
+
+User accepted the preceding design/library/text-style/Help/demo changes and
+requested presenter mode before any next feature or packaging. Escape must end
+the entire mode from either window, including media. Updated AGENTS/SPEC to
+record that authorization; Milestone 8 remains on hold.
+
+Implemented optional bounded plain slide notes in schema 5 (32 KiB each / 1 MiB
+combined), validated atomic operation/history, native Apply/Cancel editing,
+duplicate/save/reopen and legacy schemas 1–4 migration. Added Present/F5,
+Shift+F5/current slide, setup with separate audience/private output choices,
+external-output preference and one-screen windowed rehearsal. Native console
+shows private scrollable notes, next-slide still preview and a monotonic
+Start/Pause/Resume/Reset stopwatch, automatically started by first forward move.
+The editor navigation controller is suspended during a session and restored on
+return. Audience uses the existing frozen offline renderer, with session-only
+keyboard/media handling; Esc, End and window close stop playback and restore
+editor state. Monitor/layout changes end the session. No OS display settings,
+permissions, packages, dependencies, cleanup tooling or export pipeline changed.
+Help/demo, format/export/editor docs and docs/PRESENTER.md cover use and manual
+acceptance. Notes are not encrypted and are intentionally absent from audience,
+preview, thumbnails, copied objects and exported HTML/PDF.
+
+Observed verification and corrections:
+- `bash dev/cargo.sh test --locked` passed 90 Rust tests; final build via
+  `bash dev/cargo.sh build --locked` succeeded without warnings, offline using
+  localhost/lectern-dev:video. Logs .cache/presenter-tests.log and
+  .cache/presenter-build.log. Eight presenter tests cover notes budgets/atomicity,
+  history/disk/migration, exact byte equality of HTML/PDF render inputs with and
+  without notes, clipboard exclusion, timer/bounds and monitor-pair policy,
+  including editor-on-projector and high-resolution built-in displays.
+- `node --test dev/tests/inline-editor.test.cjs dev/tests/math.test.cjs` passed
+  all 10 tests using the existing host runtime (.cache/presenter-js.log). An
+  initial restricted-runtime invocation reported only two file-level results;
+  repeated outside that shim to observe all ten actual assertions.
+- Native diagnostic command:
+  `G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_PRESENTER=1 ./target/debug/lectern`.
+  Prior repeated windowed runs passed native note Apply/Cancel, invalid input
+  recovery, Undo/Redo, save/load, Rust audience navigation/timer, private DOM,
+  preview index/posters, Escape from console/audience during muted MP4 playback,
+  audience close, editing-state/history preservation and HTML/PDF creation.
+  Latest pre-keyboard-isolation pass: .cache/presenter-check-0fb8ad36-fea8-45ae-8553-e8c7b92e1f4d.
+  Final run additionally checks editor navigation suspension/restoration.
+- Reviewed app-only presenter-console capture: notes literal script text stays
+  plain native text, next slide fits its panel, controls/timer readable. Audience
+  capture has slides only. Initial preview overdraw was fixed with native
+  clipping/size requests and viewport refresh. An early navigation timing failure
+  was investigated; mutation lifetime and single-owner key routing were tightened
+  before repeated passes. Native inactive-window snapshots can emit Gtk allocation
+  warnings; warmed-up captures were reviewed instead of claiming warning-free UI.
+- Earlier compile errors (consuming dialog future, optional WebKit manager,
+  GString body and ambiguous settings trait) were corrected before successful
+  builds. A failed diagnostic initially hung on cleanup; allow_close now takes
+  precedence in the close handler. That failed process ended 143; later passes
+  exited zero. A WebKit child shutdown GIO name-release warning was also observed
+  after one successful parent exit; no packages/settings were changed to hide it.
+- Extracted PDF text and inspected three rendered pages from
+  .cache/presenter-check-1df988d9-f2b7-4be3-87fa-2e416b62a5d7/notes-private.pdf.
+  No private sentinel/second-slide notes in PDF text or exported HTML. PDF remains
+  three 960×540 pt pages; diagrams, math, branding and still poster visible.
+  The deliberately overlaid diagnostic video occupies part of slide one's math
+  panel. Known Poppler Type 3 glyph-bounds warnings occurred; no visible glyph
+  defect. Logs .cache/presenter-pdf-text.log and presenter-pdf-render.log.
+
+Remaining acceptance: docs/PRESENTER.md lists eight exact exercises with expected
+results/recovery. Actual two-physical-output placement, focus/clicker behavior,
+scaling, starting editor on projector, hotplug/layout change, and user editing
+regressions remain manual checks; synthetic monitor policy tests cannot establish
+these. No physical display disconnection, sound/camera/mic or printer test was
+performed. Stop for Feature 1 testing; no next feature or packaging started.
+Unrelated untracked assets/icons/ appeared during work and is preserved, excluded
+from this feature's commits.
+
+Final observed results: final presenter diagnostic passed and exited zero,
+including editor keyboard suspension/restoration; log .cache/presenter-final.log,
+fixture .cache/presenter-check-1353a6e1-a8df-4c8b-a831-f3ba73d50430.
+The existing Help/demo regression also passed and exited zero:
+`G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_HELP=1 LECTERN_VERIFY_HELP_REOPEN=1 ./target/debug/lectern`;
+log .cache/presenter-help.log, fixture
+.cache/help-check-f9308202-a085-4e38-ac30-28fa583c9718. Inactive-window GTK
+allocation warnings were observed in both logs; neither parent failed.
+`git diff --check` passed. Preparing focused commit and normal origin/main push.

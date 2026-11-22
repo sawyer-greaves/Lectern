@@ -598,3 +598,12 @@ color/font/size, with explicit per-property overrides and Reset style overrides;
 geometry is unchanged. Help in the presentation menu (F1) supplies the offline
 guide, saveable authoring kit and editable demo. See [customization](CUSTOMIZATION.md)
 for persistence semantics and the six follow-up acceptance exercises.
+
+## Presenter notes and presentation mode
+
+The presentation menu offers Presenter notes (Ctrl+Shift+N), and the header
+Present button/F5 opens display setup. Shift+F5 defaults to the current slide.
+Notes are native private slide metadata with Apply/Cancel/history/save, never
+canvas objects or export content. Escape ends the entire presentation from
+either view, including during media playback. See [presenter mode](PRESENTER.md)
+for screen selection, timing, privacy, cleanup and eight acceptance exercises.

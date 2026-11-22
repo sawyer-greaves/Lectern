@@ -2,8 +2,10 @@
 use std::{collections::{BTreeMap, HashSet}, path::{Component, Path}};
 use serde::{Deserialize, Serialize};
 
-pub const SCHEMA_VERSION: u32 = 4;
+pub const SCHEMA_VERSION: u32 = 5;
 pub const MAX_SLIDES: usize = 256;
+pub const MAX_SLIDE_NOTES_BYTES:usize=32_768;
+pub const MAX_NOTES_BYTES:usize=1_048_576;
 pub const MAX_ELEMENTS: usize = 10_000;
 
 pub fn new_id() -> String { adw::glib::uuid_string_random().to_string() }
@@ -47,6 +49,8 @@ pub struct Section { pub id: String, pub title: String }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Slide {
+    #[serde(default,skip_serializing_if="String::is_empty")]
+    pub notes:String,
     pub id: String,
     pub title: String,
     pub section_id: Option<String>,
@@ -151,6 +155,7 @@ pub enum AssetSource { Project { path: String }, External { path: String } }
 
 #[derive(Clone, Debug)]
 pub enum Operation {
+    SetSlideNotes {slide_id:String,notes:String},
     SetCustomization { designs: crate::customization::Designs, theme_id: String, template: Template, logo: Option<LinkedAsset> },
     SetDesigns { designs: crate::customization::Designs, theme_id: String, template_id: String },
     DeleteSlide { slide_id: String },
@@ -229,7 +234,7 @@ impl Deck {
             dimensions: Dimensions { width: 1280, height: 720 }, designs: Default::default(), theme_id: "lectern-default".into(),
             template: Template { id: "blank".into(), institution: String::new(), department: String::new(), logo_asset_id: None },
             sections: Vec::new(), assets: Vec::new(), math_macros: BTreeMap::new(),
-            slides: vec![Slide { id: new_id(), title: "Blank slide".into(), section_id: None, elements: Vec::new() }] }
+            slides: vec![Slide { notes:String::new(),id: new_id(), title: "Blank slide".into(), section_id: None, elements: Vec::new() }] }
     }
 
     pub fn validate(&self) -> Result<(), String> {
@@ -282,9 +287,11 @@ impl Deck {
                 return Err("Macro names must be a backslash followed by letters, such as \\R.".into());
             }
         }
+        let mut note_bytes=0usize;
         let mut elements = 0;
         for slide in &self.slides {
             add_id(&slide.id)?;
+            text(&slide.notes,MAX_SLIDE_NOTES_BYTES,"Presenter notes")?;note_bytes+=slide.notes.len();if note_bytes>MAX_NOTES_BYTES{return Err("Presenter notes exceed the 1 MiB presentation limit.".into());}
             text(&slide.title, 512, "Slide title")?;
             if slide.section_id.as_deref().is_some_and(|id| !self.sections.iter().any(|section| section.id == id)) {
                 return Err(format!("Slide {} references an unknown section.", slide.title));
@@ -327,6 +334,7 @@ impl Deck {
     pub fn apply(&mut self, operation: Operation) -> Result<(), String> {
         let mut candidate = self.clone();
         match operation {
+            Operation::SetSlideNotes{slide_id,notes}=>{candidate.slides.iter_mut().find(|s|s.id==slide_id).ok_or("The slide no longer exists.")?.notes=notes;},
             Operation::SetCustomization {designs,theme_id,template,logo} => {candidate.designs=designs;candidate.theme_id=theme_id;candidate.apply(Operation::SetTemplate{template,logo})?;}
             Operation::SetDesigns {designs,theme_id,template_id} => {candidate.designs=designs;candidate.theme_id=theme_id;candidate.template.id=template_id;}
             Operation::DeleteSlide { slide_id } => {

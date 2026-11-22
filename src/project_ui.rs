@@ -5,10 +5,11 @@ use lectern::{object_clipboard::{self, ObjectCopy}, editor::{History, Request}, 
 use crate::workspace::Workspace;
 use webkit6::prelude::WebViewExt;
 
-enum Command { Help, Demo, New, Open, Save, SaveAs, Rename, Close, OpenPath(PathBuf), Export(bool) }
+enum Command { Present(bool), Notes, Help, Demo, New, Open, Save, SaveAs, Rename, Close, OpenPath(PathBuf), Export(bool) }
 
 pub struct ProjectWindow {
     pub window: adw::ApplicationWindow,
+    pub presentation:RefCell<Option<Rc<crate::presenter_ui::Session>>>,
     pub workspace: RefCell<Workspace>,
     deck: Rc<RefCell<Deck>>,
     location: RefCell<Option<Location>>,
@@ -65,7 +66,9 @@ impl ProjectWindow {
         for (label, action) in [("Undo", "win.undo"), ("Redo", "win.redo")] {
             let button = gtk::Button::with_label(label); button.set_action_name(Some(action)); headers[1].pack_start(&button);
         }
+        let present=gtk::Button::with_label("Present");present.set_action_name(Some("win.present"));present.set_tooltip_text(Some("Present slideshow · F5 (Shift+F5 from current slide)"));headers[1].pack_end(&present);
         let menu = gio::Menu::new();
+        menu.append(Some("Present…"),Some("win.present"));menu.append(Some("Presenter notes…"),Some("win.notes"));
         menu.append(Some("Copy Object"), Some("win.copy-object"));
         menu.append(Some("Paste Object"), Some("win.paste-object"));
         menu.append(Some("Save As…"), Some("win.save-as"));
@@ -87,16 +90,16 @@ impl ProjectWindow {
             .content(&content).build();
         window.add_css_class("lectern-window");
         let keys = crate::navigation::install(&window, &workspace.slides, workspace.prepared.clone(), deck.borrow().slides.len(), workspace.stage.clone());
-        let this = Rc::new(Self { window, workspace: RefCell::new(workspace), deck, location: RefCell::new(location),
+        let this = Rc::new(Self { window, presentation:RefCell::new(None),workspace: RefCell::new(workspace), deck, location: RefCell::new(location),
             title, content, headers, keys: RefCell::new(keys), actions: RefCell::new(Vec::new()),
             saved, history: RefCell::new(History::default()), text_session: RefCell::new(None), dirty: Cell::new(false), rename_folder: Cell::new(false), busy: Cell::new(false), allow_close: Cell::new(false), figure_links, clipboard_busy: Cell::new(false), last_paste: RefCell::new(Vec::new()), paste_serial: Cell::new(0) });
-        for (name, accelerator) in [("help", "F1"), ("demo", "<Control><Alt>d"), ("new", "<Control>n"), ("open", "<Control>o"), ("save", "<Control>s"),
+        for (name, accelerator) in [("present","F5"),("present-current","<Shift>F5"),("notes","<Control><Shift>n"),("help", "F1"), ("demo", "<Control><Alt>d"), ("new", "<Control>n"), ("open", "<Control>o"), ("save", "<Control>s"),
             ("save-as", "<Control><Shift>s"), ("rename", "F2"), ("export-html", "<Control><Alt>h"), ("export-pdf", "<Control><Alt>p")] {
             let action = gio::SimpleAction::new(name, None);
             let weak = Rc::downgrade(&this);
             action.connect_activate(move |_, _| {
                 if let Some(this) = weak.upgrade() {
-                    let command = match name { "help"=>Command::Help,"demo"=>Command::Demo, "new" => Command::New, "open" => Command::Open,
+                    let command = match name { "present"=>Command::Present(false),"present-current"=>Command::Present(true),"notes"=>Command::Notes,"help"=>Command::Help,"demo"=>Command::Demo, "new" => Command::New, "open" => Command::Open,
                         "save" => Command::Save, "save-as" => Command::SaveAs, "export-html"=>Command::Export(false), "export-pdf"=>Command::Export(true), _ => Command::Rename };
                     this.start(command);
                 }
@@ -148,6 +151,7 @@ impl ProjectWindow {
         this.window.connect_close_request(move |_| {
             let Some(this) = weak.upgrade() else { return glib::Propagation::Proceed; };
             if this.allow_close.get() { return glib::Propagation::Proceed; }
+            if let Some(session)=this.presentation.borrow().as_ref(){session.end();return glib::Propagation::Stop;}
             this.start(Command::Close);
             glib::Propagation::Stop
         });
@@ -289,7 +293,7 @@ impl ProjectWindow {
         workspace.inspector.add_slide.connect_clicked(move |_| {
             let Some(this) = weak.upgrade() else { return; };
             if !this.can_edit() { return; }
-            let slide = Slide { id: new_id(), title: format!("Slide {}", this.deck.borrow().slides.len() + 1), section_id: None, elements: Vec::new() };
+            let slide = Slide { notes:String::new(),id: new_id(), title: format!("Slide {}", this.deck.borrow().slides.len() + 1), section_id: None, elements: Vec::new() };
             let before = this.deck.borrow().clone();
             let result = this.history.borrow_mut().apply(&mut this.deck.borrow_mut(), Operation::AddSlide { slide });
             match result {
@@ -869,9 +873,9 @@ impl ProjectWindow {
         }
         if self.busy.replace(true) { return; }
         self.refresh();
-        let this = self.clone();let exporting=matches!(command,Command::Export(_));
+        let this = self.clone();let exporting=matches!(command,Command::Export(_));let presenting=matches!(command,Command::Present(_));
         glib::spawn_future_local(async move {
-            if let Err(error) = this.execute(command).await { this.message(if exporting {"Export failed"}else{"Project operation failed"}, &error).await; }
+            if let Err(error) = this.execute(command).await { this.message(if exporting {"Export failed"}else if presenting {"Presentation"}else{"Project operation failed"}, &error).await; }
             this.busy.set(false);
             this.refresh();
         });
@@ -1010,8 +1014,21 @@ impl ProjectWindow {
     async fn open_demo(self:&Rc<Self>)->Result<(),String>{
         if self.confirm_changes().await? {let deck=io(||lectern::demo::prepare(&lectern::demo::source_directory())).await?;self.replace(deck,None);}Ok(())
     }
+    async fn present(self:&Rc<Self>,current:bool)->Result<(),String>{
+        let deck=self.deck_snapshot();let index=self.workspace.borrow().stage.index();let Some(start)=crate::presenter_ui::choose(&self.window,&deck,index,!current).await else{return Ok(());};
+        let status=self.workspace.borrow().stage.status();let previous=status.text();status.set_label("Preparing presentation…");
+        let result=async {
+            let directory=self.location.borrow().as_ref().map(|l|l.directory.clone());let snapshot_deck=deck.clone();let snapshot=io(move||lectern::export::Snapshot::freeze(&snapshot_deck,directory.as_deref())).await?;
+            let session=crate::presenter_ui::Session::prepare(&self.window,deck,snapshot,start).await?;let phase=self.keys.borrow().propagation_phase();self.keys.borrow().set_propagation_phase(gtk::PropagationPhase::None);self.presentation.replace(Some(session.clone()));let result=session.run().await;self.presentation.borrow_mut().take();self.keys.borrow().set_propagation_phase(phase);result
+        }.await;status.set_label(&previous);result
+    }
+    async fn edit_notes(self:&Rc<Self>){
+        let before=self.deck_snapshot();let index=self.workspace.borrow().stage.index();if let Some(op)=crate::notes_ui::edit(&self.window,&before,index).await{let result=self.history.borrow_mut().apply(&mut self.deck.borrow_mut(),op);match result{Ok(true)=>self.sync_edited_slides(&before,Some(index)),Err(e)=>self.message("Notes were not applied",&e).await,_=>()}}
+    }
     async fn execute(self: &Rc<Self>, command: Command) -> Result<(), String> {
         match command {
+            Command::Present(current)=>self.present(current).await?,
+            Command::Notes=>self.edit_notes().await,
             Command::Help=>{if crate::help_ui::show(&self.window).await{self.open_demo().await?;}},
             Command::Demo=>self.open_demo().await?,
             Command::Export(pdf)=>{self.export_choose(pdf).await?;},

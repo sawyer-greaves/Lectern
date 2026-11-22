@@ -147,3 +147,9 @@ Named theme text defaults resolve before font collection and rendering. Frozen
 HTML/PDF embed the actual resolved named fonts, including fonts provided by a
 bound Title/Heading/Body/Caption style; explicit overrides retain precedence.
 Lectern Dark and the editable demo use the same export path.
+
+Presenter notes are native-only metadata. They are not rendered, collected as
+font text or serialized into exported HTML/PDF. Tests compare the complete HTML
+print/export inputs before/after adding private notes; the accepted PDF pipeline
+is unchanged. In-app presenting reuses frozen output in isolated views without
+writing an export file or changing the editor. See [presenter mode](PRESENTER.md).

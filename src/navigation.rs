@@ -25,6 +25,7 @@ pub fn select(slides: &gtk::ListBox, key: gdk::Key, modifiers: gdk::ModifierType
 
 pub fn install(window: &adw::ApplicationWindow, slides: &gtk::ListBox, prepared: Rc<Cell<bool>>, count: usize, stage: crate::stage::Stage) -> gtk::EventControllerKey {
     let keys = gtk::EventControllerKey::new();
+    keys.set_name(Some("lectern-editor-navigation"));
     keys.set_propagation_phase(gtk::PropagationPhase::Capture);
     let slides = slides.clone();
     let weak = window.downgrade();

@@ -9,16 +9,18 @@ Read `SPEC.md` before working. It is the authoritative product specification.
   Video objects passed all six manual tests and are accepted. Selected-object
   arrow nudging, removing thumbnail captions/Inspector heading, and focus-only
   numeric wheel adjustment passed all four manual tests and are accepted.
-  Milestone 7 passed all seven manual checks. The user accepted the base importer
-  after successfully importing both examples. Current authorized follow-ups:
-  persistent app-wide design library, built-in Lectern Dark, offline Help and
-  saveable authoring kit, an editable feature demo, and named theme text defaults
-  (color/font/size for Title/Heading/Body/Caption) selectable per text object.
-  This explicitly extends the earlier color-only theme boundary; preserve
-  existing overrides and geometry using explicit style bindings. Latest polish
-  has automated/native verification; the user has not reported all four polish
-  manual checks passed. Complete/verify these follow-ups, document/commit/push,
-  then stop for user testing before packaging. Milestone 8 remains on hold.
+  Milestone 7 passed all seven manual checks. The user accepted the importer and
+  all design/library/dark-theme/text-style/Help/demo follow-ups on 2026-11-21.
+  Current authorized work is Feature 1: per-slide presenter notes and a simple
+  in-app presenter console/audience display mode, next-slide preview, manual/
+  first-forward stopwatch, and Escape exiting the whole mode from either view.
+  Keep notes out of thumbnails, object clipboard, audience/preview HTML and all
+  exports. Preserve accepted rendering/editing; PDF otherwise stays unchanged.
+  Stop for Feature 1 user testing before the next requested feature and packaging.
+  The second feature and two other small additions are not specified yet.
+  Existing software/download/integration approvals still apply; do not change
+  display settings or broaden desktop access to test this feature. Milestone 8
+  remains on hold while these pre-packaging features are implemented/tested.
   Use linked sources consistently with figures, explicit editor preview and stable
   posters; preserve all accepted editing behavior. Stop for user testing/approval
   before Milestone 8. A selectable position anchor remains future work. Software installation, dependency downloads and

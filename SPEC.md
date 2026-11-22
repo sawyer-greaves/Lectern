@@ -1,6 +1,6 @@
 # Academic Presentation App — AI Agent Handoff
 
-**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–7 accepted; base importer accepted; design/help follow-ups authorized; Milestone 8 on hold
+**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–7 accepted; design/help follow-ups accepted; presenter mode authorized; packaging on hold
 
 > **AI agent:** Read this specification before acting. The user is an academic and a first-time app developer. Start with **Milestone 0 only**. Explain changes and request approval before installing software, writing code, or modifying the system. Stop after each milestone for user testing and approval.
 
@@ -24,14 +24,14 @@ Build a polished, offline-capable, native-feeling GNOME desktop presentation edi
 - **Themes:** One polished default visual theme initially.
 - **Templates:** Blank and Academic; academic template supports a chosen university logo and institution/department name, consistently applied across slides.
 - **Roadmap:** Named ordered sections (Introduction, Methods, Results, Discussion, etc.). A roadmap component displays past, highlighted current, and future sections, updating when sections or slide assignments change.
-- **Presenting:** Export only initially, no built-in slideshow.
+- **Presenting:** Native private notes/next-slide console and audience slideshow, plus offline exports.
 - **Export:** Equally important self-contained offline HTML and high-fidelity PDF; exported assets are frozen snapshots. 16:9 pages.
-- **Future:** Graphical template/theme creation and customization, `.thmx` theme import (colors/fonts), potentially `.potx` templates, PPTX export prioritizing visual fidelity over editability, video and interactive HTML figures, citations, custom slide dimensions, built-in presenter view.
+- **Future:** Graphical template/theme creation and customization, `.thmx` theme import (colors/fonts), potentially `.potx` templates, PPTX export prioritizing visual fidelity over editability, video and interactive HTML figures, citations, custom slide dimensions.
 - **Explicit v1 exclusions:** Embedded Python runtime, cloud accounts, collaboration, Windows/macOS ports, full theme editor, PowerPoint import/export, interactive plots, citation management.
 
 ## 3. Template and roadmap design
 
-Separate **theme** (color palette), **template** (layouts and reusable branding components), and **slide content**. Do not duplicate shared logos and headers into independent objects per slide. Changing a template logo once must update every applicable slide. Start with limited branding settings; a graphical editor for custom templates is future scope.
+Separate **theme** (colors and named text defaults), **template** (layouts and reusable branding components), and **slide content**. Do not duplicate shared logos and headers into independent objects per slide. Changing a template logo once must update every applicable slide. Start with limited branding settings; a graphical editor for custom templates is future scope.
 
 Store section order and slide-to-section assignments in the deck. The roadmap is a derived element whose highlighted section depends on the current slide; templates can determine where it appears. It must render in both HTML and PDF.
 
@@ -104,7 +104,7 @@ Standalone HTML, PDF, frozen assets. **Pass:** Export multi-slide deck, move out
 ### 8 — Flatpak packaging
 Build/install and test actual sandbox, portals, links, save/load, export. **Pass:** App launches and workflows work without unrestricted filesystem permissions.
 
-**Later, not v1:** Full graphical theme/template editor, PowerPoint theme/template imports, PPTX export, interactive figures/video, citations, custom slide dimensions, built-in presenter mode.
+**Later, not v1:** Full graphical theme/template editor, PowerPoint theme/template imports, PPTX export, interactive figures/video, citations, custom slide dimensions.
 
 ## 8. Ubuntu and development guidance
 
@@ -635,3 +635,30 @@ Keep existing offline container/Git/native diagnostic authorization. No new
 dependencies/installations/integrations or packaging are implicit. Use only
 generated/bundled muted media for diagnostics and app-only captures. Complete
 these follow-ups and stop for user testing; do not begin Milestone 8 in this work.
+
+
+## 33. Feature 1 — Presenter notes and in-app presentation — 2026-11-21
+
+The user said all previous changes work very well and approved them. Before
+packaging, they requested two larger features and two small additions, beginning
+with Feature 1 only: a simple native presenter mode and per-slide notes. The
+other feature/additions have not been specified. Do not start packaging here.
+
+Persist bounded plain notes with slides, including history and save/reopen, but
+never include notes in exported HTML/PDF or the audience/next-preview documents.
+PDF output otherwise stays exactly on the accepted pipeline. Show the slides
+fullscreen on a chosen separate display and put the private console on a separate
+chosen screen. Automatically prefer an external audience display, with selection
+and one-screen rehearsal. Show notes, next-slide preview and a stopwatch that
+starts on Start or the first forward slide change. Pause/resume/reset are
+session-only. The user specifically requires Escape to exit the whole mode
+from either view, including during media playback; retain a visible End control.
+
+Use the existing validated offline renderer/media snapshot, preserve editing
+state on return and keep Rust authoritative. Handle bounds/end-of-deck, missing
+sources, display changes and media cleanup. Do not change system display settings
+or add dependencies/integrations. Existing native diagnostics and app-only
+captures may exercise generated data and muted media; actual second-screen
+placement/hotplug and physical input remain manual acceptance. Update Help/demo,
+project format and acceptance documentation, commit/push focused validated work,
+and stop for Feature 1 testing before proceeding to the next requested feature.

@@ -31,7 +31,7 @@ pub fn deck(root:&Path)->Deck{
     for(name,_)in MEDIA{d.assets.push(LinkedAsset{id:format!("demo-{}",name.replace('.',"-")),media_type:if name.ends_with("svg"){MediaType::Svg}else if name.ends_with("pdf"){MediaType::Pdf}else if name.ends_with("gif"){MediaType::Gif}else if name.ends_with("mp4"){MediaType::Mp4}else{MediaType::Webm},source:AssetSource::External{path:root.join(name).to_string_lossy().into_owned()}});}
     d.template.logo_asset_id=Some("demo-logo-svg".into());d.math_macros.insert("\\lecternDemoVector".into(),"\\mathbf{#1}".into());
     let pages=[
-        ("Welcome to Lectern",0,"Build a presentation. Keep it yours.\n\n- Edit this demo directly; Undo is always nearby.\n- New starts a blank presentation.\n- Save creates your own named project folder.\n- Help can reopen a fresh copy of this tour."),
+        ("Welcome to Lectern",0,"Build a presentation. Keep it yours.\n\n- Edit this demo directly; Undo is always nearby.\n- New starts a blank presentation.\n- Save creates your own named project folder.\n- Help can reopen a fresh copy of this tour.\n- F5 opens presenter mode; Escape returns to editing."),
         ("Text you can work with",0,"Double-click this text and try **bold**, *italic* or `code`.\n\n- A normal bullet\n- [ ] Edit this task marker\n- [x] A completed task\n\nInline math works too: $x^2 + y^2 = 1$."),
         ("Position, resize, arrange",0,"- Drag an object; use its corner to resize.\n- Hold Shift to preserve a text box's proportions.\n- Plain arrows nudge selected objects one slide unit.\n- Inspector X/Y describe the fractional center.\n- Arrange changes stacking; Undo restores it.\n\nSelect the curve to try moving or resizing."),
         ("Mathematics, offline",0,"Use single-dollar math in text: $\\lecternDemoVector{x} \\in \\R^n$.\n\nThis presentation defines the unique macro \\lecternDemoVector.\nOpen Defaults → Math macros to inspect or change it."),
@@ -42,6 +42,18 @@ pub fn deck(root:&Path)->Deck{
         ("Save, reopen, export",3,"- Save stores editable data in a named project folder.\n- Keep linked sources available; Save As retains their links.\n- HTML export freezes fonts, math and playable media.\n- PDF export freezes still 16:9 pages with video posters.\n- Neither exported format needs this project folder.\n\nUse the presentation menu to export this demo."),
         ("Make the next deck your own",3,"- Help → Help & authoring guide offers a saveable authoring kit.\n- Edit copies yourself, or send all three files to an AI.\n- Import themes/templates, then Apply to remember them.\n- They remain available in new presentations after restart.\n- Save embeds the current project's definitions as well.\n\nTry your own content next. You can always reopen this tour."),
     ];
+    let cues=[
+        "Welcome the audience. This is an editable offline demo. The next-slide preview and these notes stay in the private console.",
+        "Demonstrate direct editing before presenting. Explain that task boxes are changed by editing their Markdown markers.",
+        "Point out rulers, fractional centers and the selected object's bounds. Shift preserves text-box proportions.",
+        "Use the unique lecternDemoVector macro to explain deck-specific definitions. Equation sources remain editable offline.",
+        "Explain explicit theme text styles and per-property overrides. A template change does not move existing slide objects.",
+        "Show how section assignments determine the current roadmap highlight. Shared branding and numbering are derived.",
+        "Explain linked source refresh and Relink. The SVG is self-contained; the PDF has one page.",
+        "These short media examples are muted. Use playback controls to demonstrate; Escape ends the entire app presentation.",
+        "Presenter notes are stored with the project and omitted from both HTML and PDF. Export formats otherwise stay unchanged.",
+        "Invite questions. Remind the audience about the offline authoring kit. End presentation with Escape or the visible End button.",
+    ];
     d.slides=pages.iter().enumerate().map(|(i,(title,section,body))|{
         let prefix=format!("demo-slide-{i}");let mut objects=vec![text(&format!("{prefix}-title"),title,Rect{x:64.0,y:126.0,width:1152.0,height:80.0},TextKind::Title)];
         let r=match i{2=>Rect{x:64.0,y:226.0,width:650.0,height:370.0},3=>Rect{x:64.0,y:226.0,width:1152.0,height:145.0},6|7=>Rect{x:64.0,y:226.0,width:1152.0,height:170.0},_=>Rect{x:64.0,y:226.0,width:1152.0,height:380.0}};
@@ -50,6 +62,6 @@ pub fn deck(root:&Path)->Deck{
         if i==3{objects.push(Element{id:format!("{prefix}-equation"),rect:Rect{x:64.0,y:396.0,width:1152.0,height:190.0},content:Content::Math{latex:r"\int_{-\infty}^{\infty} e^{-x^2}\,\mathrm{d}x = \sqrt{\pi}".into(),caption:"Select this equation: edit its source, alignment, size, color or Background.".into(),style:MathStyle{font_size:30.0,color:"role:ink".into(),panel:true,align:Alignment::Center,background_role:"surface".into()}}});}
         if i==6{for(j,name)in["demo-curve-svg","demo-figure-pdf"].iter().enumerate(){objects.push(Element{id:format!("{prefix}-figure-{j}"),rect:Rect{x:80.0+j as f64*580.0,y:404.0,width:520.0,height:188.0},content:Content::Figure{asset_id:name.to_string()}});}}
         if i==7{for(j,name)in["gif","mp4","webm"].iter().enumerate(){objects.push(text(&format!("{prefix}-label-{j}"),&name.to_uppercase(),Rect{x:64.0+j as f64*392.0,y:382.0,width:368.0,height:28.0},TextKind::Caption));objects.push(Element{id:format!("{prefix}-video-{j}"),rect:Rect{x:64.0+j as f64*392.0,y:416.0,width:368.0,height:174.0},content:Content::Video{asset_id:format!("demo-video-{name}"),playback:Default::default()}});}}
-        Slide{id:prefix,title:title.to_string(),section_id:Some(format!("demo-section-{section}")),elements:objects}
+        Slide{notes:cues[i].into(),id:prefix,title:title.to_string(),section_id:Some(format!("demo-section-{section}")),elements:objects}
     }).collect();d
 }
