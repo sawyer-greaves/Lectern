@@ -4,10 +4,16 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 
 ## Current authorization
 
+- On 2026-11-22 the user reported all installed rc.2 kit checks passed, including
+  the corrected Rename and Save flow. They requested final v1.0, small UI changes
+  (blank startup, menu New/Open, icon Undo/Redo, header notes, Add Slide and Assign
+  Section labels), and deferred intermittent drag-outline ghosting. Final GitHub
+  release publication with matching Flatpak/source is authorized after checks.
+
 - On 2026-11-22 the user requested creating a GitHub release with the Flatpak
   after finishing, or providing the upload walkthrough if access is unavailable.
-  GitHub release preparation/upload is authorized; prepare a 1.0.0-rc.2 candidate
-  while actual picker/manual acceptance remains pending. No separate CLI login,
+  GitHub release preparation/upload is authorized; rc.2 actual picker/manual
+  acceptance subsequently passed and the user requested final v1.0.0. No separate CLI login,
   force pushes, Flathub publication or unapproved downloads/integrations.
 
 - On 2026-11-22 the user explicitly approved installing the completed local
@@ -95,7 +101,7 @@ Read `SPEC.md` before working. It is the authoritative product specification.
   checkpoints. Make focused commits after meaningful validated changes. Use
   approved Git command exceptions when the protected metadata mount requires
   them; do not bypass protection or force-push. Push work within this requested
-  milestone to the existing origin; no release publishing is authorized.
+  milestone to the existing origin; release publishing is authorized as recorded above.
 
 ## Permissions and isolation
 

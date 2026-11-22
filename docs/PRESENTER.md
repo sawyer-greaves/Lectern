@@ -9,7 +9,7 @@ are changed by Lectern.
 
 ## Notes
 
-Click **Presenter notes** in the bottom status bar for the current slide, or use
+Click **Presenter notes** in the top bar beside Present for the current slide, or use
 **Presentation menu → Presenter notes…** (Ctrl+Shift+N).
 Enter plain text and Apply; Cancel discards the draft. Apply is one undo step,
 marks the project unsaved and retains slide/object selection. Save (Ctrl+S) keeps
@@ -111,7 +111,7 @@ Expected: tests/build succeed; no download or installation. If a command fails,
 keep its log and use the existing development image; do not weaken isolation.
 Use a disposable copy of the demo (Help → Open demo presentation has notes).
 
-1. Click bottom-bar Presenter notes. Add different notes to several slides,
+1. Click Presenter notes beside Present. Add different notes to several slides,
    including Unicode/newlines. Cancel an
    edit, Apply, Undo/Redo, duplicate/reorder/delete a slide, Save, close and reopen.
    Notes should stay with the right slide; current objects/geometry stay intact.
@@ -168,7 +168,7 @@ output, reconfigure/disconnect displays, print physically or test sound/camera/m
 Expected: PRESENTER CHECK PASSED and exit zero. It exercises native note editing,
 Cancel/history/save/load, private audience/preview DOM, current/next navigation,
 timer rules, Escape from both views and media cleanup, then HTML/PDF output.
-It also opens the bottom notes button, verifies both header Present choices and
+It also opens the header notes button, verifies both header Present choices and
 checks the About dialog's disclosure/link without opening an external browser.
 Keep failures and repeat physical checks above; no new integration is implied.
 

@@ -783,3 +783,14 @@ to the selected document's host origin; if unavailable, omit the hint. Hints
 never grant access. Validate the chosen parent and saved revision as before.
 The corrected build is 1.0.0-rc.2; repeat the failing manual flow before any final
 release/acceptance claim. Other manual checks remain unconfirmed.
+
+
+## 43. Installed acceptance and v1.0 release — 2026-11-22
+
+The user reported all real-picker rc.2 checks passed, including rename/cancel/
+retry, Save As, restart persistence, presenter mode and HTML/PDF export. They
+requested finishing v1.0 with New only in the menu, Open in both menu and toolbar,
+one blank startup slide, Add Slide / Assign Section labels, icon Undo/Redo and
+Presenter notes beside Present. Keep diagnostic sample decks opt-in. Intermittent
+drag-outline ghosting is explicitly deferred. GitHub release publishing is
+authorized; no Flathub, new downloads or broader sandbox access.

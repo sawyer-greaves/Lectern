@@ -16,9 +16,9 @@ same Save As, rename, offline and external-file rules as figures. Blank template
 retain their logo link for switching back. Invalid choices report an error and
 retain the previous logo. No files are copied into a project automatically.
 
-**Defaults → Sections…** adds and renames sections. Up/down moves their order;
+**Create → Sections…** adds and renames sections. Up/down moves their order;
 minus removes a section and clears its slide assignments when applied. Undo
-restores both the section and assignments. **Create → Slide section…** assigns
+restores both the section and assignments. **Edit → Assign Section** assigns
 the current slide, including No section. New slides start unassigned. Assignment
 does not reorder slides. Reordering slides does not alter section assignments.
 

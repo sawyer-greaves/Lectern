@@ -7,7 +7,7 @@ demo can always be opened again from Help.
 
 ## Make your first presentation
 
-1. New creates a blank presentation. Add blank slide creates another page.
+1. Lectern opens with one blank slide. Menu → New Presentation (Ctrl+N) starts a new deck. Add Slide creates another page.
 2. Under Create > Add Object, choose Text, Equation, Figure or Video / animated GIF.
 3. Select an object to edit its properties. Double-click text to type directly.
 4. Save (Ctrl+S) creates a named project folder containing deck.json. Reopen that
@@ -59,8 +59,8 @@ Keep linked media available after saving. Save As retains the original sources;
 it does not collect them. External source files are not copied automatically.
 Demo sources live in Lectern's private app-data demo folder, not the source repo.
 
-Create groups Add blank slide, Add Object, Math macros and Sections. Edit starts
-with Slide section, followed by selected-object controls.
+Create groups Add Slide, Add Object, Math macros and Sections. Edit starts
+with Assign Section, followed by selected-object controls.
 
 ## Position and source controls
 
@@ -74,7 +74,7 @@ correct invalid fields before switching. The reference is per-window UI state.
 Linked objects show Linked, Loading or Source unavailable. Source details opens
 their full paths and error details; Relink and Fit stay in the main panel. HTML
 lists its source and static preview separately. Presenter notes is a normal
-bottom-bar button, and equation input is labelled LaTeX.
+header button beside Present, and equation input is labelled LaTeX.
 
 ## Interactive HTML figures
 
@@ -100,7 +100,7 @@ links, not live state, so keep both source files available.
 
 ## Presenter notes and presenting
 
-Click Presenter notes in the bottom status bar, or use the presentation menu's
+Click Presenter notes in the top bar beside Present, or use the presentation menu's
 Presenter notes (Ctrl+Shift+N), for the current slide.
 Apply is undoable; Save keeps the notes with the project. They are plain text,
 private to the native console, and omitted from thumbnails, copied objects,
@@ -153,7 +153,7 @@ Cross-project paste freezes the source's resolved text appearance.
 Templates own geometry, initial new-object defaults and shared components.
 Changing a template leaves existing objects in place. Academic derives a shared
 header, logo, footer, numbering and section roadmap; Blank hides decorations.
-Defaults > Sections orders/names sections; Create > Slide section assigns a slide.
+Create > Sections orders/names sections; Edit > Assign Section assigns a slide.
 Changing a shared logo updates every applicable slide. None are repeated editable
 objects. Custom templates can reposition these components and choose new-object
 sizes. Named text styles override template initial typography only when selected.

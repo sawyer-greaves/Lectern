@@ -80,7 +80,8 @@ fn main() -> adw::glib::ExitCode {
             lectern::project::load(std::path::Path::new(&path)).expect("Load verification project")).or_else(||std::env::var_os("LECTERN_VERIFY_PRESENTER").map(|_|presenter_verification::fixture())).or_else(||std::env::var_os("LECTERN_VERIFY_CUSTOMIZATION").map(|_|template_ui::customization_fixture()));
         let controller = project_ui::ProjectWindow::new(app, initial);
         if verify {
-            if std::env::var_os("LECTERN_VERIFY_FINAL_POLISH").is_some(){polish_verification::run(&controller,check_result.clone());}
+            if std::env::var_os("LECTERN_VERIFY_STARTUP").is_some(){verification::run_startup(&controller,check_result.clone());}
+            else if std::env::var_os("LECTERN_VERIFY_FINAL_POLISH").is_some(){polish_verification::run(&controller,check_result.clone());}
             else if std::env::var_os("LECTERN_VERIFY_HTML").is_some(){interactive_verification::run(&controller,check_result.clone());}
             else if std::env::var_os("LECTERN_VERIFY_PRESENTER").is_some(){presenter_verification::run(&controller,check_result.clone());}
             else if std::env::var_os("LECTERN_VERIFY_HELP").is_some(){help_verification::run(&controller,check_result.clone());}

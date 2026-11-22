@@ -119,7 +119,6 @@ impl Workspace {
         status_bar.append(&counter);
         status_bar.append(&status);
         status_bar.append(&shape);
-        let notes=gtk::Button::with_label("Presenter notes");notes.set_action_name(Some("win.notes"));notes.set_tooltip_text(Some("Edit notes for the current slide (Ctrl+Shift+N)"));status_bar.append(&notes);
         let stage = existing.unwrap_or_else(|| Stage::new(&status, deck.clone()));
         let center = gtk::Box::new(gtk::Orientation::Vertical, 0);
         center.add_css_class("stage-area");

@@ -40,7 +40,10 @@ impl ProjectWindow {
     pub fn new(app: &adw::Application, initial: Option<Loaded>) -> Rc<Self> {
         let (data, location) = match initial {
             Some(loaded) => (loaded.deck, Some(loaded.location)),
-            None => (if std::env::var_os("LECTERN_VERIFY_MANY").is_some() { crate::verification::many_deck() } else { lectern::samples::deck() }, None),
+            // Explicit diagnostics retain their fixtures; ordinary launches start blank.
+            None => (if std::env::var_os("LECTERN_VERIFY_RENDER").is_some() && std::env::var_os("LECTERN_VERIFY_STARTUP").is_none() {
+                if std::env::var_os("LECTERN_VERIFY_MANY").is_some() { crate::verification::many_deck() } else { lectern::samples::deck() }
+            } else { Deck::blank() }, None),
         };
         let saved = RefCell::new(data.clone());
         let deck = Rc::new(RefCell::new(data));
@@ -57,19 +60,21 @@ impl ProjectWindow {
             header.set_show_start_title_buttons(index == 0); header.set_show_end_title_buttons(index == 2);
             workspace.panes[index].add_top_bar(header);
         }
-        for (icon, tooltip, action) in [("document-new-symbolic", "New presentation (Ctrl+N)", "win.new"),
-            ("document-open-symbolic", "Open project folder (Ctrl+O)", "win.open")] {
+        for (icon, tooltip, action) in [("document-open-symbolic", "Open project folder (Ctrl+O)", "win.open")] {
             let button = gtk::Button::from_icon_name(icon);
             button.set_tooltip_text(Some(tooltip));
             button.set_action_name(Some(action));
             headers[0].pack_start(&button);
         }
-        for (label, action) in [("Undo", "win.undo"), ("Redo", "win.redo")] {
-            let button = gtk::Button::with_label(label); button.set_action_name(Some(action)); headers[1].pack_start(&button);
+        for (icon, tooltip, action) in [("edit-undo-symbolic", "Undo (Ctrl+Z)", "win.undo"), ("edit-redo-symbolic", "Redo (Ctrl+Shift+Z)", "win.redo")] {
+            let button = gtk::Button::from_icon_name(icon); button.set_tooltip_text(Some(tooltip)); button.set_action_name(Some(action)); headers[1].pack_start(&button);
         }
         let starts=gio::Menu::new();starts.append(Some("From first slide"),Some("win.present"));starts.append(Some("From current slide"),Some("win.present-current"));
         let present=adw::SplitButton::builder().label("Present").action_name("win.present").menu_model(&starts).build();present.add_css_class("suggested-action");present.set_tooltip_text(Some("Present from the first slide (F5) · dropdown for current slide (Shift+F5)"));headers[1].pack_end(&present);
+        let notes=gtk::Button::with_label("Presenter notes");notes.set_action_name(Some("win.notes"));notes.set_tooltip_text(Some("Edit notes for the current slide (Ctrl+Shift+N)"));headers[1].pack_end(&notes);
         let menu = gio::Menu::new();
+        menu.append(Some("New Presentation"), Some("win.new"));
+        menu.append(Some("Open Project…"), Some("win.open"));
         menu.append(Some("Present…"),Some("win.present"));menu.append(Some("Presenter notes…"),Some("win.notes"));
         menu.append(Some("Copy Object"), Some("win.copy-object"));
         menu.append(Some("Paste Object"), Some("win.paste-object"));

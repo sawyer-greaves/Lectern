@@ -16,8 +16,12 @@ Lectern’s application code and documentation are **100% AI-generated**, with
 human direction and testing. The app uses third-party open-source libraries,
 including GTK4, Libadwaita, WebKitGTK and KaTeX.
 
-Lectern is in active development. A packaged release is not available yet.
-Development currently uses Rust and an offline rootless Podman build image;
+Download the Linux x86_64 Flatpak and installation instructions from
+[GitHub Releases](https://github.com/sawyer-greaves/Lectern/releases).
+The bundle requires the GNOME Platform 51 runtime and does not include it.
+Projects and linked media use native file pickers; no blanket home access is required.
+
+Development uses Rust and an offline rootless Podman build image;
 see [development setup](dev/README.md) before attempting a build.
 
 Read the [user guide](docs/HELP.md), [presenter guide](docs/PRESENTER.md), or

@@ -21,8 +21,8 @@ After separate desktop approval, close older app instances and launch:
 
 ## Slides and geometry
 
-New starts one blank slide; Add blank slide appends/selects another. The up/down
-compact buttons beside the Slides heading move the selected slide one position, retaining its
+New starts one blank slide; Add Slide appends/selects another. The up/down
+compact buttons centered above the thumbnails move the selected slide one position, retaining its
 identity, content and section assignment. They are disabled at the ends. Slide
 numbers in the overview and the Academic footer derive from the new order.
 The same renderer refreshes cached previews behind a frozen paper image, without
@@ -628,7 +628,7 @@ unavailable**. **Source details** reveals the file path(s) and full diagnostics
 without expanding the main inspector. HTML lists both HTML and Preview sources.
 Select/copy paths there; Relink and Fit remain in the main panel. No file manager
 opens. Loop/Muted controls retain explanatory tooltips; longer usage guidance is
-in Help. Equation source is simply labelled **LaTeX**. The bottom Presenter notes
+in Help. Equation source is simply labelled **LaTeX**. The header Presenter notes
 button uses normal button styling. Central header and stage surround use the same
 GNOME view color; sidebar surfaces remain GNOME sidebar colors.
 
@@ -638,7 +638,7 @@ Before packaging, manually check:
    still and clean until X/Y are edited. Try top-left 0/0 and bottom-right 1/1,
    invalid center 0, pending-field switch/correction, keyboard selection, sizes,
    gestures, Undo/Redo and New/Open. All object types should use the same rule.
-2. Read the LaTeX label; open notes with the clearly styled bottom button.
+2. Read the LaTeX label; open notes with the clearly styled header button.
 3. Inspect the central header/surround in light/dark and active/inactive windows.
    Their blank backgrounds should match exactly. Check dividers and scroll/focus.
 4. Link/move/restore/relink a figure/video/HTML pair: concise status in the panel,
@@ -659,5 +659,5 @@ in light and dark captures. Failure: retain .cache/final-polish*.log and report
 the failed step; use existing offline build tools without permission changes.
 
 Inspector grouping: Defaults has default font, Theme and Template & branding.
-Create has Add blank slide, Add Object, Math macros and Sections. Edit begins
-with Slide section, followed by the object selection card and its fields.
+Create has Add Slide, Add Object, Math macros and Sections. Edit begins
+with Assign Section, followed by the object selection card and its fields.

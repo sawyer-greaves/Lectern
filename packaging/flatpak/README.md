@@ -3,8 +3,8 @@
 The user accepted final app polish and requested private packaging on 2026-11-21.
 Offline building is now authorized. Installation/desktop integration and any new
 downloads require review of the concrete scope before proceeding. The user subsequently requested a GitHub release handoff on 2026-11-22.
-Prepare a v1.0.0-rc.2 draft with binary, matching source and checksums while
-manual picker acceptance remains outstanding. No Flathub publication. Earlier preparation alone did
+The user reported all rc.2 manual picker checks passed and requested the final
+v1.0.0 release with binary, matching source and checksums. No Flathub publication. Earlier preparation alone did
 not build or run the application.
 
 ## Approved decisions
@@ -13,7 +13,7 @@ not build or run the application.
 - Original Lectern code/docs/artwork: GPL-3.0-or-later (`LICENSE`, `LICENSING.md`).
 - AppStream descriptive metadata: CC0-1.0 (`CC0-1.0.txt`).
 - Initial target: private x86_64 Flatpak using GNOME Platform/SDK 51 and Rust
-  SDK extension 26.08. No public Flathub listing or release publishing.
+  SDK extension 26.08. No public Flathub listing. GitHub release publishing is authorized.
 - The selected colored icon is installed unchanged from
   `assets/icons/candidates/podium-contrasting-edge.svg`; the blue-papers
   alternative stays in the source tree. A new matching symbolic icon is included.
@@ -70,7 +70,7 @@ podman run --pull=never --rm --http-proxy=false \
 Poppler's recipe enables Cairo/GLib rendering, fonts, color management and image
 decoding while disabling unused Qt/C++ frontends, command-line tools, HTTP,
 signature backends, introspection and test programs. SDK headers for its selected
-dependencies were inspected; configuration/compilation remains unverified.
+dependencies were inspected; configuration/compilation passed in the installed candidate.
 The GPL and poppler-data Adobe/GPL notices are copied into prepared source and
 installed by the future recipe. Rust notices are retained in vendor sources and
 collected into `third-party-licenses.txt`; `crate-licenses.json` records SPDX
@@ -124,7 +124,7 @@ does not establish durable directory grants or sibling-file access. Do not add
 filesystem grants to conceal a broken project rename/watch workflow. Rust file
 access, WebKit child sandboxing and imported-HTML isolation all need installed
 acceptance later. The dev WebKit video workaround is preserved in app source;
-it has not been verified in this GNOME runtime.
+it passed muted installed diagnostics in this GNOME runtime.
 
 ## Offline build and installed acceptance
 
@@ -169,12 +169,12 @@ notes privacy/navigation/Escape. Exercise actual portal grants after restart.
 Use the existing feature guides in `docs/` as the workflow checklist. Hardware
 display/audio/printer tests need their separately scoped authorization.
 
-For the authorized GitHub draft/manual testing, create the RC bundle after
-installed checks. Publish a final v1.0 only after the outstanding acceptance:
+For the authorized GitHub release, create the bundle after installed checks.
+The user accepted rc.2 real-picker testing on 2026-11-22:
 
 ```bash
 flatpak build-bundle .cache/flatpak/repo \
-  .cache/flatpak/Lectern-1.0.0-rc.2-x86_64.flatpak \
+  .cache/flatpak/Lectern-1.0.0-x86_64.flatpak \
   io.github.sawyer_greaves.Lectern stable
 ```
 

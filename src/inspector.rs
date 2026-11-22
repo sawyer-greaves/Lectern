@@ -93,8 +93,8 @@ impl Inspector {
         let template = gtk::Button::with_label("Template & branding…"); root.append(&template);
         let sections = gtk::Button::with_label("Sections…");
         let create_title = gtk::Label::new(Some("Create")); create_title.set_xalign(0.0); create_title.add_css_class("heading"); root.append(&create_title);
-        let add_slide = gtk::Button::with_label("Add blank slide"); root.append(&add_slide);
-        let section = gtk::Button::with_label("Slide section…");
+        let add_slide = gtk::Button::with_label("Add Slide"); root.append(&add_slide);
+        let section = gtk::Button::with_label("Assign Section");
         let chooser = gtk::MenuButton::builder().label("Add Object").build();
         let choices = gtk::Box::new(gtk::Orientation::Vertical, 4);
         let add = gtk::Button::with_label("Text");

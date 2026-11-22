@@ -4502,3 +4502,24 @@ correct containing folder; no project writes or new grants during this probe.
 Version bumped to rc.2; native build succeeded. Retained rc.1 bundle and marked
 it SUPERSEDED locally. No rc.1 GitHub release was created. Actual picker retry
 still required; no manual pass inferred from the helper result.
+
+## 2026-11-22 — Installed manual acceptance and final release UI
+
+The user explicitly reported **all rc.2 kit checks passed**, including real-picker
+rename/cancel/retry, Save As, restart persistence and presenter/HTML/PDF export.
+They noticed intermittent drag-outline ghosting, then explicitly deferred it.
+No ghosting fix or reproduction claimed. They requested finishing v1.0 with New
+only in the menu, Open in menu and toolbar, one blank startup slide, Add Slide /
+Assign Section labels, Undo/Redo icons and notes beside Present. Updated matching
+Help/presenter/editor guidance, release metadata and authorization. Opt-in sample
+diagnostics remain separate from normal blank startup. Added a bounded native
+startup smoke check for the actual blank constructor and requested controls.
+Final offline build, installed smoke/remaining SDK diagnostics and release
+artifact verification follow; no new dependencies, downloads or permissions.
+
+Executed `bash dev/cargo.sh test --locked` (v1-tests.log): all 100 Rust tests
+passed. `bash dev/cargo.sh build --locked` (v1-native-build.log): successful,
+warning-free offline build. No JavaScript changed; prior 12 passing JS tests
+remain applicable. `git diff --check` passed. Earlier rc.2 release checksum
+verification initially used the wrong working directory (missing SHA256SUMS);
+rerunning in dist/v1.0.0-rc.2 verified every asset. No release published yet.
