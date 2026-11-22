@@ -3329,3 +3329,8 @@ installed-app/XDG sandbox migration remains future packaging acceptance, not an
 observed result. Existing default-library data was not touched by diagnostics.
 Milestone 8 remains on hold. Planned checkpoint: focused commit and normal push
 of these validated follow-ups, retaining all logs/captures under ignored .cache.
+
+Observed checkpoint: commit a239a4f was created and `git push origin main`
+succeeded normally (1572246..a239a4f). Subsequent status was clean and
+HEAD...origin/main was 0/0. Recording this delivery result in a log-only follow-up;
+user testing of the new features and native focus/teardown warnings is pending.
