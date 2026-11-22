@@ -4,6 +4,12 @@ use lectern::{model::{Deck,new_id},project};
 use std::path::PathBuf;
 fn run()->Result<(),String>{
     let parent=PathBuf::from(std::env::args_os().nth(1).ok_or("Pass a disposable portal-granted parent directory")?);
+    if parent==std::path::Path::new("--chooser-hint") {
+        let project=PathBuf::from(std::env::args_os().nth(2).ok_or("Pass a project directory")?);
+        let hint=adw::glib::MainContext::default().block_on(lectern::portal::chooser_hint(&project,true)).ok_or("No host-visible hint available")?;
+        println!("HOST PICKER HINT: {}",hint.display());return Ok(());
+    }
+
     if let Some(existing)=std::env::args_os().nth(2){
         let previous=project::load(&PathBuf::from(existing))?;
         let alias=adw::glib::MainContext::default().block_on(lectern::portal::through_parent(&previous.location,&parent))?;

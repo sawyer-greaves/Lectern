@@ -939,9 +939,11 @@ impl ProjectWindow {
     async fn choose_folder(&self, saving: bool) -> Result<Option<PathBuf>, String> {
         let dialog = gtk::FileDialog::builder().title(if saving { "Choose a location for the new project folder" } else { "Open Lectern project folder" })
             .accept_label(if saving { "Create Project Here" } else { "Open Project" }).modal(true).build();
-        if let Some(location) = self.location.borrow().as_ref() {
-            let initial = if saving { location.directory.parent().unwrap_or(&location.directory) } else { &location.directory };
-            dialog.set_initial_folder(Some(&gio::File::for_path(initial)));
+        let initial=self.location.borrow().as_ref().map(|location|location.directory.clone());
+        if let Some(directory)=initial {
+            if let Some(hint)=lectern::portal::chooser_hint(&directory,saving).await {
+                dialog.set_initial_folder(Some(&gio::File::for_path(hint)));
+            }
         }
         match dialog.select_folder_future(Some(&self.window)).await {
             Ok(file) => file.path().map(Some).ok_or("Choose a local folder for this project.".into()),
@@ -1036,7 +1038,9 @@ impl ProjectWindow {
                 if needs_parent {
                     let picker=gtk::FileDialog::builder().title("Choose the folder containing this project")
                         .accept_label("Allow Rename").modal(true).build();
-                    picker.set_initial_folder(Some(&gio::File::for_path(&previous.directory)));
+                    if let Some(hint)=lectern::portal::chooser_hint(&previous.directory,true).await {
+                        picker.set_initial_folder(Some(&gio::File::for_path(hint)));
+                    }
                     let parent=match picker.select_folder_future(Some(&self.window)).await {
                         Ok(file)=>file.path().ok_or("Choose a local containing folder.")?,
                         Err(e) if e.matches(gtk::DialogError::Dismissed)||e.matches(gtk::DialogError::Cancelled)=>return Ok(false),

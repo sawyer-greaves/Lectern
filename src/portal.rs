@@ -3,9 +3,12 @@ use std::{collections::HashMap,os::unix::ffi::OsStringExt,path::{Component,Path,
 use adw::{gio,prelude::*};
 use crate::project::{self,Location};
 struct Document {id:String,tail:PathBuf}
-fn document(path:&Path)->Option<Document>{
+fn mount_relative(path:&Path)->Option<&Path>{
     let runtime=adw::glib::user_runtime_dir().join("doc");
-    let relative=path.strip_prefix("/run/flatpak/doc").or_else(|_|path.strip_prefix(runtime)).ok()?;
+    path.strip_prefix("/run/flatpak/doc").or_else(|_|path.strip_prefix(runtime)).ok()
+}
+fn document(path:&Path)->Option<Document>{
+    let relative=mount_relative(path)?;
     let mut parts=relative.components();
     let Component::Normal(id)=parts.next()? else{return None};let id=id.to_str()?;
     if id.is_empty() || id.len()>64 || !id.bytes().all(|b|b.is_ascii_hexdigit()){return None;}
@@ -31,6 +34,15 @@ async fn origin(path:&Path)->Result<PathBuf,String>{
     let (mut paths,)=reply.get::<(HashMap<String,Vec<u8>>,)>().ok_or("Portal returned an invalid location response.")?;
     origin_path(paths.remove(&doc.id).ok_or("The project grant is unavailable. Reopen the project.")?,&doc.tail)
 }
+/// A host picker cannot resolve /run/flatpak/doc paths from the app namespace.
+/// Hints convey a location only; they do not grant the app access to that path.
+/// If translation is unavailable, omit the hint and let the picker choose a default.
+pub async fn chooser_hint(project_directory:&Path,parent:bool)->Option<PathBuf>{
+    let directory=origin(project_directory).await.ok()?;
+    let hint=if parent{directory.parent()?.to_path_buf()}else{directory};
+    if mount_relative(&hint).is_some(){None}else{Some(hint)}
+}
+
 /// The folder picker grants `parent`; verify it is the existing project's actual
 /// parent before loading an alias through it. No save or rename happens here.
 pub async fn through_parent(previous:&Location,parent:&Path)->Result<Location,String>{

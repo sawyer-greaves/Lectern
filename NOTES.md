@@ -4472,3 +4472,33 @@ succeeded (exit 0, no existing releases). Existing GitHub access works; no separ
 CLI login. GitHub draft creation/upload can proceed after artifacts/checks are
 ready under user's release authorization. Consulted official GitHub release and
 Flatpak single-file bundle docs; bundles do not contain GNOME runtime dependencies.
+
+## 2026-11-22 — Manual acceptance caught host-picker hint bug
+
+User reported Rename and Save failed with a popup unable to find
+/run/flatpak/doc/e5852a38/Imported Project. No manual acceptance pass claimed for
+this or the other checklist items. Read-only inspection confirmed original test
+folder exists and saved title remains Imported Project; rename did not commit.
+
+Both folder-picker initial-folder sites passed canonical /run/flatpak/doc paths
+from the sandbox to the host chooser: the new parent picker and existing Open/
+Save As helper. Fixed portal::chooser_hint to resolve the existing project grant
+to its host origin first, then optionally take the host parent. Internal portal
+paths are never returned as picker hints; unavailable translation omits the hint
+so the picker can use its normal default. Hints do not grant app access. Clone
+location before the await to avoid retaining a RefCell borrow. Export sets no
+folder hint and needs no change. Existing explicit parent validation remains.
+Extended developer helper with read-only --chooser-hint mode. Unit/build checks
+running in chooser-hint-*.log. User advised to preserve unsaved edits by reverting
+the pending title to Imported Project and saving before restart if needed.
+Next candidate will be rc.2 to identify the fix clearly; rc.1 remains local only,
+not published. No user project or grant changed by the fix itself.
+Chooser-hint fix passed all 100 Rust tests and warning-free helper/native builds.
+Read-only helper inside the installed sandbox queried the actual failing manual
+project grant e5852a38 and returned:
+HOST PICKER HINT: /home/sawyer-greaves/repos/Lectern/.cache/flatpak/manual-project-kit
+(log manual-chooser-hint-check.log). This is host-visible and identifies the
+correct containing folder; no project writes or new grants during this probe.
+Version bumped to rc.2; native build succeeded. Retained rc.1 bundle and marked
+it SUPERSEDED locally. No rc.1 GitHub release was created. Actual picker retry
+still required; no manual pass inferred from the helper result.

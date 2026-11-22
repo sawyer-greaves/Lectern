@@ -772,3 +772,14 @@ source/dependency inputs, notices, checksums and install/acceptance instructions
 A draft/prerelease accurately preserves outstanding manual picker acceptance;
 do not call Milestone 8 accepted or publish a final v1.0 before that acceptance.
 Use existing authorization only; no separate CLI login or Flathub publication.
+
+
+## 42. Manual picker correction — 2026-11-22
+
+The user's RC manual test found Rename and Save could not display a sandbox-only
+/run/flatpak/doc starting folder in the host picker. The project remained saved
+under its original name. Translate project-based Open/Save As/rename picker hints
+to the selected document's host origin; if unavailable, omit the hint. Hints
+never grant access. Validate the chosen parent and saved revision as before.
+The corrected build is 1.0.0-rc.2; repeat the failing manual flow before any final
+release/acceptance claim. Other manual checks remain unconfirmed.

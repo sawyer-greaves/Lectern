@@ -3,7 +3,7 @@
 The user accepted final app polish and requested private packaging on 2026-11-21.
 Offline building is now authorized. Installation/desktop integration and any new
 downloads require review of the concrete scope before proceeding. The user subsequently requested a GitHub release handoff on 2026-11-22.
-Prepare a v1.0.0-rc.1 draft with binary, matching source and checksums while
+Prepare a v1.0.0-rc.2 draft with binary, matching source and checksums while
 manual picker acceptance remains outstanding. No Flathub publication. Earlier preparation alone did
 not build or run the application.
 
@@ -174,7 +174,7 @@ installed checks. Publish a final v1.0 only after the outstanding acceptance:
 
 ```bash
 flatpak build-bundle .cache/flatpak/repo \
-  .cache/flatpak/Lectern-1.0.0-rc.1-x86_64.flatpak \
+  .cache/flatpak/Lectern-1.0.0-rc.2-x86_64.flatpak \
   io.github.sawyer_greaves.Lectern stable
 ```
 

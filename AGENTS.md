@@ -6,7 +6,7 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 
 - On 2026-11-22 the user requested creating a GitHub release with the Flatpak
   after finishing, or providing the upload walkthrough if access is unavailable.
-  GitHub release preparation/upload is authorized; prepare a 1.0.0-rc.1 candidate
+  GitHub release preparation/upload is authorized; prepare a 1.0.0-rc.2 candidate
   while actual picker/manual acceptance remains pending. No separate CLI login,
   force pushes, Flathub publication or unapproved downloads/integrations.
 
