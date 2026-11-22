@@ -4108,3 +4108,86 @@ search that prefix automatically. Added module-scoped
 new downloads, host installation or runtime permission changes. Poppler's cached
 module can be reused. Original failure/log retained. No app runtime checks
 claimed. New recipe documentation records the linker path explicitly.
+Retry inputs `.cache/flatpak/prepared-6ec044f905cd` passed `prepare.py --check`;
+retry uses new directory `build-6ec044f905cd` with the same offline/sandbox flags.
+Contrary to the expected cache reuse above, builder logs show Poppler modules
+recompiled on this retry; no cache-hit claim. `ls -l` independently confirmed
+`libpoppler-glib.so.8 -> libpoppler-glib.so.8.31.0` in prior build's `files/lib`.
+
+## 2026-11-22 — Private Flatpak candidate built; installation approval pending
+
+`flatpak-builder --sandbox --disable-rofiles-fuse --disable-download --jobs=2
+--default-branch=stable --state-dir=.cache/flatpak/builder-state
+--repo=.cache/flatpak/repo .cache/flatpak/build-6ec044f905cd
+.cache/flatpak/prepared-6ec044f905cd/io.github.sawyer_greaves.Lectern.json`
+completed successfully (exit 0). Exact prepared source was based on ee5435a;
+includes all bundled designs and centered thumbnail controls. Output commit:
+`2edeced5ec70ab3474edc602213fdf82ea45ea352bb7da4256d90f5b41c912bf`.
+Local repo `.cache/flatpak/repo`; log `.cache/flatpak/build-6ec044f905cd.log`.
+Builder reported 26,165,529 content bytes written (26.2 MB). This is a private
+0.1.0 test candidate, not a published/accepted v1.0 release or single-file bundle.
+
+Post-build observed checks:
+- `python3 packaging/flatpak/prepare.py --check .cache/flatpak/prepared-6ec044f905cd`
+  passed, including source/checksums and unchanged runtime/SDK/Rust commits.
+- `desktop-file-validate` on the installed desktop file passed.
+- `appstreamcli validate --no-net` on installed metadata passed (pedantic: 1).
+- `readelf -d` confirms direct runtime dependencies include libpoppler-glib.so.8,
+  libwebkitgtk-6.0.so.4 and libadwaita-1.so.0. Bundled Poppler libraries exist.
+- Packaged colored icon SHA-256 exactly matches selected source SVG:
+  54494f006dc86e8c1382bdd323cfc399a8e54795540429f10a45db613fed7b48.
+- Reviewed generated metadata: runtime GNOME 51 x86_64, stable app ID,
+  shared IPC; Wayland/X11 fallback/PulseAudio sockets; DRI; no network or home/
+  host filesystem permission, no unrestricted session/system bus policy.
+  Flatpak represents fallback-X11 with both x11 and fallback-x11 metadata bits.
+- No additional downloads, software installations, desktop integration or
+  installed-app execution occurred. First-build failures (FUSE optimization,
+  missing host debug-symbol utilities, explicit Rust /app/lib search path) were
+  resolved through documented recipe options, without weakening isolation.
+
+The user was asked for concrete user-account installation and muted app-only
+Flatpak diagnostics approval, including launcher/icon registration and exact
+permission scope. PulseAudio capture capability was disclosed; no sound-output,
+physical printer, camera/microphone testing or display reconfiguration is
+proposed. Approval is pending. Existing native development app remains available
+under its different development ID. Do not substitute development passes for
+installed acceptance. No single-file bundle/public distribution yet.
+
+Proposed installation command — NOT EXECUTED, requires pending approval:
+`flatpak install --user --no-deps --no-related
+/home/sawyer-greaves/repos/Lectern/.cache/flatpak/repo
+io.github.sawyer_greaves.Lectern//stable`
+Expected: local candidate deployed for this user; existing GNOME runtime reused;
+no runtime/related dependency fetching. If install hits the previously observed
+host/agent FUSE or NoNewPrivs restriction, retain logs and use the normal user
+terminal with this exact command; do not bypass isolation or broaden permissions.
+
+Remaining installed-app/manual acceptance (after installation approval):
+1. Launch `flatpak run io.github.sawyer_greaves.Lectern`; confirm selected icon,
+   correct app identity, light/dark appearance and centered reorder buttons with
+   no Slides heading. Keep the development app available.
+2. Create a disposable project through the folder portal in a chosen test parent;
+   save, quit completely, relaunch and reopen. Rename + Save and Save As to a
+   second selected parent; confirm original preservation/overwrite confirmation.
+3. In a new project select each Adwaita/University Red theme and Adwaita layout;
+   confirm no existing object moves. Import a uniquely named custom design,
+   Apply, quit/relaunch, and find it in another new project. Save/reopen verifies
+   embedded definitions independently of source JSON availability.
+4. Link disposable PNG/JPEG/SVG/single-page PDF, muted MP4/M4V/GIF/WebM and a
+   self-contained interactive HTML/static-companion pair through actual portal
+   pickers. Restart, verify durable access. Replace the source in place AND by
+   atomic rename from the host; verify refresh/watch behavior and stable bounds.
+   Remove a test source, verify useful unavailable status, then relink. Do not
+   change originals or add blanket filesystem grants to make a failure disappear.
+5. Verify default and selected font availability, equations and a UNIQUE saved
+   macro, video preview cleanup/mute/loop, interactive pan/zoom/isolation, offline
+   reopen and saved assets. App manifest has no network; no host disconnection.
+6. Export self-contained HTML and PDF through portal-picked destinations. Check
+   geometry, frozen fonts/math/figures, muted video playback/HTML interaction,
+   16:9 PDF/posters and no private notes. No physical printer or sound test.
+7. Add notes, start presenter from first/current slide, verify notes/upcoming
+   slide/timer and Escape whole-mode exit. Do not reconfigure displays or test
+   new hardware without separately scoped approval.
+
+Document actual results/failures and any narrow portal fixes, then request user
+acceptance before Milestone 8 completion or preparing the final private bundle.
