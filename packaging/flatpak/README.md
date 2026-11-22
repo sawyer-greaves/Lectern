@@ -144,6 +144,11 @@ flatpak-builder --sandbox --disable-rofiles-fuse --disable-download --jobs=2 --d
 that cannot mount in this development environment; it does not change the app
 sandbox. `--jobs=2` bounds compilation concurrency.
 
+The private recipe uses `build-options.strip: true`: installed ELF binaries
+are stripped with the existing GNU `strip`; no separate debug-symbol extension
+is generated. This avoids requiring the absent host `eu-strip`/`eu-elfcompress`
+utilities. A local SDK C-fixture build verified this option before retrying Lectern.
+
 This is an actual compile/export, not a preparation check. The build directory
 must be new; do not add force-clean. No automatic install or dependency fetching.
 If missing SDK/library/source errors occur, retain the logs and request narrow

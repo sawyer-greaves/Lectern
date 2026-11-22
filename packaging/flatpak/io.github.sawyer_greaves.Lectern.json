@@ -13,6 +13,7 @@
     "--socket=pulseaudio"
   ],
   "build-options": {
+    "strip": true,
     "append-path": "/usr/lib/sdk/rust-stable/bin",
     "env": {
       "CARGO_HOME": "/run/build/lectern/cargo",
