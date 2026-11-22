@@ -1,19 +1,165 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <title>Lectern podium with contrasting platform edge</title>
-  <defs>
-    <linearGradient id="top" x2="0" y2="1"><stop stop-color="#e5a463"/><stop offset="1" stop-color="#d18b49"/></linearGradient>
-    <linearGradient id="base" x2="0" y2="1"><stop stop-color="#c78045"/><stop offset="1" stop-color="#b96832"/></linearGradient>
-    <linearGradient id="mic" x2="0" y2="1"><stop stop-color="#77767b"/><stop offset="1" stop-color="#5e5c64"/></linearGradient>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   width="128"
+   height="128"
+   viewBox="0 0 128 128"
+   version="1.1"
+   id="svg10"
+   sodipodi:docname="podium-contrasting-edge.svg"
+   inkscape:version="1.4.3 (0d15f75042, 2025-12-25)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview10"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:zoom="4.187398"
+     inkscape:cx="42.986122"
+     inkscape:cy="63.523936"
+     inkscape:window-width="1920"
+     inkscape:window-height="1011"
+     inkscape:window-x="0"
+     inkscape:window-y="0"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="svg10" />
+  <title
+     id="title1">Lectern podium with contrasting platform edge</title>
+  <defs
+     id="defs6">
+    <linearGradient
+       id="top"
+       x2="19.79899"
+       y2="82.024387"
+       gradientTransform="scale(1.4142136,0.70710678)"
+       x1="19.79899"
+       y1="31.112698"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         stop-color="#e5a463"
+         id="stop1" />
+      <stop
+         offset="1"
+         stop-color="#d18b49"
+         id="stop2" />
+    </linearGradient>
+    <linearGradient
+       id="base"
+       x2="17.557525"
+       y2="209.1411"
+       gradientTransform="scale(1.9364917,0.51639778)"
+       x1="17.557525"
+       y1="178.15723"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         stop-color="#c78045"
+         id="stop3" />
+      <stop
+         offset="1"
+         stop-color="#b96832"
+         id="stop4" />
+    </linearGradient>
+    <linearGradient
+       id="mic"
+       x2="67.082039"
+       y2="16.099689"
+       gradientTransform="scale(0.89442719,1.118034)"
+       x1="67.082039"
+       y1="7.1554175"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         stop-color="#77767b"
+         id="stop5" />
+      <stop
+         offset="1"
+         stop-color="#5e5c64"
+         id="stop6" />
+    </linearGradient>
   </defs>
-  <path fill="#8b4c27" d="M34 98h60v8a6 6 0 0 1-6 6H40a6 6 0 0 1-6-6z"/>
-  <rect fill="url(#base)" x="34" y="92" width="60" height="16" rx="6"/>
-  <path fill="#995b30" d="M44 55h40v45H44z"/>
   <!-- Lighter than the support but darker than the reading surface. -->
-  <path fill="#b7743d" d="M28 41h72v15a6 6 0 0 1-6 6H34a6 6 0 0 1-6-6z"/>
-  <rect fill="url(#top)" x="28" y="22" width="72" height="36" rx="6"/>
-  <ellipse fill="#9a5b2e" cx="64" cy="28" rx="5" ry="2.5"/>
-  <path stroke="#3d3846" stroke-width="3" stroke-linecap="round" d="M64 28V16"/>
-  <rect fill="#3d3846" x="60" y="10" width="8" height="10" rx="4"/>
-  <rect fill="url(#mic)" x="60" y="8" width="8" height="10" rx="4"/>
-  <path stroke="#9a9996" stroke-width="1" stroke-linecap="round" d="M62.5 12h3M62.5 14h3"/>
+  <g
+     id="g12"
+     transform="matrix(1.369867,0,0,1.369867,-23.671488,-33.096011)">
+    <path
+       fill="#8b4c27"
+       d="m 34,98 h 60 v 8 a 6,6 0 0 1 -6,6 H 40 a 6,6 0 0 1 -6,-6 z"
+       id="path6" />
+    <rect
+       fill="url(#base)"
+       x="34"
+       y="92"
+       width="60"
+       height="16"
+       rx="6"
+       id="rect6"
+       style="fill:url(#base)" />
+  </g>
+  <path
+     fill="#995b30"
+     d="M 36.602662,42.246676 H 91.397339 V 103.89069 H 36.602662 Z"
+     id="path7"
+     style="stroke-width:1.36987" />
+  <g
+     id="g11"
+     transform="matrix(1.369867,0,0,1.369867,-23.671488,-2.9589363)">
+    <path
+       fill="#b7743d"
+       d="m 28,41 h 72 v 15 a 6,6 0 0 1 -6,6 H 34 a 6,6 0 0 1 -6,-6 z"
+       id="path8" />
+    <rect
+       fill="url(#top)"
+       x="28"
+       y="22"
+       width="72"
+       height="36"
+       rx="6"
+       id="rect8"
+       style="fill:url(#top)" />
+  </g>
+  <g
+     id="g10"
+     transform="matrix(1.369867,0,0,1.369867,-23.671488,-2.9589363)">
+    <ellipse
+       fill="#9a5b2e"
+       cx="64"
+       cy="28"
+       rx="5"
+       ry="2.5"
+       id="ellipse8" />
+    <path
+       stroke="#3d3846"
+       stroke-width="3"
+       stroke-linecap="round"
+       d="M 64,28 V 16"
+       id="path9" />
+    <rect
+       fill="#3d3846"
+       x="60"
+       y="10"
+       width="8"
+       height="10"
+       rx="4"
+       id="rect9" />
+    <rect
+       fill="url(#mic)"
+       x="60"
+       y="8"
+       width="8"
+       height="10"
+       rx="4"
+       id="rect10"
+       style="fill:url(#mic)" />
+    <path
+       stroke="#9a9996"
+       stroke-width="1"
+       stroke-linecap="round"
+       d="m 62.5,12 h 3 m -3,2 h 3"
+       id="path10" />
+  </g>
 </svg>

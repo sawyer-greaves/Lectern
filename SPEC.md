@@ -794,3 +794,13 @@ one blank startup slide, Add Slide / Assign Section labels, icon Undo/Redo and
 Presenter notes beside Present. Keep diagnostic sample decks opt-in. Intermittent
 drag-outline ghosting is explicitly deferred. GitHub release publishing is
 authorized; no Flathub, new downloads or broader sandbox access.
+
+
+## 44. v1.0 release and icon follow-up — 2026-11-22
+
+Milestone 8 installed/manual acceptance and final bundle checks passed. v1.0.0
+was published with matching source/notices/checksums under the user's release
+request. The user supplied an updated selected icon immediately afterward.
+Preserve their exact SVG and include it in an icon-only 1.0.1 follow-up; preserve
+the existing release/tag. All runtime behavior and sandbox permissions stay as
+accepted. Intermittent drag-outline ghosting remains deferred by the user.

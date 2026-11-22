@@ -23,8 +23,8 @@
   <url type="bugtracker">https://github.com/sawyer-greaves/Lectern/issues</url>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="1.0.0" date="2026-11-22" type="stable">
-      <description><p>First release: offline slide editing, mathematics, linked media, themes, templates, presenter notes and HTML/PDF export.</p></description>
+    <release version="1.0.1" date="2026-11-22" type="stable">
+      <description><p>Updated user-authored Lectern application icon; retains the accepted 1.0 editing, presenting and export features.</p></description>
     </release>
   </releases>
 </component>

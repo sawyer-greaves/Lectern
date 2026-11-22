@@ -4523,3 +4523,52 @@ warning-free offline build. No JavaScript changed; prior 12 passing JS tests
 remain applicable. `git diff --check` passed. Earlier rc.2 release checksum
 verification initially used the wrong working directory (missing SHA256SUMS);
 rerunning in dist/v1.0.0-rc.2 verified every asset. No release published yet.
+
+Remaining installed rc.2 explicit-portal diagnostics now passed: FIGURES (9
+native watch events, source refresh/clipboard/history/reopen) and HELP (styles,
+personal catalog/demo/export). Logs installed-{figures,help}-rc2-final-portal.log
+and rc2-remaining-summary.log. Nonfatal GTK focus-out warnings appeared in Help;
+no fatal critical or failed assertion. All seven installed feature suites have
+now passed across the recorded candidate checks.
+
+Final native `LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_STARTUP=1` smoke check
+passed (v1-native-startup.log); app-only v1-startup.png reviewed: one empty slide,
+New removed from toolbar, Open icon retained, icon history buttons, header notes
+beside Present, renamed inspector controls. One transient GTK snapshot-allocation
+warning preceded the successful bounded capture; no failure. Desktop/AppStream
+validation succeeded (one nonfatal pedantic suggestion). Final source commit
+989defb86789257f94440d53ee8dab90aca3ce56 was pushed normally. Prepared exact offline
+snapshot 600539c23bf7 with 77 cached crates; --check passed. Final SDK build
+running into build-600539c23bf7.log with unchanged permissions.
+
+## 2026-11-22 — v1.0.0 published; user icon update
+
+Final SDK build 600539c23bf7 succeeded: export/installed commit
+f82402dce07f054c4f625f5409b03d4e8767b4d9aceef73a1554bae50e120b11.
+`flatpak build-bundle` produced the final bundle; installing that actual bundle
+with --user --reinstall --no-deps --no-related succeeded without downloads.
+Installed STARTUP and PRESENTER suites passed (v1-smoke-summary.log), including
+header notes/Present choices, notes history/privacy, timer/navigation/Escape and
+HTML/PDF export. Nonfatal GTK allocation and child GIO socket-check warnings
+appeared; no failed assertion/fatal critical. Native development app retained.
+
+Exact prepared source/dependency archive verified every file hash and excluded
+private preparation metadata. All five asset hashes in SHA256SUMS passed locally.
+Created GitHub draft v1.0.0 targeting tested source 989defb; uploaded six explicit
+assets, verified names/sizes and each GitHub SHA-256 digest against local bytes,
+then published as Latest. Observed published, non-draft/non-prerelease at
+https://github.com/sawyer-greaves/Lectern/releases/tag/v1.0.0
+Remote tag verified at 989defb86789257f94440d53ee8dab90aca3ce56.
+Bundle SHA256 e4d0c721b16e08fe9a0391e8a087151310911b4f62a89ee1477750104832ae04.
+Commands: gh release create --draft --target <exact SHA> --notes-file <reviewed
+file> <six assets>; gh api releases for digest verification; gh release edit
+--draft=false --prerelease=false --latest; gh release view and git ls-remote.
+No repository visibility change, new login, signing key, Flathub or force push.
+
+Immediately afterward the user reported their updated podium-contrasting-edge.svg.
+Working-tree SHA256 9c5010af1e9d1fb1f5307650072f91e2f55f6ca341efe697cf2d89968544021d
+differs from v1.0.0's 54494f006dc86e8c1382bdd323cfc399a8e54795540429f10a45db613fed7b48.
+Preserve the user's exact SVG bytes. Publish an icon-only 1.0.1 update, preserving
+the already published immutable v1.0.0 tag/artifacts. Cargo/AppStream version
+metadata updated; editing/render/persistence code unchanged. Repeat icon/native
+build and installed startup smoke, not unrelated full feature suites.
