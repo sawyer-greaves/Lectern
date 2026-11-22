@@ -77,8 +77,9 @@ impl ObjectCopy {
             Content::Figure { asset_id } | Content::Video {asset_id,..} => vec![deck.assets.iter().find(|asset| &asset.id == asset_id).ok_or("Figure link is missing.")?.clone()],
             Content::Text { .. } | Content::Math { .. } | Content::Diagram { .. } => Vec::new(),
         };
+        let mut element=element.clone();if let Content::Text{style,..}=&mut element.content{*style=crate::customization::resolved_text_style(deck,style);}
         let copy = Self { version:1,source_deck:deck.id.clone(),source_directory:directory.map(|path| path.to_string_lossy().into_owned()),
-            palette:deck.designs.palettes.iter().find(|p|p.id==deck.theme_id).cloned(),dimensions:deck.dimensions,default_font:deck.default_font.clone(),element:element.clone(),assets,macros:macro_dependencies(&element.content,&deck.math_macros) };
+            palette:crate::customization::palette_snapshot(deck),dimensions:deck.dimensions,default_font:deck.default_font.clone(),element:element.clone(),assets,macros:macro_dependencies(&element.content,&deck.math_macros) };
         copy.validate()?; Ok(copy)
     }
     fn validate(&self) -> Result<(),String> {
@@ -115,7 +116,7 @@ impl ObjectCopy {
             let mut source=Deck::blank();
             if let Some(p)=&self.palette {source.theme_id=p.id.clone();source.designs.palettes.push(p.clone());}
             match &mut element.content {
-                Content::Text{style,..}=>style.color=crate::customization::paint(&source,&style.color).into(),
+                Content::Text{style,..}=>{style.color=crate::customization::paint(&source,&style.color).into();style.preset=None;style.preset_overrides=Default::default();},
                 Content::Math{style,..}=>{style.color=crate::customization::paint(&source,&style.color).into();if !crate::model::valid_color(&style.background_role){style.background_role=crate::customization::color(&source,&style.background_role).into();}},
                 _=>(),
             }

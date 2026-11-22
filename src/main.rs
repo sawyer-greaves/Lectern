@@ -3,6 +3,8 @@ use adw::{gio, gtk};
 use std::{cell::{Cell, RefCell}, rc::Rc};
 
 mod stage;
+mod help_ui;
+mod help_verification;
 mod export_ui;
 mod export_verification;
 mod inspector;
@@ -71,7 +73,8 @@ fn main() -> adw::glib::ExitCode {
             lectern::project::load(std::path::Path::new(&path)).expect("Load verification project")).or_else(||std::env::var_os("LECTERN_VERIFY_CUSTOMIZATION").map(|_|template_ui::customization_fixture()));
         let controller = project_ui::ProjectWindow::new(app, initial);
         if verify {
-            if std::env::var_os("LECTERN_VERIFY_EXPORT").is_some() { export_verification::run(&controller,check_result.clone()); }
+            if std::env::var_os("LECTERN_VERIFY_HELP").is_some(){help_verification::run(&controller,check_result.clone());}
+            else if std::env::var_os("LECTERN_VERIFY_EXPORT").is_some() { export_verification::run(&controller,check_result.clone()); }
             else if std::env::var_os("LECTERN_VERIFY_VIDEO").is_some() { video_verification::run(&controller,check_result.clone()); }
             else if std::env::var_os("LECTERN_VERIFY_TEMPLATES").is_some() || std::env::var_os("LECTERN_VERIFY_CUSTOMIZATION").is_some() {
                 template_ui::verify(&controller, check_result.clone());

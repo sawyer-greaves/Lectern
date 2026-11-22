@@ -5,6 +5,9 @@ use lectern::model::{Content, Dimensions, Element, Rect};
 #[derive(Clone)]
 pub struct Inspector {
     pub alignment: gtk::DropDown,
+    pub text_preset:gtk::DropDown,
+    pub reset_text_preset:gtk::Button,
+    reset_style:Rc<Cell<bool>>,
     dimensions: Dimensions,
     rect_display: Rc<RefCell<[String; 4]>>,
     rect_values: Rc<Cell<[f64; 4]>>,
@@ -79,7 +82,7 @@ impl Inspector {
         presentation_font.set_tooltip_text(Some("Default font for text boxes without a font override"));
         root.append(&presentation_font);
         let macros = gtk::Button::with_label("Math macros…"); root.append(&macros);
-        let palette = gtk::Button::with_label("Color palette…"); root.append(&palette);
+        let palette = gtk::Button::with_label("Theme…"); root.append(&palette);
         let template = gtk::Button::with_label("Template & branding…"); root.append(&template);
         let sections = gtk::Button::with_label("Sections…"); root.append(&sections);
         let create_title = gtk::Label::new(Some("Create")); create_title.set_xalign(0.0); create_title.add_css_class("heading"); root.append(&create_title);
@@ -115,6 +118,9 @@ impl Inspector {
             row.append(&label); row.append(&input); fields.append(&row); input
         });
         let text_fields = gtk::Box::new(gtk::Orientation::Vertical, 8); fields.append(&text_fields);
+        let preset_label=gtk::Label::new(Some("Theme text style"));preset_label.set_xalign(0.0);text_fields.append(&preset_label);
+        let text_preset=gtk::DropDown::from_strings(&["Custom","Title","Heading","Body","Caption"]);text_preset.set_tooltip_text(Some("Theme styles supply color, font and size. Manual changes override individual properties; Custom detaches the style."));text_fields.append(&text_preset);
+        let reset_text_preset=gtk::Button::with_label("Reset style overrides");text_fields.append(&reset_text_preset);
         let text_label = gtk::Label::new(Some("Text")); text_label.set_xalign(0.0); text_fields.append(&text_label);
         let formatting = gtk::Box::new(gtk::Orientation::Horizontal, 4);
         // Buttons send Markdown edits to the text buffer; they keep its selection.
@@ -176,7 +182,7 @@ impl Inspector {
         }
         for spin in rect.iter().chain(std::iter::once(&font)) { focus_only_scroll(spin); }
         fields.set_visible(false);
-        Self { add_video, video_fields, video_loop, video_muted, video_hint, alignment, dimensions, rect_values: Rc::new(Cell::new([0.0;4])), rect_display: Rc::new(RefCell::new(Default::default())), palette, template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
+        Self { text_preset,reset_text_preset,reset_style:Rc::new(Cell::new(false)),add_video, video_fields, video_loop, video_muted, video_hint, alignment, dimensions, rect_values: Rc::new(Cell::new([0.0;4])), rect_display: Rc::new(RefCell::new(Default::default())), palette, template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
     }
     pub fn connect_commits(&self, commit: impl Fn() + 'static) {
         let commit: Rc<dyn Fn()> = Rc::new(commit);
@@ -192,6 +198,8 @@ impl Inspector {
                 changed(); apply_step();
             });
         }
+        let changed=notify.clone();let apply=commit.clone();let syncing=self.syncing.clone();self.text_preset.connect_selected_notify(move |_|{if !syncing.get(){changed();apply();}});
+        let changed=notify.clone();let apply=commit.clone();let flag=self.reset_style.clone();self.reset_text_preset.connect_clicked(move |_|{flag.set(true);changed();apply();});
         let changed = notify.clone(); let apply = commit.clone(); let syncing = self.syncing.clone();
         self.alignment.connect_selected_notify(move |_| { if !syncing.get() { changed(); apply(); } });
         let changed = notify.clone(); self.text.buffer().connect_changed(move |_| changed());
@@ -279,8 +287,12 @@ impl Inspector {
             if let Some(family) = button.font_desc().and_then(|desc| desc.family()) { callback(family.to_string()); }
         });
     }
+    pub fn show_design(&self,element:Option<&Element>,deck:&lectern::model::Deck){
+        let resolved=element.cloned().map(|mut e|{if let Content::Text{style,..}=&mut e.content{*style=lectern::customization::resolved_text_style(deck,style);}e});self.show(resolved.as_ref());
+    }
     pub fn show(&self, element: Option<&Element>) {
         self.syncing.set(true);
+        self.reset_style.set(false);
         self.pending.set(false);
         self.revision.set(self.revision.get().wrapping_add(1));
         self.error.set_label("");
@@ -307,6 +319,7 @@ impl Inspector {
             if let Ok(rgba) = gtk::gdk::RGBA::parse(&style.color) { self.color_picker.set_rgba(&rgba); }
         }
         if let Content::Text { text, style } = &element.content {
+            self.text_preset.set_selected(match style.preset{None=>0,Some(lectern::model::TextKind::Title)=>1,Some(lectern::model::TextKind::Heading)=>2,Some(lectern::model::TextKind::Body)=>3,Some(lectern::model::TextKind::Caption)=>4});self.reset_text_preset.set_sensitive(style.preset.is_some());
             self.text.buffer().set_text(text); self.font.set_value(style.font_size); self.color.set_text(&style.color);
             self.alignment.set_selected(match style.align { lectern::model::Alignment::Left => 0, lectern::model::Alignment::Center => 1, lectern::model::Alignment::Right => 2 });
             self.inherit_font.set_active(style.font_family.is_none()); self.family.set_sensitive(style.font_family.is_some());
@@ -323,7 +336,8 @@ impl Inspector {
         self.rect_values.set(std::array::from_fn(|i| self.rect[i].value()));
         self.syncing.set(old);
     }
-    pub fn update(&self, element: &mut Element) {
+    pub fn update(&self, element: &mut Element, deck:&lectern::model::Deck) -> bool {
+        let mut resync=false;
         let changed: [bool; 4] = std::array::from_fn(|i| self.rect[i].text().as_str() != self.rect_display.borrow()[i] || self.rect[i].value() != self.rect_values.get()[i]);
         let syncing = self.syncing.replace(true);
         for spin in self.rect.iter().chain(std::iter::once(&self.font)) { spin.update(); }
@@ -332,9 +346,14 @@ impl Inspector {
             std::array::from_fn(|i| changed[i].then(|| self.rect[i].value())));
         if let Content::Text { text, style } = &mut element.content {
             let buffer = self.text.buffer(); *text = buffer.text(&buffer.start_iter(), &buffer.end_iter(), true).to_string();
-            style.font_size = self.font.value(); style.color = self.color.text().to_string();
+            let kind=match self.text_preset.selected(){1=>Some(lectern::model::TextKind::Title),2=>Some(lectern::model::TextKind::Heading),3=>Some(lectern::model::TextKind::Body),4=>Some(lectern::model::TextKind::Caption),_=>None};
+            if kind!=style.preset || self.reset_style.replace(false){*style=lectern::customization::apply_text_preset(deck,style,kind);resync=true;}
+            else {
+                let previous=lectern::customization::resolved_text_style(deck,style);let family=if self.inherit_font.is_active(){None}else{self.family.font_desc().and_then(|d|d.family()).map(|f|f.to_string())};
+                if style.preset.is_some(){style.preset_overrides.font_size|=previous.font_size!=self.font.value();style.preset_overrides.color|=previous.color!=self.color.text();style.preset_overrides.font_family|=previous.font_family!=family;}
+                style.font_size=self.font.value();style.color=self.color.text().into();style.font_family=family;
+            }
             style.align = match self.alignment.selected() { 1 => lectern::model::Alignment::Center, 2 => lectern::model::Alignment::Right, _ => lectern::model::Alignment::Left };
-            style.font_family = if self.inherit_font.is_active() { None } else { self.family.font_desc().and_then(|desc| desc.family()).map(|font| font.to_string()) };
         }
         if let Content::Video {playback,..}=&mut element.content {playback.looping=self.video_loop.is_active();playback.muted=self.video_muted.is_active();}
         if let Content::Math { latex, caption, style } = &mut element.content {
@@ -343,6 +362,7 @@ impl Inspector {
             style.font_size = self.font.value(); style.color = self.color.text().to_string();
             style.align = match self.alignment.selected() { 1 => lectern::model::Alignment::Center, 2 => lectern::model::Alignment::Right, _ => lectern::model::Alignment::Left };
         }
+        resync
     }
 }
 

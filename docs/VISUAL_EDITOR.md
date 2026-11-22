@@ -589,3 +589,12 @@ bindings. New objects inherit roles; old colors stay concrete. Templates change
 shared layout and future object defaults while preserving existing geometry and
 fonts. See [customization](CUSTOMIZATION.md) for the contract, conflict policy
 and six manual importer acceptance exercises. Milestone 8 awaits user approval.
+
+## Personal designs, theme text styles and Help
+
+Defaults → Theme includes Lectern Light/Dark and remembered imports. Text objects
+offer Theme text style: Custom/Title/Heading/Body/Caption. Named styles supply
+color/font/size, with explicit per-property overrides and Reset style overrides;
+geometry is unchanged. Help in the presentation menu (F1) supplies the offline
+guide, saveable authoring kit and editable demo. See [customization](CUSTOMIZATION.md)
+for persistence semantics and the six follow-up acceptance exercises.

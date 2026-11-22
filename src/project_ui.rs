@@ -5,7 +5,7 @@ use lectern::{object_clipboard::{self, ObjectCopy}, editor::{History, Request}, 
 use crate::workspace::Workspace;
 use webkit6::prelude::WebViewExt;
 
-enum Command { New, Open, Save, SaveAs, Rename, Close, OpenPath(PathBuf), Export(bool) }
+enum Command { Help, Demo, New, Open, Save, SaveAs, Rename, Close, OpenPath(PathBuf), Export(bool) }
 
 pub struct ProjectWindow {
     pub window: adw::ApplicationWindow,
@@ -72,6 +72,7 @@ impl ProjectWindow {
         menu.append(Some("Rename Presentation…"), Some("win.rename"));
         menu.append(Some("Export HTML…"), Some("win.export-html"));
         menu.append(Some("Export PDF…"), Some("win.export-pdf"));
+        let help=gio::Menu::new();help.append(Some("Help & authoring guide…"),Some("win.help"));help.append(Some("Open demo presentation"),Some("win.demo"));menu.append_submenu(Some("Help"),&help);
         let more = gtk::MenuButton::builder().icon_name("open-menu-symbolic").menu_model(&menu).build();
         more.set_tooltip_text(Some("Presentation menu"));
         headers[2].pack_end(&more);
@@ -89,13 +90,13 @@ impl ProjectWindow {
         let this = Rc::new(Self { window, workspace: RefCell::new(workspace), deck, location: RefCell::new(location),
             title, content, headers, keys: RefCell::new(keys), actions: RefCell::new(Vec::new()),
             saved, history: RefCell::new(History::default()), text_session: RefCell::new(None), dirty: Cell::new(false), rename_folder: Cell::new(false), busy: Cell::new(false), allow_close: Cell::new(false), figure_links, clipboard_busy: Cell::new(false), last_paste: RefCell::new(Vec::new()), paste_serial: Cell::new(0) });
-        for (name, accelerator) in [("new", "<Control>n"), ("open", "<Control>o"), ("save", "<Control>s"),
+        for (name, accelerator) in [("help", "F1"), ("demo", "<Control><Alt>d"), ("new", "<Control>n"), ("open", "<Control>o"), ("save", "<Control>s"),
             ("save-as", "<Control><Shift>s"), ("rename", "F2"), ("export-html", "<Control><Alt>h"), ("export-pdf", "<Control><Alt>p")] {
             let action = gio::SimpleAction::new(name, None);
             let weak = Rc::downgrade(&this);
             action.connect_activate(move |_, _| {
                 if let Some(this) = weak.upgrade() {
-                    let command = match name { "new" => Command::New, "open" => Command::Open,
+                    let command = match name { "help"=>Command::Help,"demo"=>Command::Demo, "new" => Command::New, "open" => Command::Open,
                         "save" => Command::Save, "save-as" => Command::SaveAs, "export-html"=>Command::Export(false), "export-pdf"=>Command::Export(true), _ => Command::Rename };
                     this.start(command);
                 }
@@ -568,7 +569,7 @@ impl ProjectWindow {
         if matches!(element.content, Content::Text { .. } | Content::Math { .. }) && !lectern::customization::valid_paint(&inspector.color.text()) {
             inspector.error.set_label("Invalid color code"); return;
         }
-        inspector.update(&mut element);
+        let resync=inspector.update(&mut element,&self.deck.borrow());
         let attempted_rect = element.rect;
         let result = self.history.borrow_mut().apply(&mut self.deck.borrow_mut(), Operation::Replace { slide_id, element });
         match result {
@@ -577,7 +578,7 @@ impl ProjectWindow {
                 inspector.pending.set(false);
                 inspector.revision.set(inspector.revision.get().wrapping_add(1));
                 inspector.error.set_label("");
-                if changed { self.after_edit(false); }
+                if changed { self.after_edit(resync); }
             }
             Err(error) => {
                 if std::env::var_os("LECTERN_VERIFY_EDITOR").is_some() { eprintln!("INSPECTOR CHECK: rejected {attempted_rect:?}: {error}"); }
@@ -637,7 +638,7 @@ impl ProjectWindow {
                 if id.as_ref().is_some_and(|id| !self.deck.borrow().slides[self.workspace.borrow().stage.index()].elements.iter().any(|element| &element.id == id)) { return; }
                 self.workspace.borrow().stage.selection.replace(id);
                 let selected = self.selected();
-                self.workspace.borrow().inspector.show(selected.as_ref().map(|(_, element)| element));
+                self.workspace.borrow().inspector.show_design(selected.as_ref().map(|(_, element)| element),&self.deck.borrow());
                 self.refresh();
             }
             Request::Nudge {direction} => {
@@ -703,7 +704,7 @@ impl ProjectWindow {
         self.dirty.set(*self.deck.borrow() != *self.saved.borrow());
         let selected = self.selected();
         let workspace = self.workspace.borrow();
-        if sync_inspector { workspace.inspector.show(selected.as_ref().map(|(_, element)| element)); }
+        if sync_inspector { workspace.inspector.show_design(selected.as_ref().map(|(_, element)| element),&self.deck.borrow()); }
         if selected.is_none() { workspace.stage.selection.borrow_mut().take(); }
         workspace.prepared.set(false);
         if !workspace.stage.is_navigating() { workspace.stage.update(); }
@@ -764,7 +765,7 @@ impl ProjectWindow {
             self.dirty.set(*self.deck.borrow() != *self.saved.borrow());
             self.refresh();
             if let Some(id) = preserved.as_ref() {
-                workspace.inspector.show(after.slides[index].elements.iter().find(|element| &element.id == id));
+                workspace.inspector.show_design(after.slides[index].elements.iter().find(|element| &element.id == id),&after);
             }
             let epoch = workspace.stage.epoch(); let weak = Rc::downgrade(self);
             glib::timeout_add_local(std::time::Duration::from_millis(100), move || {
@@ -773,7 +774,7 @@ impl ProjectWindow {
                 if !this.workspace.borrow().prepared.get() || !this.workspace.borrow().stage.is_ready() { return glib::ControlFlow::Continue; }
                 this.workspace.borrow().stage.select_object(preserved.clone());
                 let selected = this.selected();
-                this.workspace.borrow().inspector.show(selected.as_ref().map(|(_,element)| element));
+                this.workspace.borrow().inspector.show_design(selected.as_ref().map(|(_,element)| element),&this.deck.borrow());
                 this.refresh(); glib::ControlFlow::Break
             });
         } else { self.after_edit(true); }
@@ -1006,8 +1007,13 @@ impl ProjectWindow {
         Ok(true)
     }
 
+    async fn open_demo(self:&Rc<Self>)->Result<(),String>{
+        if self.confirm_changes().await? {let deck=io(||lectern::demo::prepare(&lectern::demo::source_directory())).await?;self.replace(deck,None);}Ok(())
+    }
     async fn execute(self: &Rc<Self>, command: Command) -> Result<(), String> {
         match command {
+            Command::Help=>{if crate::help_ui::show(&self.window).await{self.open_demo().await?;}},
+            Command::Demo=>self.open_demo().await?,
             Command::Export(pdf)=>{self.export_choose(pdf).await?;},
             Command::Save => { self.save(false).await?; }
             Command::SaveAs => { self.save(true).await?; }

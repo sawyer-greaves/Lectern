@@ -10,7 +10,7 @@ pub const MAX_IMPORT_BYTES: usize = 64 * 1024;
 pub struct Designs { pub palettes: Vec<Palette>, pub templates: Vec<Layout> }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Palette { pub format: String, pub version: u32, pub kind: String, pub id: String, pub name: String, pub description: String, #[serde(deserialize_with = "unique_colors")] pub colors: BTreeMap<String,String> }
+pub struct Palette { pub format: String, pub version: u32, pub kind: String, pub id: String, pub name: String, pub description: String, #[serde(default,deserialize_with="unique_styles",skip_serializing_if="BTreeMap::is_empty")] pub text_styles:BTreeMap<String,TextPreset>, #[serde(deserialize_with = "unique_colors")] pub colors: BTreeMap<String,String> }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Layout {
@@ -62,10 +62,22 @@ fn unique_colors<'de,D:serde::Deserializer<'de>>(d:D)->Result<BTreeMap<String,St
         }
     }d.deserialize_map(Colors)
 }
+fn unique_styles<'de,D:serde::Deserializer<'de>>(d:D)->Result<BTreeMap<String,TextPreset>,D::Error>{
+    struct Colors;
+    impl<'de> serde::de::Visitor<'de> for Colors {
+        type Value=BTreeMap<String,TextPreset>;
+        fn expecting(&self,f:&mut std::fmt::Formatter)->std::fmt::Result{f.write_str("unique text style keys")}
+        fn visit_map<M:serde::de::MapAccess<'de>>(self,mut map:M)->Result<Self::Value,M::Error>{
+            let mut colors=BTreeMap::new();
+            while let Some((k,v))=map.next_entry::<String,TextPreset>()?{if colors.insert(k,v).is_some(){return Err(serde::de::Error::custom("Duplicate text style key."));}}
+            Ok(colors)
+        }
+    }d.deserialize_map(Colors)
+}
 fn check(ok: bool, message: &str) -> Result<(),String> { if ok {Ok(())} else {Err(message.into())} }
 fn metadata(format:&str, version:u32, kind:&str, expected:&str, id:&str, name:&str, description:&str) -> Result<(),String> {
-    check(format=="lectern-design" && version==1 && kind==expected,"Unsupported design format, version or kind. Expected lectern-design version 1.")?;
-    check(!id.is_empty() && id.len()<=64 && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b==b'-') && !["blank","academic","lectern-default"].contains(&id),"Design ID must use 1–64 lowercase letters, digits or hyphens and cannot use a built-in ID.")?;
+    check(format=="lectern-design" && (version==1 || (expected=="palette" && version==2)) && kind==expected,"Unsupported design format, version or kind. Use lectern-design v1, or v2 for themes with text styles.")?;
+    check(!id.is_empty() && id.len()<=64 && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b==b'-') && !["blank","academic","lectern-default","lectern-dark"].contains(&id),"Design ID must use 1–64 lowercase letters, digits or hyphens and cannot use a built-in ID.")?;
     check(!name.trim().is_empty() && name.len()<=128 && description.len()<=2048 && !name.chars().chain(description.chars()).any(|c|c.is_control()),"Design name/description is empty, too long or contains control characters.")
 }
 fn role(value:&str)->Result<(),String>{check(ROLES.contains(&value),"Unknown palette role.")}
@@ -73,6 +85,11 @@ fn rect(r:Rect)->Result<(),String>{check([r.x,r.y,r.width,r.height].iter().all(|
 fn font(v:f64)->Result<(),String>{check(v.is_finite() && (4.0..=512.0).contains(&v),"Font sizes must be between 4 and 512 reference slide units.")}
 impl Palette { pub fn validate(&self)->Result<(),String>{
     metadata(&self.format,self.version,&self.kind,"palette",&self.id,&self.name,&self.description)?;
+    if self.version==1 && !self.text_styles.is_empty(){return Err("Text styles require palette version 2.".into());}
+    if self.version==2 {
+        check(self.text_styles.len()==4 && ["title","heading","body","caption"].iter().all(|k|self.text_styles.contains_key(*k)),"Version 2 themes require title, heading, body and caption text_styles.")?;
+        for p in self.text_styles.values(){font(p.font_size)?;role(&p.color_role)?;check(p.font_family.as_ref().is_none_or(|f|crate::model::valid_font(f)),"Invalid text style font family.")?;}
+    }
     check(self.colors.len()==ROLES.len() && ROLES.iter().all(|r|self.colors.get(*r).is_some_and(|v|crate::model::valid_color(v))),"A palette requires exactly the twelve supported roles, each a six-digit hex color.")
 } }
 impl Layout { pub fn validate(&self)->Result<(),String>{
@@ -125,6 +142,7 @@ pub fn read(path:&Path)->Result<Imported,String>{
 pub fn valid_paint(value:&str)->bool{crate::model::valid_color(value) || value.strip_prefix("role:").is_some_and(|r|ROLES.contains(&r))}
 pub fn color<'a>(deck:&'a Deck, role:&str)->&'a str{
     if let Some(p)=deck.designs.palettes.iter().find(|p|p.id==deck.theme_id){if let Some(c)=p.colors.get(role){return c;}}
+    if deck.theme_id=="lectern-dark" {return ROLES.iter().position(|r|*r==role).map(|i|DARK_COLORS[i]).unwrap_or("#edf3f0");}
     match role {"paper"=>"#fffefb","ink"=>"#223a3c","muted"=>"#63706c","accent"|"task_fill"=>"#3f796b","divider"=>"#dfe5de","surface"=>"#f3f6ef","surface_border"=>"#e3e8df","code_surface"=>"#edf2ef","code_border"=>"#cfdbd4","task_border"=>"#839a8e","task_mark"=>"#ffffff",_=>"#223a3c"}
 }
 pub fn paint<'a>(deck:&'a Deck,value:&'a str)->&'a str{value.strip_prefix("role:").map_or(value,|r|color(deck,r))}
@@ -138,3 +156,28 @@ pub fn new_element(deck:&Deck,equation:bool)->Element{
     } e
 }
 pub fn media_box(deck:&Deck,video:bool)->Option<Rect>{let t=layout(deck)?;let d=if video{&t.new_object_defaults.video}else{&t.new_object_defaults.figure};Some(Rect{x:t.content_area.x*deck.dimensions.width as f64,y:t.content_area.y*deck.dimensions.height as f64,width:d.max_width*deck.dimensions.width as f64,height:d.max_height*deck.dimensions.height as f64})}
+
+/// Built-in identifiers stay stable; legacy lectern-default is now labelled Lectern Light.
+pub const THEMES:[(&str,&str);2]=[("lectern-default","Lectern Light"),("lectern-dark","Lectern Dark")];
+pub const DARK_COLORS:[&str;12]=["#182b2d","#edf3f0","#b5c8c1","#8bd5bd","#49645c","#263e38","#49645c","#30483f","#5b776b","#a6bfb1","#8bd5bd","#182b2d"];
+#[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TextPreset {pub font_family:Option<String>,pub font_size:f64,pub color_role:String}
+pub fn text_preset(deck:&Deck,kind:crate::model::TextKind)->TextPreset {
+    if let Some(p)=deck.designs.palettes.iter().find(|p|p.id==deck.theme_id).and_then(|p|p.text_styles.get(kind.key())){return p.clone();}
+    TextPreset{font_family:None,font_size:match kind{crate::model::TextKind::Title=>48.0,crate::model::TextKind::Heading=>32.0,crate::model::TextKind::Body=>24.0,crate::model::TextKind::Caption=>16.0},color_role:if kind==crate::model::TextKind::Caption{"muted"}else{"ink"}.into()}
+}
+pub fn resolved_text_style(deck:&Deck,style:&TextStyle)->TextStyle{
+    let mut result=style.clone();if let Some(kind)=style.preset{let p=text_preset(deck,kind);
+        if !style.preset_overrides.font_family{result.font_family=p.font_family;}
+        if !style.preset_overrides.font_size{result.font_size=p.font_size;}
+        if !style.preset_overrides.color{result.color=format!("role:{}",p.color_role);}
+    }result
+}
+pub fn apply_text_preset(deck:&Deck,style:&TextStyle,kind:Option<crate::model::TextKind>)->TextStyle{
+    let mut result=resolved_text_style(deck,style);result.preset=kind;result.preset_overrides=Default::default();resolved_text_style(deck,&result)
+}
+pub fn palette_snapshot(deck:&Deck)->Option<Palette>{
+    if let Some(p)=deck.designs.palettes.iter().find(|p|p.id==deck.theme_id){return Some(p.clone());}
+    (deck.theme_id=="lectern-dark").then(||Palette{format:"lectern-design".into(),version:1,kind:"palette".into(),id:"lectern-dark-snapshot".into(),name:"Lectern Dark snapshot".into(),description:String::new(),colors:ROLES.iter().zip(DARK_COLORS).map(|(k,v)|(k.to_string(),v.to_string())).collect(),text_styles:BTreeMap::new()})
+}

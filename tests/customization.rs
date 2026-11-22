@@ -12,7 +12,7 @@ fn imports_roundtrip_offline_with_history_and_no_geometry_or_font_change(){
 }
 #[test]
 fn legacy_schema_two_preserves_literal_colors_without_guessing_roles(){
- let deck=lectern::samples::deck();let mut json=serde_json::to_value(&deck).unwrap();json["schema_version"]=2.into();json.as_object_mut().unwrap().remove("designs");
+ let mut deck=lectern::samples::deck();if let Content::Text{style,..}=&mut deck.slides[0].elements[0].content{style.color="#223a3c".into();style.font_family=Some("DejaVu Serif".into());style.font_size=21.0;}let mut json=serde_json::to_value(&deck).unwrap();json["schema_version"]=2.into();json.as_object_mut().unwrap().remove("designs");
  for s in json["slides"].as_array_mut().unwrap(){for e in s["elements"].as_array_mut().unwrap(){if let Some(style)=e["content"].get_mut("style"){style.as_object_mut().unwrap().remove("background_role");}}}
  assert_eq!(project::decode(&serde_json::to_vec(&json).unwrap()).unwrap(),deck);
 }
@@ -36,7 +36,7 @@ fn strict_bounded_input_rejects_unsupported_data_and_conflicts_atomically(){
  let src=include_str!("../examples/customization/template.starter.json");
  for (from,to) in [("\"version\": 1","\"version\": 999"),("\"coordinate_system\"","\"css\""),("deck.template.institution","alert(1)"),("\"ink\"","\"nonsense\""),("\"width\": 0.9","\"width\": 2.0"),("\"preserve_aspect\": true","\"preserve_aspect\": false"),("fractional-top-left","https://example.com")]{assert!(decode(src.replace(from,to).as_bytes()).is_err(),"{from}");}
  assert!(decode(&vec![b' ';MAX_IMPORT_BYTES+1]).is_err());
- let p=include_str!("../examples/customization/palette.starter.json");assert!(decode(p.replace("#fffefb","red; background:url(x)").as_bytes()).is_err());assert!(decode(p.replace("\"version\": 1","\"version\": 1, \"evil\": true").as_bytes()).is_err());
+ let p=include_str!("../examples/customization/palette.starter.json");assert!(decode(p.replace("#fffefb","red; background:url(x)").as_bytes()).is_err());assert!(decode(p.replace("\"version\": 2","\"version\": 2, \"evil\": true").as_bytes()).is_err());
  assert!(decode(p.replace(r##""paper":"##, r##""ink": "#112233", "paper":"##).as_bytes()).is_err());
  let mut d=Designs::default();d.import(palette()).unwrap();let old=d.clone();d.import(palette()).unwrap();assert_eq!(d,old);
  let Imported::Palette(mut conflict)=palette() else{panic!()};conflict.name="Conflicting name".into();assert!(d.import(Imported::Palette(conflict)).is_err());assert_eq!(d,old);

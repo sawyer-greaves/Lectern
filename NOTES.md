@@ -3186,3 +3186,146 @@ Defaults dialog and Apply. Add sections/assign a slide to see the top roadmap,
 then insert new objects to exercise defaults. Existing geometry and fixed colors
 are retained. If an import fails, retain the message and files; no dependency
 installation or packaging step is needed. Commit/push under standing authorization.
+
+## 2026-11-21 — Importer accepted; personal designs, text defaults and Help
+
+The user confirmed both examples import and look good, explicitly accepting the
+base importer. They requested (1) reusable designs across app restarts, (2) Lectern
+Dark, (3) Help with saveable authoring templates/AI guide and (4) an editable demo.
+They additionally requested theme-specific title/heading/body/etc. colors/fonts/
+sizes, selectable per text object. This explicitly extends the earlier color-only
+theme boundary. These follow-ups take priority; packaging remains on hold.
+Explained scope and intended files before editing. Initial working tree was clean.
+
+Findings and implementation:
+
+- Prior imports persisted inside saved projects, but not in a global New-project
+  catalog. Packaging would not fix that. Added a bounded, versioned personal
+  library at GLib user-data/lectern/designs.json (XDG_DATA_HOME, normally
+  ~/.local/share/lectern). Apply remembers imported/selected custom designs;
+  Cancel does not. Atomic merge/replacement under an advisory lock, regular-file
+  checks and useful conflict/corruption errors preserve previous data. Projects
+  still embed their own definitions; unselected library designs are not copied
+  into every project. Project definitions win catalog conflicts; no silent
+  replacement. Undo is document history, not library uninstall. Existing projects
+  can remember a design by selecting it and clicking Apply once.
+- Built-in IDs lectern-default / lectern-dark are now labelled Lectern Light /
+  Lectern Dark. Dark supplies all twelve contrasting role colors without changing
+  native chrome. The authored built-in sample uses explicit role colors; no
+  matching-value migration of real user objects occurs. Cross-project clipboard
+  now freezes built-in Dark colors as well as custom themes correctly.
+- Theme version 2 adds exactly four text_styles: title/heading/body/caption,
+  with validated font_family (null inherits presentation font), font_size and
+  color_role. Version-1 color palettes remain valid and use standard named text
+  defaults. Template version 1 stays unchanged. Schema 4 saves explicit per-object
+  preset bindings and property override flags; schemas 1–3 migrate in memory
+  without guessing old intent. Text-style selection/reset/detachment supports
+  history, clipboard and resolved editor/HTML/PDF fonts. Typography changes do
+  not silently move or resize boxes. Manual changes pin only changed properties.
+- Help submenu and F1 open a native offline guide with a Save authoring kit button.
+  Each save creates a fresh folder with README.md and both complete JSON starters,
+  never overwriting previous kits. Guide/starter bytes are compile-time bundled;
+  no checkout, network, external browser or new integration is required.
+- Help also opens a fresh editable ten-slide demo after normal unsaved-work
+  confirmation. It demonstrates Markdown/tasks, inline/display math and a unique
+  macro, positioning, style inheritance, sections/branding, linked SVG/PDF and
+  muted GIF/MP4/WebM, persistence and exports. Bundled generated fixtures are
+  materialized in app-owned data; a content-derived folder name preserves sources
+  used by previously saved demos across updates. Existing unexpected/modified
+  demo files are not overwritten. Sources are separate from the repo at runtime.
+
+Executed verification so far:
+
+- `bash dev/cargo.sh test --locked` first caught a missing explicit Vec type in
+  the new native draft helper; corrected before proceeding. No installation,
+  dependency download, broad mount or host setting change was used.
+- Expanded offline suite passed 80 tests, then 81 after strengthening explicit
+  legacy typography migration/guide-display coverage. Tests cover library reload,
+  idempotence/conflicts/merge/corruption/symlinks, versioned theme/fonts/sizes,
+  independent text overrides/reset, Dark and custom clipboard appearance,
+  resolved export fonts, bundled kit preservation and offline demo source/model
+  persistence. Latest output is .cache/followup-tests.log.
+- `bash dev/cargo.sh build --locked` passed warning-free offline using the same
+  verified rootless localhost/lectern-dev:video image. No cleanup-tool changes
+  were necessary because no development tools changed.
+- `node --test dev/tests/inline-editor.test.cjs dev/tests/math.test.cjs` passed
+  both existing files (ten source assertions); JavaScript was unchanged.
+- `G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_HELP=1 ./target/debug/lectern`
+  passed exit zero with HELP CHECK PASSED. It checks actual Help content, native
+  theme and text-style controls, font/size overrides/reset, library availability
+  in New, unsaved-work protection, all ten demo slides and HTML/PDF output.
+  Result: .cache/help-check-1f5e0f6a-7aa7-4984-84bc-ebb8aef65a87.
+- Repeated in a fresh process with LECTERN_VERIFY_HELP_REOPEN=1; passed without
+  recreating the test library entry. Result:
+  .cache/help-check-dee77160-dced-4ac9-add3-f12b33bc4f73.
+  Diagnostics use only .cache/verification-design-library, never the real user
+  library. They do not establish actual installed Flatpak storage behavior.
+- Rendered all ten exported PDF pages with existing pdftoppm and reviewed them.
+  Text/colors/code/tasks/math/branding/page counts were sound. Review caught the
+  demo curve's reliance on external stage CSS when used as a standalone linked
+  SVG: it appeared black. Replaced it with a self-contained styled SVG; no product
+  renderer broadening. Native guide display now uses tagged native headings and
+  joined prose, while the saved guide retains exact Markdown/syntax examples.
+  Repeating native checks/visual review after these fixes. The known Poppler
+  Type 3 bounding-box warnings remain, without visible glyph corruption.
+
+Native extension command (existing editor/template/export integration only):
+`G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_HELP=1 LECTERN_VERIFY_HELP_REOPEN=1 ./target/debug/lectern`.
+Expected: HELP CHECK PASSED and exit zero; retain the printed fixture/log on
+failure. Physical chooser interaction, user library/restart and user media
+preview checks remain manual. No physical printer, sound-output, camera, mic,
+network disconnection or actual installed-package check was performed. Follow-up
+acceptance instructions are the six exercises in docs/CUSTOMIZATION.md.
+
+Final follow-up verification (2026-11-21):
+
+- Final offline suite passed **82 Rust tests**; final build warning-free. Added a
+  busy-library preservation test, stronger dynamic export-font resolution coverage
+  and rejection of duplicate text-style keys. Both unchanged JavaScript test files
+  passed. JSON syntax and git diff --check passed. Logs: followup-tests.log and
+  followup-build.log under .cache.
+- Dark contrast calculations: ink/paper 13.13:1, muted/paper 8.43:1,
+  ink/surface 10.22:1, ink/code background 8.79:1, accent/surface 6.75:1.
+- Final normal-backend Help check passed exit zero, including native color/font/
+  size override flags, independent inheritance across theme changes, reset,
+  detachment, undo/redo, New, protected Demo opening, source validation and both
+  exports. Log .cache/help-complete.log; result:
+  .cache/help-check-7a15e653-88cf-4ab8-9044-a8eae5b4a4c8.
+  Synthetic programmatic focus changes emitted GtkText focus-out warnings; these
+  are recorded rather than hidden and need physical-input acceptance.
+- Earlier final-SVG/guide run also passed in a fresh process using the persisted
+  test library: .cache/help-check-c6e4f8d1-e501-49f1-b92f-17a4f3598f63.
+  Reviewed the native Help dialog and text-style selector captures, all ten demo
+  PDF pages, then rerendered/reviewed the two corrected SVG pages. The figure is
+  now self-contained, legible on a light panel in either theme; captions, math,
+  task boxes, derived branding/numbering and page count render correctly.
+  Captures: .cache/screenshots/help-dialog.png and theme-text-style.png.
+- Base importer regression passed IMPORTER CHECK and TEMPLATES CHECK, exit zero,
+  with schema-4/version-2 starter and personal catalog integration. It exercised
+  project-local selections remembered into the catalog as well as retained
+  geometry, selection, history, save/reopen and export. Log:
+  .cache/help-importer-regression.log; result:
+  .cache/importer-result-86463841-a32e-4ae7-b86f-fe82c2c0854c.
+- Existing editor-only regression on the normal backend failed its document-focus
+  assertion (documentFocus=false). An isolated repeat could not snapshot the
+  inactive window (mapped=true, active=false); no focus/system policy was changed.
+  These are NOT recorded as passing default-backend editor runs. Logs:
+  .cache/help-editor.log and help-editor-repeat.log.
+- The same accepted diagnostic on the existing X11 backend passed every assertion
+  and parent exit zero, including clipboard, Arrange, typed/step properties,
+  Shift gestures, direct editing, history, add-slide selection and fresh reopen:
+  `GDK_BACKEND=x11 G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_EDITOR=1 LECTERN_VERIFY_EDITOR_ONLY=1 ./target/debug/lectern`.
+  Fixture .cache/milestone3-check-349f2961-628d-43f6-8ddd-b603d4526f86;
+  log .cache/help-editor-x11.log. The native runtime emitted
+  “corrupted double-linked list” during teardown after EDITOR CHECK PASSED;
+  this is not a clean-runtime claim. No XTest input injection, new integration,
+  package installation or permission weakening was used. Retest normal native
+  inline focus, focus-out and close/reopen during user acceptance.
+
+Ready for the six manual follow-up exercises in docs/CUSTOMIZATION.md. In
+particular, physically test saving the kit, importing to the real personal
+library and restarting, inline text focus and named-property overrides. Actual
+installed-app/XDG sandbox migration remains future packaging acceptance, not an
+observed result. Existing default-library data was not touched by diagnostics.
+Milestone 8 remains on hold. Planned checkpoint: focused commit and normal push
+of these validated follow-ups, retaining all logs/captures under ignored .cache.

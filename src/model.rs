@@ -2,7 +2,7 @@
 use std::{collections::{BTreeMap, HashSet}, path::{Component, Path}};
 use serde::{Deserialize, Serialize};
 
-pub const SCHEMA_VERSION: u32 = 3;
+pub const SCHEMA_VERSION: u32 = 4;
 pub const MAX_SLIDES: usize = 256;
 pub const MAX_ELEMENTS: usize = 10_000;
 
@@ -80,9 +80,19 @@ impl Default for VideoPlayback { fn default() -> Self { Self {looping:false,mute
 #[serde(rename_all = "snake_case")]
 pub enum Diagram { Gaussian }
 
+#[derive(Clone,Copy,Debug,PartialEq,Serialize,Deserialize)]
+#[serde(rename_all="snake_case")]
+pub enum TextKind {Title,Heading,Body,Caption}
+impl TextKind {pub fn key(self)->&'static str{match self{Self::Title=>"title",Self::Heading=>"heading",Self::Body=>"body",Self::Caption=>"caption"}}}
+#[derive(Clone,Debug,Default,PartialEq,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TextOverrides {pub font_family:bool,pub font_size:bool,pub color:bool}
+fn no_overrides(v:&TextOverrides)->bool{*v==TextOverrides::default()}
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TextStyle {
+    #[serde(default,skip_serializing_if="Option::is_none")] pub preset:Option<TextKind>,
+    #[serde(default,skip_serializing_if="no_overrides")] pub preset_overrides:TextOverrides,
     #[serde(default)]
     pub font_family: Option<String>,
     pub font_size: f64,
@@ -96,7 +106,7 @@ pub struct TextStyle {
 
 impl Default for TextStyle {
     fn default() -> Self {
-        Self { font_family: None, font_size: 24.0, weight: 400, color: "#223a3c".into(), line_height: 1.4,
+        Self { preset:None,preset_overrides:Default::default(),font_family: None, font_size: 24.0, weight: 400, color: "#223a3c".into(), line_height: 1.4,
             letter_spacing: 0.0, align: Alignment::Left, italic: false }
     }
 }
@@ -235,7 +245,7 @@ impl Deck {
             return Err("Slide dimensions must be a supported 16:9 size.".into());
         }
         self.designs.validate()?;
-        if (self.theme_id != "lectern-default" && !self.designs.palettes.iter().any(|p|p.id==self.theme_id)) || (!["blank", "academic"].contains(&self.template.id.as_str()) && !self.designs.templates.iter().any(|t|t.id==self.template.id)) {
+        if (!crate::customization::THEMES.iter().any(|(id,_)|*id==self.theme_id) && !self.designs.palettes.iter().any(|p|p.id==self.theme_id)) || (!["blank", "academic"].contains(&self.template.id.as_str()) && !self.designs.templates.iter().any(|t|t.id==self.template.id)) {
             return Err("This presentation references an unsupported theme or template.".into());
         }
         text(&self.template.institution, 512, "Institution")?;

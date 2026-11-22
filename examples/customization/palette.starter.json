@@ -3,7 +3,7 @@
   "kind": "palette",
   "id": "my-research-palette",
   "name": "My Research Palette",
-  "description": "Importable Lectern version 1 palette starter.",
+  "description": "Lectern theme starter: colors and named text defaults.",
   "colors": {
     "paper": "#fffefb",
     "ink": "#223a3c",
@@ -18,5 +18,27 @@
     "task_fill": "#3f796b",
     "task_mark": "#ffffff"
   },
-  "version": 1
+  "version": 2,
+  "text_styles": {
+    "title": {
+      "font_family": null,
+      "font_size": 48,
+      "color_role": "ink"
+    },
+    "heading": {
+      "font_family": null,
+      "font_size": 32,
+      "color_role": "ink"
+    },
+    "body": {
+      "font_family": null,
+      "font_size": 24,
+      "color_role": "ink"
+    },
+    "caption": {
+      "font_family": null,
+      "font_size": 16,
+      "color_role": "muted"
+    }
+  }
 }

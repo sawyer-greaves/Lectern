@@ -32,48 +32,77 @@ fn section_rows(list: &gtk::Box, draft: Rc<RefCell<Vec<Section>>>) {
     }
 }
 
-/// The file is parsed off the GTK thread into a draft. Cancel never changes the deck.
-fn design_selector(fields:&gtk::Box, window:&adw::ApplicationWindow, dialog:&adw::AlertDialog, deck:&Deck, palette:bool) -> (gtk::DropDown,Rc<RefCell<lectern::customization::Designs>>) {
-    let data=Rc::new(RefCell::new(deck.designs.clone()));
+struct DesignDraft {
+    choice:gtk::DropDown,
+    available:Rc<RefCell<lectern::customization::Designs>>,
+    imported:Rc<RefCell<Vec<lectern::customization::Imported>>>,
+}
+impl DesignDraft {
+    fn selected(&self,palette:bool)->String{
+        let i=self.choice.selected() as usize;let data=self.available.borrow();
+        if palette {if i<2 {lectern::customization::THEMES[i].0.into()}else{data.palettes[i-2].id.clone()}}
+        else {match i{0=>"blank".into(),1=>"academic".into(),_=>data.templates[i-2].id.clone()}}
+    }
+    fn definitions(&self,deck:&Deck,id:&str,palette:bool)->Result<(lectern::customization::Designs,Vec<lectern::customization::Imported>),String>{
+        use lectern::customization::Imported;
+        let mut added=self.imported.borrow().clone();let data=self.available.borrow();
+        if palette {if let Some(p)=data.palettes.iter().find(|p|p.id==id){added.push(Imported::Palette(p.clone()));}}
+        else if let Some(t)=data.templates.iter().find(|t|t.id==id){added.push(Imported::Template(t.clone()));}
+        let mut definitions=deck.designs.clone();for d in &added{definitions.import(d.clone())?;}Ok((definitions,added))
+    }
+}
+/// All reads populate a draft; only successful Apply writes the personal library.
+fn design_selector(fields:&gtk::Box,window:&adw::ApplicationWindow,dialog:&adw::AlertDialog,deck:&Deck,palette:bool,library:lectern::customization::Designs,warning:String)->DesignDraft{
+    let (catalog,conflict)=lectern::design_library::catalog(&deck.designs,&library);
+    let data=Rc::new(RefCell::new(catalog));let imported=Rc::new(RefCell::new(Vec::<lectern::customization::Imported>::new()));
     let choice=gtk::DropDown::new(None::<gtk::StringList>,None::<gtk::Expression>);
-    let refill=move |choice:&gtk::DropDown,designs:&lectern::customization::Designs| {
-        let names:Vec<String>=if palette {std::iter::once("Lectern default".into()).chain(designs.palettes.iter().map(|p|format!("{} ({})",p.name,p.id))).collect()}else{["Blank".into(),"Academic".into()].into_iter().chain(designs.templates.iter().map(|t|format!("{} ({})",t.name,t.id))).collect()};
+    let refill=move |choice:&gtk::DropDown,d:&lectern::customization::Designs|{
+        let names:Vec<String>=if palette {lectern::customization::THEMES.iter().map(|(_,name)|name.to_string()).chain(d.palettes.iter().map(|p|format!("{} ({})",p.name,p.id))).collect()}else{["Blank".into(),"Academic".into()].into_iter().chain(d.templates.iter().map(|t|format!("{} ({})",t.name,t.id))).collect()};
         choice.set_model(Some(&gtk::StringList::new(&names.iter().map(String::as_str).collect::<Vec<_>>())));
-    };
-    refill(&choice,&data.borrow());
-    choice.set_selected(if palette {deck.designs.palettes.iter().position(|p|p.id==deck.theme_id).map_or(0,|i|i as u32+1)}else{deck.designs.templates.iter().position(|t|t.id==deck.template.id).map_or(u32::from(deck.template.id=="academic"),|i|i as u32+2)});
-    fields.append(&choice);
-    let import=gtk::Button::with_label(if palette {"Import palette…"}else{"Import template…"});fields.append(&import);
-    let status=gtk::Label::new(Some("Designs are saved inside this presentation. Apply is one undo step."));status.set_wrap(true);status.set_max_width_chars(55);fields.append(&status);
-    let data2=data.clone();let choice2=choice.clone();let window=window.clone();let parent=dialog.clone();
-    import.connect_clicked(move |button| {
-        let (data,choice,window,parent,status,button)=(data2.clone(),choice2.clone(),window.clone(),parent.clone(),status.clone(),button.clone());
+    };refill(&choice,&data.borrow());
+    choice.set_selected(if palette {lectern::customization::THEMES.iter().position(|(id,_)|*id==deck.theme_id).map(|i|i as u32).unwrap_or_else(||data.borrow().palettes.iter().position(|p|p.id==deck.theme_id).map_or(0,|i|i as u32+2))}else{data.borrow().templates.iter().position(|t|t.id==deck.template.id).map_or(u32::from(deck.template.id=="academic"),|i|i as u32+2)});
+    fields.append(&choice);let import=gtk::Button::with_label(if palette {"Import palette / theme…"}else{"Import template…"});fields.append(&import);
+    let info=if !warning.is_empty(){warning}else if conflict{"A library ID differs from this project's saved design. The project version is retained; use a new ID to keep both.".into()}else{"Apply remembers imported/selected custom designs for future presentations and restarts. Save keeps this project self-contained.".into()};
+    let status=gtk::Label::new(Some(&info));status.set_wrap(true);status.set_max_width_chars(55);fields.append(&status);
+    let data2=data.clone();let imports2=imported.clone();let base=deck.designs.clone();let staged_library=Rc::new(RefCell::new(library));let choice2=choice.clone();let window=window.clone();let parent=dialog.clone();
+    import.connect_clicked(move |button|{
+        let (data,imports,base,library,choice,window,parent,status,button)=(data2.clone(),imports2.clone(),base.clone(),staged_library.clone(),choice2.clone(),window.clone(),parent.clone(),status.clone(),button.clone());
         button.set_sensitive(false);parent.set_response_enabled("apply",false);
-        adw::glib::spawn_future_local(async move {
+        adw::glib::spawn_future_local(async move{
             let filter=gtk::FileFilter::new();filter.set_name(Some("Lectern design · JSON"));filter.add_suffix("json");let filters=gio::ListStore::new::<gtk::FileFilter>();filters.append(&filter);
-            let picker=gtk::FileDialog::builder().title(if palette {"Import color palette"}else{"Import template"}).modal(true).filters(&filters).build();
-            match picker.open_future(Some(&window)).await {
+            let picker=gtk::FileDialog::builder().title(if palette {"Import color palette / theme"}else{"Import template"}).modal(true).filters(&filters).build();
+            match picker.open_future(Some(&window)).await{
                 Ok(file)=>{
                     let result=match file.path(){Some(path)=>gio::spawn_blocking(move||lectern::customization::read(&path)).await.unwrap_or_else(|_|Err("Design loading stopped.".into())),None=>Err("Choose a local design file.".into())};
                     let result=result.and_then(|design|{
-                        if matches!(&design,lectern::customization::Imported::Palette(_))!=palette{return Err("Wrong design kind for this dialog.".into());}
-                        data.borrow_mut().import(design)
+                        use lectern::customization::Imported;
+                        if matches!(&design,Imported::Palette(_))!=palette{return Err("Wrong design kind for this dialog.".into());}
+                        let mut project=base;for d in imports.borrow().iter(){project.import(d.clone())?;}let(id,_)=project.import(design.clone())?;
+                        let mut saved=library.borrow().clone();saved.import(design.clone())?;
+                        let (all,conflict)=lectern::design_library::catalog(&data.borrow(),&project);
+                        if conflict{return Err("Design ID conflicts with a saved definition; change the imported ID.".into());}
+                        *data.borrow_mut()=all;*library.borrow_mut()=saved;imports.borrow_mut().push(design);Ok(id)
                     });
-                    match result {Ok((id,_))=>{refill(&choice,&data.borrow());let d=data.borrow();choice.set_selected(if palette {d.palettes.iter().position(|p|p.id==id).unwrap() as u32+1}else{d.templates.iter().position(|t|t.id==id).unwrap() as u32+2});status.set_label("Design validated and selected. Apply to save it in this presentation.");},Err(e)=>status.set_label(&e)}
-                },
-                Err(e) if e.matches(gtk::DialogError::Dismissed)||e.matches(gtk::DialogError::Cancelled)=>(),
-                Err(e)=>status.set_label(&e.to_string()),
-            }
-            button.set_sensitive(true);parent.set_response_enabled("apply",true);
+                    match result{Ok(id)=>{refill(&choice,&data.borrow());let d=data.borrow();choice.set_selected(if palette {d.palettes.iter().position(|p|p.id==id).unwrap() as u32+2}else{d.templates.iter().position(|t|t.id==id).unwrap() as u32+2});status.set_label("Validated. Apply saves to this presentation and your personal library.");},Err(e)=>status.set_label(&e)}
+                },Err(e) if e.matches(gtk::DialogError::Dismissed)||e.matches(gtk::DialogError::Cancelled)=>(),Err(e)=>status.set_label(&e.to_string())
+            }button.set_sensitive(true);parent.set_response_enabled("apply",true);
         });
-    });(choice,data)
+    });DesignDraft{choice,available:data,imported}
+}
+async fn finish_design(window:&adw::ApplicationWindow,deck:&Deck,result:Result<(Operation,Vec<lectern::customization::Imported>),String>)->Option<Operation>{
+    let result=match result{Ok((operation,added))=>{
+        let mut check=deck.clone();match check.apply(operation.clone()){
+            Ok(())=>gio::spawn_blocking(move||lectern::design_library::remember(&lectern::design_library::path(),added).map(|_|operation)).await.unwrap_or_else(|_|Err("Saving the design library stopped.".into())),Err(e)=>Err(e)
+        }
+    },Err(e)=>Err(e)};
+    match result{Ok(op)=>Some(op),Err(e)=>{let d=adw::AlertDialog::new(Some("Settings were not applied"),Some(&e));d.add_response("ok","OK");d.choose_future(Some(window)).await;None}}
 }
 
 pub async fn edit(window: &adw::ApplicationWindow, deck: &Deck, index: usize, directory: Option<PathBuf>, kind: u8) -> Option<Operation> {
     let (heading, body) = match kind {
         0 => ("Template & branding", "Academic adds shared branding and a section roadmap to every slide. Blank hides these decorations. Slide objects stay in place; keep content clear of the header and footer."),
         1 => ("Presentation sections", "Rename and reorder sections below. Removing a section clears its slide assignments. Apply is one undo step."),
-        3 => ("Color palette", "Palettes change shared slide colors and explicit role-bound colors. Existing hex overrides and fonts are retained. Enter role:ink or another role in an object’s color field to opt in."),
+        3 => ("Theme", "Themes supply slide colors and Title, Heading, Body and Caption text defaults. Only explicitly bound properties follow theme text styles; existing overrides and object geometry stay intact."),
         _ => ("Slide section", "Assign the current slide to a section. Academic roadmaps highlight this section; unassigned slides have no highlighted step."),
     };
     let dialog = adw::AlertDialog::new(Some(heading), Some(body));
@@ -81,8 +110,9 @@ pub async fn edit(window: &adw::ApplicationWindow, deck: &Deck, index: usize, di
     dialog.set_extra_child(Some(&fields));
     dialog.add_responses(&[("cancel","Cancel"),("apply","Apply")]);
     dialog.set_default_response(Some("cancel")); dialog.set_close_response("cancel");
+    let (library,warning)=if kind==0 || kind==3 {match gio::spawn_blocking(||lectern::design_library::load(&lectern::design_library::path())).await {Ok(Ok(d))=>(d,String::new()),Ok(Err(e))=>(Default::default(),e),Err(_)=>(Default::default(),"Personal library loading stopped.".into())}}else{(Default::default(),String::new())};
     if kind == 0 {
-        let (template,designs) = design_selector(&fields,window,&dialog,deck,false);
+        let draft = design_selector(&fields,window,&dialog,deck,false,library,warning);
         let institution = entry(&fields,"Institution",&deck.template.institution);
         let department = entry(&fields,"Department",&deck.template.department);
         let logo = Rc::new(RefCell::new(None::<LinkedAsset>));
@@ -126,14 +156,14 @@ pub async fn edit(window: &adw::ApplicationWindow, deck: &Deck, index: usize, di
             });
         });
         if dialog.choose_future(Some(window)).await != "apply" { return None; }
-        let mut value = deck.template.clone(); value.id = match template.selected(){0=>"blank".into(),1=>"academic".into(),i=>designs.borrow().templates[(i-2) as usize].id.clone()};
+        let mut value = deck.template.clone(); value.id = draft.selected(false);
         value.institution = institution.text().into(); value.department = department.text().into(); value.logo_asset_id = logo_id.borrow().clone();
-        Some(Operation::SetCustomization {designs:designs.borrow().clone(),theme_id:deck.theme_id.clone(),template:value,logo:logo.borrow().clone()})
+        finish_design(window,deck,draft.definitions(deck,&value.id,false).map(|(designs,added)|(Operation::SetCustomization {designs,theme_id:deck.theme_id.clone(),template:value,logo:logo.borrow().clone()},added))).await
     } else if kind == 3 {
-        let (choice,designs)=design_selector(&fields,window,&dialog,deck,true);
+        let draft=design_selector(&fields,window,&dialog,deck,true,library,warning);
         if dialog.choose_future(Some(window)).await != "apply" {return None;}
-        let theme_id=if choice.selected()==0 {"lectern-default".into()}else{designs.borrow().palettes[(choice.selected()-1) as usize].id.clone()};
-        Some(Operation::SetDesigns{designs:designs.borrow().clone(),theme_id,template_id:deck.template.id.clone()})
+        let theme_id=draft.selected(true);
+        finish_design(window,deck,draft.definitions(deck,&theme_id,true).map(|(designs,added)|(Operation::SetDesigns{designs,theme_id,template_id:deck.template.id.clone()},added))).await
     } else if kind == 1 {
         let draft = Rc::new(RefCell::new(deck.sections.clone()));
         let list = gtk::Box::new(gtk::Orientation::Vertical,6); section_rows(&list,draft.clone());
@@ -223,7 +253,7 @@ pub fn verify(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<std:
                 let original=controller.deck_snapshot();
                 let stage=controller.workspace.borrow().stage.clone();let initial_selection=Some(original.slides[0].elements[0].id.clone());stage.select_object(initial_selection.clone());
                 let button=controller.workspace.borrow().inspector.palette.clone();let settings=dialog(&controller,button).await?;
-                widgets::<gtk::DropDown>(&settings)[0].set_selected(1);settings.emit_by_name::<()>("response", &[&"apply"]);settings.close();wait(&controller).await?;
+                widgets::<gtk::DropDown>(&settings)[0].set_selected(2);settings.emit_by_name::<()>("response", &[&"apply"]);settings.close();wait(&controller).await?;
                 let button=controller.workspace.borrow().inspector.template.clone();let settings=dialog(&controller,button).await?;
                 widgets::<gtk::DropDown>(&settings)[0].set_selected(2);settings.emit_by_name::<()>("response", &[&"apply"]);settings.close();wait(&controller).await?;
                 adw::glib::timeout_future(std::time::Duration::from_millis(200)).await;

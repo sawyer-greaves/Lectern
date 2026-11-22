@@ -1,6 +1,6 @@
 # Academic Presentation App — AI Agent Handoff
 
-**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–7 accepted; palette/template importer authorized; Milestone 8 gated
+**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–7 accepted; base importer accepted; design/help follow-ups authorized; Milestone 8 on hold
 
 > **AI agent:** Read this specification before acting. The user is an academic and a first-time app developer. Start with **Milestone 0 only**. Explain changes and request approval before installing software, writing code, or modifying the system. Stop after each milestone for user testing and approval.
 
@@ -608,3 +608,30 @@ offline build, documentation, focused commits and normal pushes, then STOP for
 manual testing and explicit approval before Milestone 8. No packaging, packaging
 tools, dependency downloads or new desktop integrations are implicitly authorized.
 The current private Flatpak recommendation remains discussion only.
+
+
+## 32. Importer accepted; personal designs, text styles and Help — 2026-11-21
+
+The user successfully imported both examples and explicitly approved the base
+importer. Before packaging, add persistent personal design availability across
+restarts/new presentations, Lectern Dark alongside Lectern Light, menu Help with
+a saveable offline authoring kit, and an editable feature/demo presentation.
+Packaging alone would not fix the original project-local catalog behavior.
+Retain self-contained saved project definitions independent of the app library.
+Cancel does not install drafts; library/project conflicts must not overwrite
+either silently. Undo remains document history, not library uninstall.
+
+The user additionally authorized themes to supply named color/font/size defaults
+for common text kinds, selectable per Text object. This supersedes the earlier
+color-only theme definition. Support Title/Heading/Body/Caption, explicit inherited
+properties with per-property overrides, reset and detachment, while retaining
+presentation font inheritance and fixed legacy typography. No guessing based on
+matching values, no silent object movement/resizing. Maintain version-1 palette
+compatibility; version-2 themes add text_styles, schema-4 projects persist object
+style bindings/overrides and migrate schemas 1–3 in memory. Templates still own
+shared layout and initial new-object geometry/defaults.
+
+Keep existing offline container/Git/native diagnostic authorization. No new
+dependencies/installations/integrations or packaging are implicit. Use only
+generated/bundled muted media for diagnostics and app-only captures. Complete
+these follow-ups and stop for user testing; do not begin Milestone 8 in this work.

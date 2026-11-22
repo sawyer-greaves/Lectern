@@ -150,6 +150,7 @@ pub fn slide_body(deck: &Deck, index: usize, figures: &crate::figures::Views) ->
             escape(&element.id), r.x, r.y, r.width, r.height, r.x, r.y, r.width, r.height).ok()?;
         match &element.content {
             Content::Text { text, style } => {
+                let style=crate::customization::resolved_text_style(deck,style);
                 let align = alignment(style.align);
                 write!(body, "<div class=\"text-element\" data-source=\"{}\" style=\"font-family:&quot;{}&quot;,sans-serif;font-size:{}px;font-weight:{};color:{};line-height:{};letter-spacing:{}px;text-align:{align};font-style:{}\">{}</div>",
                     escape(text), escape(style.font_family.as_deref().unwrap_or(&deck.default_font)), style.font_size, style.weight, crate::customization::paint(deck,&style.color), style.line_height, style.letter_spacing,

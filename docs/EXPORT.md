@@ -142,3 +142,8 @@ the stage and thumbnails. Frozen HTML/PDF retain resolved role colors, overrides
 component geometry, derived branding/numbering and logo assets without reading
 the original design JSON. Palette changes do not change font embedding rules.
 The importer acceptance exercises are in [customization](CUSTOMIZATION.md).
+
+Named theme text defaults resolve before font collection and rendering. Frozen
+HTML/PDF embed the actual resolved named fonts, including fonts provided by a
+bound Title/Heading/Body/Caption style; explicit overrides retain precedence.
+Lectern Dark and the editable demo use the same export path.

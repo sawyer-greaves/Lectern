@@ -9,14 +9,16 @@ Read `SPEC.md` before working. It is the authoritative product specification.
   Video objects passed all six manual tests and are accepted. Selected-object
   arrow nudging, removing thumbnail captions/Inspector heading, and focus-only
   numeric wheel adjustment passed all four manual tests and are accepted.
-  Milestone 7 passed all seven manual checks. Current authorized polish: preserve
-  inspector scroll on focus release, modern code/task styling, and starter theme/
-  template files plus AI authoring guidance. The user authorized the palette/template
-  importer on 2026-11-21, superseding the earlier deferral. Latest polish has
-  automated/native verification; the user has not reported all four polish
-  manual checks passed. Finish, verify, document, commit/push the importer and
-  stop for user testing and explicit approval before Milestone 8. Packaging
-  remains discussion only.
+  Milestone 7 passed all seven manual checks. The user accepted the base importer
+  after successfully importing both examples. Current authorized follow-ups:
+  persistent app-wide design library, built-in Lectern Dark, offline Help and
+  saveable authoring kit, an editable feature demo, and named theme text defaults
+  (color/font/size for Title/Heading/Body/Caption) selectable per text object.
+  This explicitly extends the earlier color-only theme boundary; preserve
+  existing overrides and geometry using explicit style bindings. Latest polish
+  has automated/native verification; the user has not reported all four polish
+  manual checks passed. Complete/verify these follow-ups, document/commit/push,
+  then stop for user testing before packaging. Milestone 8 remains on hold.
   Use linked sources consistently with figures, explicit editor preview and stable
   posters; preserve all accepted editing behavior. Stop for user testing/approval
   before Milestone 8. A selectable position anchor remains future work. Software installation, dependency downloads and

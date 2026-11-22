@@ -33,7 +33,7 @@ use concise labels and a practical number of sections for legibility.
 The selected palette supplies shared slide colors; presentation settings supply
 the default font family. Templates supply shared layout and new-object default
 sizes. Slide elements remain independent content. Validated custom definitions
-use schema 3 (schema-1/2 projects migrate in memory). No rendered HTML or logo
+use schema 4 (schema-1/2/3 projects migrate in memory). No rendered HTML or logo
 pixels are persisted. Frozen HTML/PDF
 export is documented in [export](EXPORT.md), using the same derived decorations.
 
@@ -73,6 +73,6 @@ Do not install tools, broaden integrations or begin packaging to diagnose it.
 ## Custom palettes and templates
 
 See [customization import and authoring](CUSTOMIZATION.md) for native selection,
-version-1 JSON, explicit palette inheritance, new-object defaults, conflict
+versioned JSON, explicit theme/style inheritance, new-object defaults, conflict
 handling and the six importer acceptance checks. Both starter files are now
 importable; their former authoring-draft metadata is no longer accepted.

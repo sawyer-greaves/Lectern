@@ -1,0 +1,146 @@
+# Lectern: create, explore, share
+
+Lectern works offline. Your presentation contains editable text, equations and
+links to local media. Use Help > Open demo presentation for an editable tour.
+Opening it asks about unsaved work first. Save makes your own copy; the original
+demo can always be opened again from Help.
+
+## Make your first presentation
+
+1. New creates a blank presentation. Add blank slide creates another page.
+2. Under Create > Add Object, choose Text, Equation, Figure or Video / animated GIF.
+3. Select an object to edit its properties. Double-click text to type directly.
+4. Save (Ctrl+S) creates a named project folder containing deck.json. Reopen that
+   folder with Open. Save As creates another project; Rename changes its name.
+5. Export HTML for an offline presentation with media playback; export PDF for
+   still pages. Exports freeze media/fonts/math and do not need the source project.
+
+## Text, layout and history
+
+Use **bold**, *italic*, `code`, - bullets, - [ ] tasks and - [x] completed tasks.
+Task boxes are drawn, not clickable controls: edit their Markdown to change them.
+Only the active Markdown span reveals its syntax. Inline math uses single dollars,
+like $x^2$. Arrow into it to edit the LaTeX. Code keeps dollar signs literal.
+
+Drag a selected object or its resize handle. Shift preserves text/equation box
+proportions; figures/videos preserve proportions automatically. Numeric Width and
+Height remain independent. X/Y use the object's fractional center. Objects stay
+on the slide. Rulers and blue projections help positioning; snapping is not enabled.
+
+Plain arrows nudge a selected object one slide unit. In text/fields they move the
+caret. Without selection they navigate slides; Page Up/Down also navigate.
+Typed properties commit on Enter or focus loss; +/- steppers act immediately.
+Escape or a blank inspector click commits and leaves a field, retaining selection
+and scroll. An unfocused numeric field does not change when you scroll over it.
+
+Arrange controls stacking. Ctrl+C/Ctrl+V copy objects when not editing text;
+inside a text field they copy text. Undo/Redo restore edits, geometry, stacking
+and design selection. Drag thumbnails or use their menu to duplicate/delete.
+
+## Mathematics and media
+
+An Equation uses LaTeX without dollar delimiters. Background toggles its panel.
+Math macros belong to the presentation: Defaults > Math macros takes one
+backslash-name = definition per line, for example \myVector = \mathbf{#1}.
+Use a unique name; KaTeX already includes commands such as \R. Invalid equations
+stay editable and display a useful error; fix them before exporting.
+
+Figures link local PNG, JPEG, SVG or single-page PDF files. A changed source
+refreshes without moving its box. Relink repairs a missing source; Fit box to
+image removes padding. Multipage PDF is rejected. SVG must be self-contained.
+
+Video links MP4/M4V, GIF or WebM. Slides show a still poster. Select and Preview
+to play; Close/Escape returns to editing. MP4/WebM support controls, mute and
+loop. GIF uses its source timing. Preview is explicit and stops when closed.
+HTML exports play frozen media; PDF uses still posters.
+
+Keep linked media available after saving. Save As retains the original sources;
+it does not collect them. External source files are not copied automatically.
+Demo sources live in Lectern's private app-data demo folder, not the source repo.
+
+## Themes, templates and text styles
+
+Themes provide colors and named text defaults. Lectern Light and Lectern Dark
+are built in. The native app's light/dark chrome is independent of slide colors.
+
+Select a text object and choose Theme text style: Title, Heading, Body or Caption.
+These supply color, font and size without moving or resizing the box. A null
+font_family means the presentation's default font. Bound properties follow the
+selected theme. Manual changes override only the changed properties. Reset style
+overrides reapplies the whole named style; Custom detaches it at its current
+appearance. Bold/italic/alignment stay independent. Check content fits its box.
+
+Existing objects keep their stored colors/fonts until you opt in. Fixed #rrggbb
+colors remain fixed; role:ink or role:accent follows the selected theme's color.
+A presentation font applies to text without a named font override. An explicitly
+named font in a theme style takes precedence while that property remains bound.
+Cross-project paste freezes the source's resolved text appearance.
+
+Templates own geometry, initial new-object defaults and shared components.
+Changing a template leaves existing objects in place. Academic derives a shared
+header, logo, footer, numbering and section roadmap; Blank hides decorations.
+Defaults > Sections orders/names sections; Create > Slide section assigns a slide.
+Changing a shared logo updates every applicable slide. None are repeated editable
+objects. Custom templates can reposition these components and choose new-object
+sizes. Named text styles override template initial typography only when selected.
+
+Apply in a theme/template dialog also remembers imported/selected custom designs
+in your personal library for future presentations and app restarts. Save embeds
+the definitions used by the project, independently of that library and the
+original imported JSON. Cancel does not remember new imports. Undo changes the
+presentation, not the personal library. Open older saved projects and Apply their
+custom design once to add it to the new library. Conflicting IDs are never replaced
+silently: change the imported file's ID to keep both definitions.
+
+## Create your own theme or template (authoring kit)
+
+Save the authoring kit from Help. It contains this guide, palette.starter.json
+and template.starter.json. Edit copies or send all three to an AI. The starters
+are complete importable files. Theme files keep kind "palette" for compatibility.
+
+Theme version 2: format "lectern-design", version 2, kind "palette". Keep the
+starter's twelve color roles and four text_styles (title, heading, body, caption).
+Each text style has font_family (null or a family name), font_size (4–512 slide
+units) and color_role (one of the twelve keys). Fonts must already be installed;
+font names do not install/download fonts. Missing fonts may fall back in the
+editor and prevent portable export until corrected. Version-1 color-only palettes
+still import and use Lectern's standard named text defaults.
+
+Colors: paper, ink, muted, accent, divider, surface, surface_border, code_surface,
+code_border, task_border, task_fill, task_mark. Use #rrggbb only; check text on
+paper/surface/code_surface and task_mark on task_fill for contrast. Retain labels
+and roadmap emphasis so meaning does not depend on color alone.
+
+Template version 1: format "lectern-design", version 1, kind "template". Keep
+16:9 / 1280x720, fractional-top-left coordinates and fixed semantic binding names.
+Rect x/y is the top-left corner, followed by width/height. Rects must fit within
+[0,1] and sizes must be at least .01. Font sizes are 4–512. Logo size is in slide
+fractions, at least .001, within header height and half its width. New-object
+width/height and media maximum boxes must fit inside content_area. Media uses
+contain fitting and preserve_aspect true. Keep role references rather than hex
+colors in templates. Shared names/sections/numbers come from the deck bindings.
+
+Both: use a new lowercase-letter/digit/hyphen ID (1–64 characters), a short name
+and plain description. Do not use built-in IDs blank, academic, lectern-default
+or lectern-dark. Keep each JSON under 64 KiB; no extra fields, scripts, CSS, HTML,
+expressions, URLs, remote resources or asset/font paths. The importer validates
+all fields and rejects conflicts without changing the current presentation.
+Up to 32 palettes/themes and 32 templates fit each project/personal library.
+
+AI prompt for a theme:
+"Read the attached Lectern guide and palette starter. Make a version-2 theme for
+[describe appearance]. Keep all twelve colors and four text styles. Choose clear
+contrasts and [installed font names or null for presentation font]. Change ID,
+name and description. Return one complete JSON, no code/URLs, plus contrast notes."
+
+AI prompt for a template:
+"Read the attached guide and template starter. Make a version-1 template with
+[describe header, logo, roadmap, footer, content area and new-object sizes]. Keep
+all fixed bindings and supported fields; use palette role references and on-slide
+bounds. Return one complete JSON and a short long-label/overlap checklist."
+
+Import through Defaults > Theme or Template & branding and Apply. Check both
+new and existing objects, long labels, media proportions, Undo/Redo, save/reopen
+and HTML/PDF. Revisions need a new ID if their definition differs from a saved
+library entry. Keep original files and backups. Graphical theme/template editing
+and PowerPoint theme/template import are not available.

@@ -13,3 +13,7 @@ mod export_fonts;
 pub mod export_vector;
 
 pub mod customization;
+
+pub mod design_library;
+pub mod help;
+pub mod demo;
