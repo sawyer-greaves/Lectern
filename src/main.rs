@@ -4,6 +4,7 @@ use std::{cell::{Cell, RefCell}, rc::Rc};
 
 mod stage;
 mod notes_ui;
+mod about_ui;
 mod presenter_ui;
 mod presenter_verification;
 mod help_ui;

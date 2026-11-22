@@ -60,12 +60,15 @@ Demo sources live in Lectern's private app-data demo folder, not the source repo
 
 ## Presenter notes and presenting
 
-Use the presentation menu's Presenter notes (Ctrl+Shift+N) for the current slide.
+Click Presenter notes in the bottom status bar, or use the presentation menu's
+Presenter notes (Ctrl+Shift+N), for the current slide.
 Apply is undoable; Save keeps the notes with the project. They are plain text,
 private to the native console, and omitted from thumbnails, copied objects,
 audience/next-preview documents, HTML and PDF. Duplicate slide copies its notes.
 
-Present or F5 opens setup; Shift+F5 defaults to the current slide. Choose separate audience and private console displays. Lectern prefers an
+The header Present button or F5 opens setup from the first slide. Its dropdown
+offers From first slide and From current slide; Shift+F5 also uses the current
+slide. Choose separate audience and private console displays. Lectern prefers an
 external audience output when identifiable and requests fullscreen on the two
 chosen outputs, even when the editor started on the audience screen.
 With one independent display, use windowed rehearsal. Mirrored screens cannot
@@ -81,6 +84,13 @@ media playback. End presentation and closing either view also return to the
 original editor state. Starting/ending and timing do not edit the deck. Fix
 missing sources, invalid math or unavailable fonts if preparation reports them.
 A display layout change ends the session; choose screens again and restart.
+
+## About Lectern
+
+Presentation menu → About Lectern explains the app's purpose and its 100%
+AI-generated application code and documentation, with human direction and
+testing. Its GitHub repository link opens the project when you choose it; the
+dialog itself works offline. A private repository requires GitHub access.
 
 ## Themes, templates and text styles
 

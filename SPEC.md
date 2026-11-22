@@ -1,6 +1,6 @@
 # Academic Presentation App — AI Agent Handoff
 
-**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–7 accepted; design/help follow-ups accepted; presenter mode authorized; packaging on hold
+**Version:** 1.0 | **Platform:** Ubuntu / GNOME | **Status:** Milestones 0–7 and presenter mode accepted; small UI follow-ups authorized; packaging on hold
 
 > **AI agent:** Read this specification before acting. The user is an academic and a first-time app developer. Start with **Milestone 0 only**. Explain changes and request approval before installing software, writing code, or modifying the system. Stop after each milestone for user testing and approval.
 
@@ -662,3 +662,16 @@ captures may exercise generated data and muted media; actual second-screen
 placement/hotplug and physical input remain manual acceptance. Update Help/demo,
 project format and acceptance documentation, commit/push focused validated work,
 and stop for Feature 1 testing before proceeding to the next requested feature.
+
+## 35. Presenter UI and repository introduction — 2026-11-21
+
+The user approved presenter mode and requested four small follow-ups before the
+next large feature: bottom-status-bar access to notes (the existing modal editor
+is explicitly acceptable), discoverable GUI Present control with first/current
+choices, About in the three-line menu, and a short GitHub README. The About dialog
+must succinctly describe the purpose, disclose 100% AI-generated application code
+and documentation with human direction/testing, and link to the existing GitHub
+repository. Distinguish bundled third-party libraries from Lectern's generated
+code. Opening the dialog must work offline; only the user activating the link
+opens the repository. Preserve notes history/privacy and presentation semantics.
+No new large feature, packaging, installations or desktop integrations here.

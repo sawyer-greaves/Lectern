@@ -3417,3 +3417,79 @@ log .cache/presenter-help.log, fixture
 .cache/help-check-f9308202-a085-4e38-ac30-28fa583c9718. Inactive-window GTK
 allocation warnings were observed in both logs; neither parent failed.
 `git diff --check` passed. Preparing focused commit and normal origin/main push.
+
+## 2026-11-21 — Presenter access, About and README follow-ups
+
+User approved presenter mode and requested bottom-bar notes access, a GUI Present
+control/options, an honest succinct About dialog with GitHub link, and a simple
+repository README before the next large feature. Prior presenter commit 9fae821
+was normally pushed to origin/main (7ecdc14..9fae821). Existing unstaged icon
+selection notes/SPEC section 34 and assets/icons/ were present at the start and
+are preserved separately from this work.
+
+Changes: bottom Presenter notes button opens the same bounded Apply/Cancel editor;
+prominent suggested-action Present split button starts from first slide, dropdown
+also offers current slide. Existing setup/shortcuts remain. Native About Lectern
+shows purpose/version, 100% AI-generated application code/documentation with human
+direction/testing and explicit third-party library distinction, and the exact
+GitHub URL. It opens no network resource until the user follows the link. Added
+short README with purpose/features, AI disclosure, development status and links
+to guides; this new user request authorizes creating README despite the historical
+initial-deletion preservation note. Updated Help/presenter docs and authorization.
+Extended existing presenter native diagnostic to use the bottom button and both
+header routes, verify current-slide setup/session, About disclosure/link and no
+document mutation, while retaining prior privacy/timer/media/Escape checks.
+
+Planned validation: offline `bash dev/cargo.sh test --locked` and
+`bash dev/cargo.sh build --locked`, existing JS tests, extended windowed native
+presenter diagnostic with muted media/app captures/generated exports. Success is
+zero exits and PRESENTER CHECK PASSED; inspect captures for controls/About layout.
+If failures occur, retain logs and fix without downloads or isolation changes.
+
+Observed initial checks: 90 Rust tests and all 10 JS tests passed, offline build
+succeeded without warnings. Logs .cache/followups-tests.log,
+.cache/followups-js.log and .cache/followups-build.log. First native run failed
+with 'Presenter dialog missing': emitting AdwSplitButton's notification signal
+alone does not simulate activating its internal GtkButton action. Changed the
+diagnostic to click that primary action button; no app action change required.
+First capture also showed standard AdwAboutDialog hides comments under Details;
+replaced it with a succinct native AlertDialog so purpose/disclosure/GitHub link
+are visible on opening. Added animation settling before captures. Failed log was
+.cache/followups-native.log (will retain separate repeat log for final results).
+
+Final default-backend native repeat passed and exited zero with the actual
+primary button and current-slide menu route; fixture
+.cache/presenter-check-dae8dd7b-7d89-4643-b93e-b9fb440b6f29, log
+.cache/followups-native-repeat.log. The known inactive-window Gtk allocation
+warning recurred. Its About capture omitted the dialog despite native content
+assertions passing, so it is not claimed as a visual pass. Repeated using the
+already approved X11 backend to obtain the actual popup capture. Reviewed
+.cache/screenshots/about-lectern.png: purpose, AI disclosure, version, repository
+link and Close are immediately visible and legible. Reviewed bottom notes and
+prominent Present/dropdown in presenter-editor-controls.png. No external browser
+was opened. Final offline build succeeded without warnings after these changes.
+
+X11 repeat command:
+`GDK_BACKEND=x11 G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_PRESENTER=1 ./target/debug/lectern`
+passed with parent exit zero, no teardown failure observed. Log
+.cache/followups-native-x11.log; fixture
+.cache/presenter-check-8105b434-c63b-49b1-86a0-a285a3c81bcd. It also verified
+properly allocated next-slide preview, timer, notes privacy, history/save/load,
+muted video Escape cleanup and HTML/PDF generation. The repository link's URI
+was checked against the configured origin without opening it. No software,
+permissions, mounts, integrations or cleanup tool changes.
+
+Manual acceptance: launch `./target/debug/lectern` after the successful offline
+build. (1) Click bottom Presenter notes on two slides; try Apply/Cancel/Undo/Redo
+and reopen after Save. (2) Click Present, then its dropdown From current slide on
+a later selected slide; confirm starting position, then Escape returns to editor.
+(3) Menu → About Lectern must show purpose/disclosure/version/GitHub link on the
+first page and close without changing the deck. Following the link may require
+GitHub access while private; no browser/link launch was performed automatically.
+(4) Review root README as the short GitHub introduction. Expected: all four work;
+report the item/log if not. Broader hardware-specific presenter checks remain in
+docs/PRESENTER.md. Stop for testing before the next large feature; no packaging.
+
+Final Rust rerun on the completed popup/diagnostic source also passed all 90 tests
+and doc-tests, without compiler warnings. `git diff --check` passed. Preparing
+focused commit and normal origin/main push with icon changes excluded.

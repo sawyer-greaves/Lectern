@@ -1,13 +1,16 @@
 # Presenter notes and in-app presenting
 
-The header **Present** button and **F5** open the presentation setup dialog.
-**Shift+F5** defaults to the current slide. Choose the audience screen and whether
+The prominent header **Present** button and **F5** open the presentation setup
+dialog starting from the first slide. Its dropdown offers **From first slide**
+and **From current slide**; **Shift+F5** also defaults to the current slide.
+Choose the audience screen and whether
 to start from slide one, then Present. No display settings or desktop permissions
 are changed by Lectern.
 
 ## Notes
 
-Use **Presentation menu → Presenter notes…** (Ctrl+Shift+N) for the current slide.
+Click **Presenter notes** in the bottom status bar for the current slide, or use
+**Presentation menu → Presenter notes…** (Ctrl+Shift+N).
 Enter plain text and Apply; Cancel discards the draft. Apply is one undo step,
 marks the project unsaved and retains slide/object selection. Save (Ctrl+S) keeps
 notes with the presentation. Duplicate slide copies its notes; reorder/delete
@@ -108,13 +111,17 @@ Expected: tests/build succeed; no download or installation. If a command fails,
 keep its log and use the existing development image; do not weaken isolation.
 Use a disposable copy of the demo (Help → Open demo presentation has notes).
 
-1. Add different notes to several slides, including Unicode/newlines. Cancel an
+1. Click bottom-bar Presenter notes. Add different notes to several slides,
+   including Unicode/newlines. Cancel an
    edit, Apply, Undo/Redo, duplicate/reorder/delete a slide, Save, close and reopen.
    Notes should stay with the right slide; current objects/geometry stay intact.
    Try more than 32 KiB: useful error, preserved original notes and correction.
-2. On one screen, F5 → Windowed rehearsal. Confirm notes show only in the private
+2. Click the header Present button → Windowed rehearsal. Confirm notes show only in the private
    console, the audience has slides only and Next shows the correct upcoming
    slide. Navigate forward/back and to the ends; the last preview says End.
+   End with Escape, select a later slide and use the Present dropdown's From
+   current slide. Confirm setup and presenting start there. From first slide and
+   the primary Present button should start from slide one.
 3. Check the stopwatch starts stopped. Start, Pause, Resume and Reset manually.
    Reset, then Next: it starts automatically. Pause and advance: it stays paused.
    Backward-only movement and a failed advance on the last slide do not start it.
@@ -139,6 +146,10 @@ Use a disposable copy of the demo (Help → Open demo presentation has notes).
 8. Spot-check accepted native editing/focus/scroll, named text-style overrides,
    thumbnails, figures/source refresh/relink and Undo/Redo after repeated mode
    entry/exit. Failed preparation (e.g. missing source) must preserve the editor.
+   Open menu → About Lectern: check purpose, AI disclosure and repository URL.
+   Opening/closing it must not edit the deck or require a network connection.
+   Following the link requires a browser/network; private GitHub access may be
+   needed. Read README.md on GitHub (or locally) for the short project overview.
 
 Expected: all eight pass. Report the step/fixture/log on failure. Actual physical
 second-output placement, hotplug, clicker and native focus cannot be established
@@ -157,4 +168,6 @@ output, reconfigure/disconnect displays, print physically or test sound/camera/m
 Expected: PRESENTER CHECK PASSED and exit zero. It exercises native note editing,
 Cancel/history/save/load, private audience/preview DOM, current/next navigation,
 timer rules, Escape from both views and media cleanup, then HTML/PDF output.
+It also opens the bottom notes button, verifies both header Present choices and
+checks the About dialog's disclosure/link without opening an external browser.
 Keep failures and repeat physical checks above; no new integration is implied.

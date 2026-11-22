@@ -5,7 +5,7 @@ use lectern::{object_clipboard::{self, ObjectCopy}, editor::{History, Request}, 
 use crate::workspace::Workspace;
 use webkit6::prelude::WebViewExt;
 
-enum Command { Present(bool), Notes, Help, Demo, New, Open, Save, SaveAs, Rename, Close, OpenPath(PathBuf), Export(bool) }
+enum Command { About, Present(bool), Notes, Help, Demo, New, Open, Save, SaveAs, Rename, Close, OpenPath(PathBuf), Export(bool) }
 
 pub struct ProjectWindow {
     pub window: adw::ApplicationWindow,
@@ -66,7 +66,8 @@ impl ProjectWindow {
         for (label, action) in [("Undo", "win.undo"), ("Redo", "win.redo")] {
             let button = gtk::Button::with_label(label); button.set_action_name(Some(action)); headers[1].pack_start(&button);
         }
-        let present=gtk::Button::with_label("Present");present.set_action_name(Some("win.present"));present.set_tooltip_text(Some("Present slideshow · F5 (Shift+F5 from current slide)"));headers[1].pack_end(&present);
+        let starts=gio::Menu::new();starts.append(Some("From first slide"),Some("win.present"));starts.append(Some("From current slide"),Some("win.present-current"));
+        let present=adw::SplitButton::builder().label("Present").action_name("win.present").menu_model(&starts).build();present.add_css_class("suggested-action");present.set_tooltip_text(Some("Present from the first slide (F5) · dropdown for current slide (Shift+F5)"));headers[1].pack_end(&present);
         let menu = gio::Menu::new();
         menu.append(Some("Present…"),Some("win.present"));menu.append(Some("Presenter notes…"),Some("win.notes"));
         menu.append(Some("Copy Object"), Some("win.copy-object"));
@@ -76,6 +77,7 @@ impl ProjectWindow {
         menu.append(Some("Export HTML…"), Some("win.export-html"));
         menu.append(Some("Export PDF…"), Some("win.export-pdf"));
         let help=gio::Menu::new();help.append(Some("Help & authoring guide…"),Some("win.help"));help.append(Some("Open demo presentation"),Some("win.demo"));menu.append_submenu(Some("Help"),&help);
+        menu.append(Some("About Lectern"),Some("win.about"));
         let more = gtk::MenuButton::builder().icon_name("open-menu-symbolic").menu_model(&menu).build();
         more.set_tooltip_text(Some("Presentation menu"));
         headers[2].pack_end(&more);
@@ -93,18 +95,18 @@ impl ProjectWindow {
         let this = Rc::new(Self { window, presentation:RefCell::new(None),workspace: RefCell::new(workspace), deck, location: RefCell::new(location),
             title, content, headers, keys: RefCell::new(keys), actions: RefCell::new(Vec::new()),
             saved, history: RefCell::new(History::default()), text_session: RefCell::new(None), dirty: Cell::new(false), rename_folder: Cell::new(false), busy: Cell::new(false), allow_close: Cell::new(false), figure_links, clipboard_busy: Cell::new(false), last_paste: RefCell::new(Vec::new()), paste_serial: Cell::new(0) });
-        for (name, accelerator) in [("present","F5"),("present-current","<Shift>F5"),("notes","<Control><Shift>n"),("help", "F1"), ("demo", "<Control><Alt>d"), ("new", "<Control>n"), ("open", "<Control>o"), ("save", "<Control>s"),
+        for (name, accelerator) in [("about",""),("present","F5"),("present-current","<Shift>F5"),("notes","<Control><Shift>n"),("help", "F1"), ("demo", "<Control><Alt>d"), ("new", "<Control>n"), ("open", "<Control>o"), ("save", "<Control>s"),
             ("save-as", "<Control><Shift>s"), ("rename", "F2"), ("export-html", "<Control><Alt>h"), ("export-pdf", "<Control><Alt>p")] {
             let action = gio::SimpleAction::new(name, None);
             let weak = Rc::downgrade(&this);
             action.connect_activate(move |_, _| {
                 if let Some(this) = weak.upgrade() {
-                    let command = match name { "present"=>Command::Present(false),"present-current"=>Command::Present(true),"notes"=>Command::Notes,"help"=>Command::Help,"demo"=>Command::Demo, "new" => Command::New, "open" => Command::Open,
+                    let command = match name { "about"=>Command::About,"present"=>Command::Present(false),"present-current"=>Command::Present(true),"notes"=>Command::Notes,"help"=>Command::Help,"demo"=>Command::Demo, "new" => Command::New, "open" => Command::Open,
                         "save" => Command::Save, "save-as" => Command::SaveAs, "export-html"=>Command::Export(false), "export-pdf"=>Command::Export(true), _ => Command::Rename };
                     this.start(command);
                 }
             });
-            app.set_accels_for_action(&format!("win.{name}"), &[accelerator]);
+            if !accelerator.is_empty(){app.set_accels_for_action(&format!("win.{name}"), &[accelerator]);}
             this.window.add_action(&action);
             this.actions.borrow_mut().push(action);
         }
@@ -1027,6 +1029,7 @@ impl ProjectWindow {
     }
     async fn execute(self: &Rc<Self>, command: Command) -> Result<(), String> {
         match command {
+            Command::About=>{crate::about_ui::show(&self.window);},
             Command::Present(current)=>self.present(current).await?,
             Command::Notes=>self.edit_notes().await,
             Command::Help=>{if crate::help_ui::show(&self.window).await{self.open_demo().await?;}},

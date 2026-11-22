@@ -11,13 +11,16 @@ Read `SPEC.md` before working. It is the authoritative product specification.
   numeric wheel adjustment passed all four manual tests and are accepted.
   Milestone 7 passed all seven manual checks. The user accepted the importer and
   all design/library/dark-theme/text-style/Help/demo follow-ups on 2026-11-21.
-  Current authorized work is Feature 1: per-slide presenter notes and a simple
-  in-app presenter console/audience display mode, next-slide preview, manual/
-  first-forward stopwatch, and Escape exiting the whole mode from either view.
+  The user approved Feature 1 presenter mode on 2026-11-21. Current authorized
+  follow-ups: bottom-status-bar access to the existing notes editor, a prominent
+  Present button with first/current-slide options, an About dialog disclosing
+  100% AI-generated app code/documentation with human direction/testing and a
+  GitHub repository link, and a concise repository README. Preserve presenter
+  notes, next-slide preview, manual/first-forward stopwatch and Escape exit.
   Keep notes out of thumbnails, object clipboard, audience/preview HTML and all
   exports. Preserve accepted rendering/editing; PDF otherwise stays unchanged.
-  Stop for Feature 1 user testing before the next requested feature and packaging.
-  The second feature and two other small additions are not specified yet.
+  Stop for these follow-ups' user testing before the next large feature and
+  packaging. The second large feature has not been specified yet.
   Existing software/download/integration approvals still apply; do not change
   display settings or broaden desktop access to test this feature. Milestone 8
   remains on hold while these pre-packaging features are implemented/tested.
