@@ -3646,6 +3646,157 @@ remaining working-tree changes were pre-existing icon assets and their NOTES/
 SPEC decisions. Recording this result in a log-only checkpoint. Interactive HTML
 is ready for user acceptance; passing diagnostics are not packaging approval.
 
+
+## 2026-11-21 — Flatpak tools preparation only (parallel chat)
+
+User requested readiness for later Flatpak packaging while another chat finishes
+features; explicitly no packaging yet. Read AGENTS.md, SPEC.md and relevant
+NOTES history. Existing active source/icon/SPEC/NOTES changes were preserved.
+Added only docs/FLATPAK_PREPARATION.md, dev/check-flatpak-tools.sh and this log.
+No manifest, source edits, app build/install/launch, desktop integration or
+release action. Milestone 8 remains gated on final feature acceptance.
+
+Observed read-only commands: /etc/os-release, command -v, dpkg-query,
+flatpak --version, flatpak remotes --show-details, flatpak list,
+flatpak info --show-metadata org.gnome.Platform//51, apt-cache policy
+flatpak-builder, apt-get --simulate --no-install-recommends install
+flatpak-builder, df -h. Ubuntu 26.04.1 x86_64; Flatpak 1.16.6 and GNOME
+Platform 50/51 pre-existing. AppStream/desktop validation and portal backends
+pre-existing. Builder/SDK/Rust extension missing. APT simulation: seven new
+packages, no upgrades/removals (exact names in preparation guide). Approximately
+118 GiB free. Cleanup removal list unchanged until actual verified provenance.
+
+Initial flatpak remote-info queries failed DNS inside the command sandbox.
+Narrow require_escalated flatpak remote-info queries then succeeded for GNOME
+SDK 51 (876.3 MB / 2.5 GB installed) and Rust extension 26.08 (557.1 MB /
+2.0 GB installed, Rust 1.98.0). No software installed. GNOME Platform metadata
+confirms Freedesktop 26.08 extensions; candidate versions, not a build pass.
+Consulted official Flatpak build/Cargo tooling documentation (links in guide).
+
+Executed bash -n dev/check-flatpak-tools.sh: passed. Local inventory reported
+Builder, SDK and Rust extension missing, as expected, exit 1 (verified separately
+below); no downloads/builds/launches. git diff --check for new files passed.
+Requested manual approval for exact tool installations via the chat question;
+permission is pending. Guide contains proposed commands, expected results,
+recovery, cleanup provenance requirements and future sandbox/portal acceptance.
+No SDK-library/codec compatibility or installed-app behavior claimed.
+
+
+### Flatpak tools approval and attempted installation — 2026-11-21
+
+The user replied “I approve” to the exact Builder/GNOME SDK/Rust installation
+request. Reran APT simulation: same seven new packages, zero upgrades/removals;
+dpkg-query confirmed all seven absent before the attempt. Executed approved
+`sudo -n apt-get install --no-install-recommends flatpak-builder` with narrow
+command escalation: exit 1, sudo refused because this process has NoNewPrivs.
+No APT installation occurred. No settings or privilege restrictions changed.
+
+Executed `flatpak install --system --noninteractive flathub org.gnome.Sdk//51
+org.freedesktop.Sdk.Extension.rust-stable//26.08` with narrow escalation. It
+attempted Rust first, then exited 1: fusermount3 mount/unmount of revokefs-fuse
+staging under /var/tmp was denied. Neither requested ref was installed; cache
+downloads may remain. No deletion/repair or privilege workaround attempted.
+This is a process-environment restriction, not an automatic approval rejection.
+
+Updated docs/FLATPAK_PREPARATION.md with approval, exact observed failures and
+the two installation commands to run in a normal terminal, followed by the
+read-only checker. Cleanup removal list unchanged: no host package was installed.
+SDK probes cannot run until installation completes. No app packaging, app build,
+app launch, desktop testing or publication performed; other chat edits preserved.
+
+
+## 2026-11-21 — Flatpak tool installation verified; packaging still on hold
+
+User reported running the approved commands and requested readiness verification,
+explicitly no packaging. User also asked what remains after feature completion.
+`bash dev/check-flatpak-tools.sh` now exits 0: Flatpak 1.16.6, Builder 1.4.8,
+AppStream/desktop validation tools, Platform/SDK 51 and Rust extension 26.08.
+SDK commit 7e690e58a3e96e81e1344139ef8906cee3cc28e56578a895e7bae91e37098020;
+Rust commit 14774cebefeaa23a41f088a9f8ad61e98c1a32f605a3aee655744d59fe414ebc.
+
+APT history transaction 2026-11-21 22:12:01–22:12:03 (APT-recorded timestamps)
+confirms seven NEW packages from the recorded absent baseline, exact command
+apt-get install --no-install-recommends flatpak-builder. Flatpak history confirms
+Rust, SDK Locale and SDK deployments. Updated cleanup's tracked package list from
+23 to 30 with provenance, preserving pre-existing Flatpak/portal/runtime tools;
+added focused mocked coverage. No cleanup removal executed.
+
+Headless probe command used flatpak run --sandbox --unshare=network --unshare=ipc
+--nodevice=all --nofilesystem=host --nofilesystem=home --no-session-bus
+--no-a11y-bus --no-documents-portal --env=FLATPAK_ENABLE_SDK_EXT=rust-stable
+--command=sh org.gnome.Sdk//51, sourcing the installed Rust enable.sh and querying
+versions/pkg-config only. Initial restricted execution failed namespace creation;
+same headless check with narrow command escalation succeeded. Rust/Cargo 1.98.0,
+GCC 16.2.0, GTK 4.24.1, Adwaita 1.10.0, WebKitGTK 2.54.3, librsvg 2.63.2,
+GStreamer core/app/pbutils/video 1.28.6. make/pkg-config/python3 and resource
+compiler present. First library probe exited 1 at missing poppler-glib; separate
+remaining-library probe passed exit 0.
+
+Known future packaging requirement: SDK AND runtime lack libpoppler-glib.so.8;
+read-only deployed-file inspection confirms absence. Lectern needs it for PDF
+figures/export, so future manifest must bundle a source-built Poppler GLib module
+and required dependencies. No new source downloads or builds performed. Other
+required Cairo/librsvg/WebKit/GStreamer SONAMEs and playback/app/libav/VPx/MP4
+plugin files were found in both deployments; no playback behavior claim.
+
+Updated docs/FLATPAK_PREPARATION.md with verified versions, provenance and missing
+app dependency. Remaining after final feature acceptance: stable app ID/license,
+desktop/AppStream/icon metadata, manifest and locked vendor inputs, Poppler
+bundling, offline SDK build, narrowly authorized installed portal/watch/restart/
+media/export/presenter tests, then private distribution after user acceptance.
+No Lectern build, app Flatpak creation/install/launch, downloads, system settings,
+permissions, display access or other chat source changes in this verification.
+
+Final tool-preparation validation: bash syntax checks passed; all 18 mocked
+cleanup safety tests passed in 18.125 s. Real cleanup --dry-run exited zero and
+previewed exactly the 30 recorded development packages, no additions/collateral
+removals and no actual removal. git diff --check passed. Preparing a focused
+checkpoint of the four preparation/cleanup files only; shared NOTES and other
+chat feature edits remain in the working tree.
+
+Preparation checkpoint c52ce6d committed the four scoped tooling/docs files and
+normal git push origin main succeeded (a5cc5a5..c52ce6d), HEAD/origin 0/0. Initial
+Git write attempts hit the protected read-only metadata mount; existing narrow
+Git exceptions succeeded. Other chat source/docs/icon changes were preserved
+unstaged. Shared NOTES entries remain for its later coordinated checkpoint.
+
+
+## 2026-11-21 — Packaging recipe and offline inputs authorized, no app build/tests
+
+User authorized everything except app builds/tests while final features continue.
+Explicit decisions: io.github.sawyer_greaves.Lectern, GPL-3.0-or-later original
+application code/docs/art, CC0-1.0 descriptive metadata. Approved downloading
+only Poppler 26.11.0 and poppler-data 0.4.12 official source archives for cache/
+inspection, not execution/build. Existing installation/integration limits remain.
+
+Explained new packaging/flatpak files and guide/log changes before edits. Added
+LICENSE (existing system GPL-3 text), LICENSING.md and Cargo.toml license metadata;
+no Cargo.lock/dependency change. Added desktop/AppStream files, symbolic icon,
+manifest with narrow proposed permissions and source hashes, source-preparation
+script and detailed no-build handoff. Permanent ID is substituted only in copied
+source; live src/main.rs and other chat feature/icon bytes remain untouched.
+
+Downloaded in the existing rootless Podman image, host user mapping, no caps,
+NoNewPrivs, only repository + read-only .git binds, slirp4netns without host
+loopback. No desktop/home/socket mounts or installs. Exact approved HTTPS inputs:
+- poppler-26.11.0.tar.xz: 2059960 bytes, SHA-256
+  41c32680160addf5a8dd7a830e4869c01e9f6bee1abb91e44fabd1ba9d7828fb.
+- poppler-data-0.4.12.tar.gz: 4504754 bytes, SHA-256
+  c835b640a40ce357e1b83666aabd95edffa24ddddd49b8daff63adb851cdab74.
+Only tar members were read, not executed/extracted as programs. Poppler's actual
+CMake confirms GLib SOVERSION 8 and options used by recipe. SDK installed .pc
+files cover selected font/image/Cairo dependencies; no configure/compile claim.
+Upstream HTTPS/hash provenance, not detached-signature verification. Sources:
+https://poppler.freedesktop.org/ and official Flatpak conventions/build docs.
+
+Initial metadata-only checks: desktop-file-validate passed; appstreamcli validate
+--no-net passed (initial developer-info advisory addressed); Python ast and JSON
+parsed; flatpak-builder --show-manifest parsed recipe without building. Manifest
+contains no network/host/home/broad D-Bus grants. Wayland/X11 fallback/IPC/DRI/
+PulseAudio are proposed finish permissions, not installed overrides. App source
+PDF/HTML/media privacy and sandboxing unchanged. All app builds/tests/install/
+launch, Poppler compilation and distributable creation remain unexecuted.
+
 ## 2026-11-21 — Final v1 position/inspector/chrome polish
 
 User approved interactive HTML and requested the final pre-packaging polish:
@@ -3777,6 +3928,7 @@ before packaging; the parallel tools-preparation work is preserved in its own
 checkpoint c52ce6d and was not performed by this polish task. No installs,
 downloads, app packaging, desktop icon installation or cleanup removal here.
 
+
 ### Final polish delivery — 2026-11-21
 
 Observed: commit c2c1369 was created and normal `git push origin main` succeeded
@@ -3784,3 +3936,53 @@ Observed: commit c2c1369 was created and normal `git push origin main` succeeded
 belong to the concurrent licensing/packaging preparation task and are preserved
 unstaged by this task. Recording delivery in a log-only checkpoint; final polish
 awaits user testing/approval. No optional suggested feature was implemented.
+
+
+## 2026-11-21 — Packaging preparation completion (no application build/tests)
+
+Offline preparation succeeded with 77 cached Rust crates using existing
+`bash dev/cargo.sh vendor --locked --versioned-dirs ...` (wrapper enforces
+--offline/network=none). No crate build scripts/app tests executed. First source
+snapshot 88a6488bc007 was superseded after license/provenance improvements;
+intermediate 63098759aaf3 also retained. Latest complete inputs:
+.cache/flatpak/prepared-baba064e269c. All archives and manifest source paths are
+local; source snapshot changes ID only in its own src/main.rs. Main working
+source stays org.example.Lectern.Devel. Feature chat's final polish changes were
+committed concurrently; preparation snapshots explicitly include current bytes,
+Git base, file checksums and SDK/runtime/Rust commits. Refresh after any further
+feature/lockfile changes. No app binary/distributable was produced.
+
+All 77 crates supply SPDX metadata. Four cached MIT crate packages lacked notice
+files: webkit6 0.6.1, webkit6-sys/javascriptcore6/javascriptcore6-sys 0.6.0.
+Retrieved license DOCUMENTS ONLY from exact GNOME upstream commits recorded in
+.cargo_vcs_info.json: 16c6035a19f747322b1814b02ca482e12e23f5fd and
+33ddd822d2665546ee9d69ae006b5ad7541ef8a1. Both documents are identical MIT
+notice text, Copyright (c) 2023 World / Rust. Added unchanged text plus URL/commit/
+hash mappings under packaging/flatpak/upstream-notices*. Preparation includes
+them in the aggregate notices and stops if new notice gaps appear. No additional
+software/dependency code was downloaded, installed or executed.
+
+Executed metadata/input checks, not app tests:
+- desktop-file-validate: exit 0. appstreamcli validate --no-net: exit 0,
+  no errors/warnings; nonfatal pedantic count 1.
+- Python ast/JSON syntax checks: passed. flatpak-builder --show-manifest on
+  generated local manifest: exit 0, no build invocation.
+- prepare.py --check .cache/flatpak/prepared-baba064e269c: exit 0; full generated
+  file hashes, current source and environment commits match.
+- All local manifest paths exist; 77/77 crates have notice text or exact-commit
+  supplemental notices. ID substitution confined to source copy.
+- rsvg-convert rendered new symbolic SVG; reviewed standalone icon capture,
+  podium silhouette visible. Selected color/alternative SVG hashes match prior
+  recorded bytes. No app appearance test or desktop installation.
+- SDK tool-only offline/headless queries: CMake 4.4.4; pkg-config versions for
+  Freetype/fontconfig/Cairo/GLib/LCMS/OpenJPEG/Brotli/HarfBuzz found. These are
+  recipe dependency inventory, not Poppler configure/compile success.
+- git diff --check passed.
+
+Prepared source-cache helper restores only the same two approved size/hash-locked
+PDF archives. It was syntax-inspected; archives already cached, no extra fetch
+required. Packaging README includes exact preparation, recovery and deferred
+build/acceptance/bundle commands, all latter commands explicitly unexecuted.
+No remaining user decision needed for preparation. Next gate is final feature
+acceptance and explicit app build/testing authorization; actual sandbox portal,
+media, PDF and presenter behavior remains unproven.

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<component type="desktop-application">
+  <id>io.github.sawyer_greaves.Lectern</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <developer id="io.github.sawyer_greaves"><name>Lectern contributors</name></developer>
+  <name>Lectern</name>
+  <summary>Create and present research slides offline</summary>
+  <description>
+    <p>Lectern is a presentation editor for research and teaching. Compose slides visually with text, mathematics, linked figures and media, then present or export without a cloud service.</p>
+    <ul>
+      <li>Edit freeform slides with offline mathematics and shared academic branding</li>
+      <li>Link images, PDFs, videos and isolated interactive HTML figures</li>
+      <li>Present with private notes, a next-slide preview and an audience display</li>
+      <li>Export self-contained HTML and PDF presentations</li>
+    </ul>
+    <p>Lectern’s application code and documentation are AI-generated, with human direction and testing. It uses third-party open-source libraries.</p>
+  </description>
+  <launchable type="desktop-id">io.github.sawyer_greaves.Lectern.desktop</launchable>
+  <url type="homepage">https://github.com/sawyer-greaves/Lectern</url>
+  <url type="vcs-browser">https://github.com/sawyer-greaves/Lectern</url>
+  <url type="bugtracker">https://github.com/sawyer-greaves/Lectern/issues</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-11-21" type="development">
+      <description><p>Development preview for private packaging evaluation.</p></description>
+    </release>
+  </releases>
+</component>

@@ -1,0 +1,14 @@
+[
+  {
+    "name": "poppler-26.11.0.tar.xz",
+    "url": "https://poppler.freedesktop.org/poppler-26.11.0.tar.xz",
+    "sha256": "41c32680160addf5a8dd7a830e4869c01e9f6bee1abb91e44fabd1ba9d7828fb",
+    "size": 2059960
+  },
+  {
+    "name": "poppler-data-0.4.12.tar.gz",
+    "url": "https://poppler.freedesktop.org/poppler-data-0.4.12.tar.gz",
+    "sha256": "c835b640a40ce357e1b83666aabd95edffa24ddddd49b8daff63adb851cdab74",
+    "size": 4504754
+  }
+]

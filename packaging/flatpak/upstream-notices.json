@@ -1,0 +1,34 @@
+[
+  {
+    "name": "webkit6",
+    "version": "0.6.1",
+    "commit": "16c6035a19f747322b1814b02ca482e12e23f5fd",
+    "path": "upstream-notices/webkit6-rs-MIT.txt",
+    "sha256": "44dad7b2e199b0d355adf4437df5c9bb18633d47804242f24dab5a633faba5f7",
+    "url": "https://gitlab.gnome.org/World/Rust/webkit6-rs/-/raw/16c6035a19f747322b1814b02ca482e12e23f5fd/LICENSE"
+  },
+  {
+    "name": "webkit6-sys",
+    "version": "0.6.0",
+    "commit": "33ddd822d2665546ee9d69ae006b5ad7541ef8a1",
+    "path": "upstream-notices/webkit6-rs-MIT.txt",
+    "sha256": "44dad7b2e199b0d355adf4437df5c9bb18633d47804242f24dab5a633faba5f7",
+    "url": "https://gitlab.gnome.org/World/Rust/webkit6-rs/-/raw/33ddd822d2665546ee9d69ae006b5ad7541ef8a1/LICENSE"
+  },
+  {
+    "name": "javascriptcore6",
+    "version": "0.6.0",
+    "commit": "33ddd822d2665546ee9d69ae006b5ad7541ef8a1",
+    "path": "upstream-notices/webkit6-rs-MIT.txt",
+    "sha256": "44dad7b2e199b0d355adf4437df5c9bb18633d47804242f24dab5a633faba5f7",
+    "url": "https://gitlab.gnome.org/World/Rust/webkit6-rs/-/raw/33ddd822d2665546ee9d69ae006b5ad7541ef8a1/LICENSE"
+  },
+  {
+    "name": "javascriptcore6-sys",
+    "version": "0.6.0",
+    "commit": "33ddd822d2665546ee9d69ae006b5ad7541ef8a1",
+    "path": "upstream-notices/webkit6-rs-MIT.txt",
+    "sha256": "44dad7b2e199b0d355adf4437df5c9bb18633d47804242f24dab5a633faba5f7",
+    "url": "https://gitlab.gnome.org/World/Rust/webkit6-rs/-/raw/33ddd822d2665546ee9d69ae006b5ad7541ef8a1/LICENSE"
+  }
+]

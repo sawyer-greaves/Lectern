@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Lectern
+GenericName=Presentation Editor
+Comment=Create and present research slides offline
+Exec=lectern %f
+Icon=io.github.sawyer_greaves.Lectern
+Terminal=false
+Categories=Office;Presentation;
+Keywords=slides;research;teaching;mathematics;
+StartupNotify=true

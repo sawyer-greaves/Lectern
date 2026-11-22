@@ -1,0 +1,85 @@
+{
+  "app-id": "io.github.sawyer_greaves.Lectern",
+  "runtime": "org.gnome.Platform",
+  "runtime-version": "51",
+  "sdk": "org.gnome.Sdk",
+  "sdk-extensions": ["org.freedesktop.Sdk.Extension.rust-stable"],
+  "command": "lectern",
+  "finish-args": [
+    "--socket=wayland",
+    "--socket=fallback-x11",
+    "--share=ipc",
+    "--device=dri",
+    "--socket=pulseaudio"
+  ],
+  "build-options": {
+    "append-path": "/usr/lib/sdk/rust-stable/bin",
+    "env": {
+      "CARGO_HOME": "/run/build/lectern/cargo",
+      "CARGO_NET_OFFLINE": "true"
+    }
+  },
+  "cleanup": ["/include", "/lib/pkgconfig", "/share/pkgconfig", "/lib/cmake", "*.a", "*.la"],
+  "modules": [
+    {
+      "name": "poppler-data",
+      "buildsystem": "simple",
+      "build-commands": ["make install prefix=/app"],
+      "sources": [{
+        "type": "archive",
+        "url": "https://poppler.freedesktop.org/poppler-data-0.4.12.tar.gz",
+        "sha256": "c835b640a40ce357e1b83666aabd95edffa24ddddd49b8daff63adb851cdab74"
+      }]
+    },
+    {
+      "name": "poppler",
+      "buildsystem": "cmake-ninja",
+      "config-opts": [
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DCMAKE_INSTALL_LIBDIR=lib",
+        "-DENABLE_GLIB=ON",
+        "-DENABLE_GOBJECT_INTROSPECTION=OFF",
+        "-DENABLE_GTK_DOC=OFF",
+        "-DENABLE_QT5=OFF",
+        "-DENABLE_QT6=OFF",
+        "-DENABLE_CPP=OFF",
+        "-DENABLE_UTILS=OFF",
+        "-DENABLE_BOOST=OFF",
+        "-DENABLE_LIBCURL=OFF",
+        "-DENABLE_NSS3=OFF",
+        "-DENABLE_GPGME=OFF",
+        "-DENABLE_LIBTIFF=OFF",
+        "-DBUILD_GTK_TESTS=OFF",
+        "-DBUILD_QT5_TESTS=OFF",
+        "-DBUILD_QT6_TESTS=OFF",
+        "-DBUILD_CPP_TESTS=OFF",
+        "-DBUILD_MANUAL_TESTS=OFF",
+        "-DINSTALL_GLIB_DEMO=OFF"
+      ],
+      "sources": [{
+        "type": "archive",
+        "url": "https://poppler.freedesktop.org/poppler-26.11.0.tar.xz",
+        "sha256": "41c32680160addf5a8dd7a830e4869c01e9f6bee1abb91e44fabd1ba9d7828fb"
+      }]
+    },
+    {
+      "name": "lectern",
+      "buildsystem": "simple",
+      "build-commands": [
+        "cargo build --frozen --release",
+        "install -Dm755 target/release/lectern /app/bin/lectern",
+        "install -Dm644 packaging/flatpak/io.github.sawyer_greaves.Lectern.desktop /app/share/applications/io.github.sawyer_greaves.Lectern.desktop",
+        "install -Dm644 packaging/flatpak/io.github.sawyer_greaves.Lectern.metainfo.xml /app/share/metainfo/io.github.sawyer_greaves.Lectern.metainfo.xml",
+        "install -Dm644 assets/icons/candidates/podium-contrasting-edge.svg /app/share/icons/hicolor/scalable/apps/io.github.sawyer_greaves.Lectern.svg",
+        "install -Dm644 packaging/flatpak/io.github.sawyer_greaves.Lectern-symbolic.svg /app/share/icons/hicolor/symbolic/apps/io.github.sawyer_greaves.Lectern-symbolic.svg",
+        "install -Dm644 LICENSE /app/share/licenses/lectern/LICENSE",
+        "install -Dm644 LICENSING.md /app/share/licenses/lectern/LICENSING.md",
+        "install -Dm644 assets/vendor/katex/LICENSE /app/share/licenses/KaTeX/LICENSE",
+        "install -Dm644 crate-licenses.json /app/share/licenses/lectern/crate-licenses.json",
+        "install -Dm644 third-party-licenses.txt /app/share/licenses/lectern/third-party-licenses.txt",
+        "cp -R packaging/flatpak/licenses/. /app/share/licenses/"
+      ],
+      "sources": [{"type": "dir", "path": "../../.cache/flatpak/NOT-PREPARED/source"}]
+    }
+  ]
+}

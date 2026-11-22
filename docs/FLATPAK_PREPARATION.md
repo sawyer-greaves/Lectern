@@ -1,9 +1,25 @@
 # Flatpak tool preparation — 2026-11-21
 
-The user requested preparation in parallel with final feature work. This does
-not authorize building, installing, launching or distributing a Lectern Flatpak.
-Milestone 8 and feature acceptance remain separate. No application source,
-application ID, icon integration or manifest is changed by this preparation.
+The user initially requested tool preparation, then explicitly authorized all
+remaining packaging preparation except building/testing the app. Actual app
+build, installation, launch, tests and distribution remain on hold. The feature
+chat's source edits are preserved.
+
+## Packaging files prepared
+
+See [the packaging handoff](../packaging/flatpak/README.md) for exact commands,
+permissions, offline source preparation and future acceptance. The permanent ID
+`io.github.sawyer_greaves.Lectern`, GPL-3.0-or-later application license and
+CC0-1.0 AppStream metadata were explicitly approved. The approved Poppler 26.11.0
+and poppler-data 0.4.12 source archives have been cached with SHA-256 records;
+no upstream build scripts were executed. The manifest bundles the missing PDF
+library rather than installing host development packages.
+
+The source preparation command vendors cached Cargo inputs without network or
+compilation. It creates a separate source copy and applies the permanent ID only
+there, with source/checksum freshness checks for changes made by the feature
+chat. Readiness of these inputs does not establish a successful application
+build or installed sandbox behavior.
 
 ## Verified readiness — 2026-11-21
 
@@ -32,8 +48,9 @@ No system settings or Flatpak overrides were changed.
 **Known packaging dependency:** neither GNOME SDK 51 nor Platform 51 contains
 `libpoppler-glib.so.8` or the Poppler GLib pkg-config module. Lectern links this
 library for PDF figures/export. A source-built Poppler GLib module and its
-necessary dependencies must be included in the future manifest. No Poppler
-source download/build is performed or approved by this tool check. This is an
+necessary dependencies must be included in the future manifest. Poppler source
+downloads were subsequently approved and cached for the packaging recipe; no
+Poppler build has been performed. This is an
 application packaging dependency, not another missing host development tool.
 
 Read-only deployed-file inspection found Lectern's Cairo, librsvg, WebKitGTK and
@@ -48,8 +65,9 @@ only the seven verified new APT packages in addition to its original 23; existin
 Flatpak, portal and desktop tools/runtimes remain excluded. SDK ref removal is
 not automated. Do not run cleanup removal during development.
 
-No Lectern compilation, Flatpak manifest, build, export, installation or launch
-was performed. Tool preparation is verified; application packaging and sandbox
+At the tool-verification checkpoint no Lectern compilation, manifest, build,
+export, installation or launch was performed. A manifest was subsequently
+authorized/prepared as described above; application builds remain on hold. Tool preparation is verified; application packaging and sandbox
 acceptance remain future authorized work.
 
 ## Observed baseline

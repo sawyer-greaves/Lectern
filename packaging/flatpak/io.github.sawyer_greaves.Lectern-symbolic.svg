@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <title>Lectern</title>
+  <g fill="#2e3436">
+    <path d="M2 5h12v2H2zM4 8h8l-1 5H5zM3 14h10v2H3z"/>
+    <path d="M9 1h2v1H9zM10 2h1v3h-1zM8 1h1v2H8z"/>
+  </g>
+</svg>
