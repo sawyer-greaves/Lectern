@@ -4070,3 +4070,7 @@ GNU strip. Updated the private recipe/guide to use this supported option; no
 runtime permission changes or new tools. Original failed build preserved.
 Prepared snapshot 6fd722837113 predates this small UI/recipe change and is retained
 as historical input, not the final candidate.
+Before retrying, bounded Rust compilation explicitly with
+`CARGO_BUILD_JOBS=2` in the recipe (builder's `--jobs` is not Cargo's own setting).
+This matches the established development-container Cargo concurrency; no new
+resource access. The completed thumbnail/design checks are not repeated.
