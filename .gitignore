@@ -3,3 +3,6 @@
 /.cache/
 
 # Keep Cargo.lock versioned for this application.
+
+# Generated release bundles and matching source archives
+/dist/

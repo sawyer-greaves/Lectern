@@ -1024,9 +1024,11 @@ impl ProjectWindow {
             if renaming {
                 let target = previous.directory.parent().ok_or("Use Save As to create a named project folder.")?.join(&deck.title);
                 let needs_parent=lectern::portal::needs_parent_access(&previous.directory);
-                let access_note=if needs_parent {"\n\nNext, choose the folder containing this project to allow the rename."} else {""};
-                let dialog = adw::AlertDialog::new(Some("Rename the project folder and save?"),
-                    Some(&format!("From: {}\nTo: {}\n\nThe folder and all its contents move together.{}", previous.directory.display(), target.display(),access_note)));
+                let description=if needs_parent {
+                    format!("From: {}\nTo: {}\n\nThe folder and its contents move together. Next, choose the folder containing this project to allow the rename.",
+                        previous.directory.file_name().unwrap_or_default().to_string_lossy(),deck.title)
+                }else{format!("From: {}\nTo: {}\n\nThe folder and all its contents move together.",previous.directory.display(),target.display())};
+                let dialog = adw::AlertDialog::new(Some("Rename the project folder and save?"),Some(&description));
                 dialog.add_responses(&[("cancel", "Cancel"), ("rename", "Rename and Save")]);
                 dialog.set_close_response("cancel");
                 dialog.set_default_response(Some("cancel"));

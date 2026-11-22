@@ -1061,7 +1061,7 @@ pub fn run_figures(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc
         for _ in 0..400 {
             glib::timeout_future(Duration::from_millis(100)).await;
             let workspace=controller.workspace.borrow();
-            if !controller.is_busy() && !controller.figures_busy() && workspace.prepared.get() && workspace.stage.is_ready() && !workspace.inspector.pending.get() { return Ok(()); }
+            if !controller.is_busy() && !controller.figures_busy() && workspace.prepared.get() && workspace.stage.is_ready() && workspace.inspector.root.is_sensitive() && !workspace.inspector.pending.get() { return Ok(()); }
         }
         Err("Figure editor did not settle.".into())
     }

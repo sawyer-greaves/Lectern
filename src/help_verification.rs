@@ -3,7 +3,7 @@ use std::{cell::Cell,rc::Rc,time::Duration};
 use adw::{gtk,prelude::*};
 use webkit6::prelude::*;
 use crate::project_ui::ProjectWindow;
-async fn wait(c:&ProjectWindow)->Result<(),String>{for _ in 0..800{adw::glib::timeout_future(Duration::from_millis(100)).await;let w=c.workspace.borrow();if !c.is_busy() && !c.figures_busy() && w.prepared.get() && w.stage.is_ready(){return Ok(());}}Err("Help diagnostic did not settle".into())}
+async fn wait(c:&ProjectWindow)->Result<(),String>{for _ in 0..800{adw::glib::timeout_future(Duration::from_millis(100)).await;let w=c.workspace.borrow();if !c.is_busy() && !c.figures_busy() && w.prepared.get() && w.stage.is_ready() && w.inspector.root.is_sensitive(){return Ok(());}}Err("Help diagnostic did not settle".into())}
 fn collect<T:IsA<gtk::Widget>+adw::glib::object::ObjectType>(w:&gtk::Widget,found:&mut Vec<T>){if let Ok(v)=w.clone().downcast::<T>(){found.push(v);}let mut child=w.first_child();while let Some(w)=child{collect(&w,found);child=w.next_sibling();}}
 async fn settings(c:&ProjectWindow)->Result<adw::AlertDialog,String>{let button=c.workspace.borrow().inspector.palette.clone();button.emit_clicked();for _ in 0..100{adw::glib::timeout_future(Duration::from_millis(50)).await;if let Some(d)=c.window.visible_dialog().and_then(|d|d.downcast::<adw::AlertDialog>().ok()){if d.extra_child().is_some(){return Ok(d);}}}Err("Theme dialog missing".into())}
 async fn theme(c:&ProjectWindow,id:&str,apply:bool)->Result<(),String>{

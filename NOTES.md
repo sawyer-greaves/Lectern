@@ -4429,3 +4429,46 @@ now copies that exact notice into generated source/license inputs and records it
 SHA-256, checking SDK deployment stability. Existing recipe's license install
 includes it. No new source/library download or host installation. Documentation
 records this addition; this is retained notice inventory, not a legal audit.
+
+## 2026-11-22 — RC bundle and final control readiness
+
+Prepared/built 32d914045d84 successfully from commit 3d86291. SDK export commit
+ac17e7d19bdd04f1aa20772f600fad3c19a629cd7d18f26d442d22362fa29ed4.
+Includes 1.0.0-rc.1 version, pinned standard-library notices and the parent-grant
+workflow. Created dist/v1.0.0-rc.1/Lectern-1.0.0-rc.1-x86_64.flatpak (5.2 MiB).
+Installed the actual bundle with --user --reinstall --no-deps --no-related -y:
+exit 0. Data and development app retained. dist is git-ignored; cleanup script
+actually preserves project/caches (correction to the earlier wording claiming
+.cache cleanup coverage). No cleanup removal mode was run.
+
+Host-driven installed watch rerun passed fully: in-place update, changed inode
+atomic replacement, missing source detection, relink to separate read-only file
+grant, unchanged object ID/geometry, project save/reopen. Logs rc-watch-controller,
+installed-portal-watch, portal-watch-host-actions.json. Saved project:
+/run/flatpak/doc/b9d59f40/portal-check-ap5c_3ai/Portal watched project 878d7903-11ca-47fe-b14e-d5510c8858c7.
+
+Exact-bundle explicit-portal suite passed VIDEO (GIF/WebM/MP4/M4V/posters/seek),
+PRESENTER, HTML (Plotly/mpld3), CUSTOMIZATION (all 5 built-ins/history/persistence),
+EXPORT. FIGURES still failed after copy/paste at in-place assertion; HELP failed
+at preset application. Logs rc-portal-summary.log and installed-*-rc-portal.log.
+No pass claimed for those two. Inspection found their waits can return before
+inspector controls are enabled after asynchronous thumbnail/selection restore.
+Added actual inspector sensitivity to the affected waits (figures, Help and
+template diagnostic); no production state/history/render changes. Native
+Wayland + actual portal control then passed FIGURES (9 native events) and HELP,
+logs native-portal-{figure,help}-readiness.log. Final native build warning-free
+(rc-final-wording-build.log); pending SDK repeat of these two.
+
+Improved root-portal rename confirmation to show human-readable folder names
+instead of misleading virtual target paths; parent grant/validation unchanged.
+User was given a disposable, NOT pre-granted manual-project-kit and a separate
+manual-media-kit, opened the installed RC normally, and asked for actual picker
+save/rename/cancel/Save As, design persistence, linked media and presenter/export
+acceptance. No automated GUI tests while user is interacting. Manual app session
+retained. Background compilation/release preparation continues.
+
+Repository-only `gh release list --repo sawyer-greaves/Lectern --limit 3` retry
+succeeded (exit 0, no existing releases). Existing GitHub access works; no separate
+CLI login. GitHub draft creation/upload can proceed after artifacts/checks are
+ready under user's release authorization. Consulted official GitHub release and
+Flatpak single-file bundle docs; bundles do not contain GNOME runtime dependencies.

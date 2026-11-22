@@ -201,7 +201,7 @@ pub fn verify(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<std:
         for _ in 0..400 {
             adw::glib::timeout_future(std::time::Duration::from_millis(100)).await;
             let workspace = controller.workspace.borrow();
-            if !controller.is_busy() && !controller.figures_busy() && workspace.prepared.get() && workspace.stage.is_ready() { return Ok(()); }
+            if !controller.is_busy() && !controller.figures_busy() && workspace.prepared.get() && workspace.stage.is_ready() && workspace.inspector.root.is_sensitive() { return Ok(()); }
         }
         Err(format!("Template diagnostic did not settle: busy={} figures={} prepared={} stage={}",controller.is_busy(),controller.figures_busy(),controller.workspace.borrow().prepared.get(),controller.workspace.borrow().stage.is_ready()))
     }
