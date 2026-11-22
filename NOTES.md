@@ -4191,3 +4191,61 @@ Remaining installed-app/manual acceptance (after installation approval):
 
 Document actual results/failures and any narrow portal fixes, then request user
 acceptance before Milestone 8 completion or preparing the final private bundle.
+
+## 2026-11-22 — User installation approved; installed renderer investigation
+
+The user explicitly approved local installation and muted app-only checks.
+Updated AGENTS/SPEC authorization accordingly. Executed
+`flatpak install --user --no-deps --no-related -y /home/sawyer-greaves/repos/Lectern/.cache/flatpak/repo io.github.sawyer_greaves.Lectern//stable`:
+exit 0, installation complete, 26.4 MB. Installed commit matches
+2edeced5ec70ab3474edc602213fdf82ea45ea352bb7da4256d90f5b41c912bf.
+Log `.cache/flatpak/install-local.log`. `flatpak info --user --show-permissions`
+confirms reviewed permissions, no network or blanket filesystem access. A sandbox
+probe can read bundled Poppler and cannot read the ungranted host Cargo.toml.
+
+Staged only existing approved fixtures into app-private data using tar/stdin.
+Created disposable `.cache/flatpak/portal-check-ap5c_3ai` and granted only that
+directory through `flatpak document-export --app=io.github.sawyer_greaves.Lectern
+--allow-read --allow-write`. Portal path
+`/run/user/1000/doc/b9d59f40/portal-check-ap5c_3ai`; `document-info` reports read,
+write for this app. A separate installed process read fixtures and wrote probe.txt
+through the portal. This verifies the narrow persistent grant, NOT picker UI or
+media watcher/rename acceptance. Paths recorded in portal-{host-root,path}.txt.
+
+Installed customization run failed before readiness: busy=false figures=true
+prepared=true stage=false, thumbnail timeout. Default workspace also timed out.
+DMA-BUF-only and combined Cairo/software/disabled-compositing probes did not fix
+it. X11 fallback (Wayland socket disabled for that run, no extra grants) also
+timed out and exited 139 after child cleanup. No workaround promoted to recipe.
+Native same-Wayland control passed workspace/fonts/math/thumbnails/navigation.
+A separate `flatpak-spawn --sandbox --no-network /usr/bin/true` probe passed:
+child sandbox launch is available. No sandbox disablement or new permissions.
+Logs under `.cache/flatpak/installed-{designs,render-fallback,render-software,
+render-x11,render-nojit,render-debug,blank-probe}.log`; native-wayland-control.log,
+child-sandbox.log. Interpreter-only test also timed out; blank content still
+stalled. Neither graphics nor document content isolated the fault.
+
+Used existing host GDB, debuginfod disabled, to read/detach the owned WebKit
+child's backtrace (no code/state mutation). Mount-aware symbols from
+/proc/<owned PID>/root resolved the main thread to Fontconfig FcPatternGetString
+called by SkFontMgr_fontconfig::GetFamilyNames. Logs webprocess-backtrace*.log.
+Fontconfig inside runtime is 2.18.3; fc-list counts 290 families; fc-match chose
+adwaita-sans-latin-500-italic.woff with unknown style. fc-list shows WOFF entries
+with empty family alongside available Adwaita TTFs.
+Upstream matching report: https://bugs.webkit.org/show_bug.cgi?id=326509
+(in turn duplicate of 325185): WOFF-triggered Skia/Fontconfig startup hang,
+not fixed by the same graphics flags. Tested a NEW additive app-only config
+`$XDG_CONFIG_HOME/fontconfig/conf.d/99-lectern-woff-probe.conf` rejecting *.woff
+and *.woff2 from system enumeration. Created with noclobber; no existing config
+or host fonts changed. Normal WebKit sandbox retained; result pending in
+installed-render-font-filter.log. CSS webfonts/math must still be verified.
+The user-config filter changed parent fc-match to AdwaitaSans-Regular.ttf, but
+workspace still timed out. Inspected ONLY owned processes' HOME/XDG_CONFIG_HOME/
+FONTCONFIG_* and config-file visibility: WebKit child inherits XDG_CONFIG_HOME
+but cannot see the file; main app can. A plain `flatpak enter` shell does not
+inherit the target environment, so its initial fc-match output alone was not
+used as proof. Added packaging/flatpak/fonts.conf, installed at the standard
+/app/etc/fonts/local.conf included by runtime 50-flatpak.conf, visible inside
+child sandbox. Rejects installed *.woff/*.woff2, preserves TTF/OTF. No permissions
+changed. CSS webfont behavior remains to be checked. App-local probe file retained
+for now, to be renamed aside (not deleted) before validating the bundled fix.

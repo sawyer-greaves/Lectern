@@ -180,3 +180,16 @@ local `preparation.json` without reviewing host paths/provenance. App bundles do
 not include GNOME runtimes; offline destination setup must be planned separately.
 No signing key, remote repository, MIME registration or release publication has
 been created by this preparation.
+
+
+## Runtime font enumeration workaround
+
+The installed GNOME 51 runtime exposed host WOFF faces with empty family names.
+A WebKit child backtrace located a startup spin in Skia/Fontconfig family
+enumeration, matching [WebKit bug 326509](https://bugs.webkit.org/show_bug.cgi?id=326509).
+The recipe installs `fonts.conf` as `/app/etc/fonts/local.conf` to exclude
+WOFF/WOFF2 from installed-font enumeration while preserving TTF/OTF faces.
+This location is visible inside WebKit's child sandbox; user-specific app config
+is not sufficient. No host font or sandbox permissions change. CSS-loaded
+webfonts (including bundled KaTeX) remain separately verified by native checks.
+Reassess this narrow workaround when the runtime incorporates the upstream fix.

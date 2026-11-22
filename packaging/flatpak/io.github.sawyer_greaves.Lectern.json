@@ -71,6 +71,7 @@
       "build-commands": [
         "cargo build --frozen --release",
         "install -Dm755 target/release/lectern /app/bin/lectern",
+        "install -Dm644 packaging/flatpak/fonts.conf /app/etc/fonts/local.conf",
         "install -Dm644 packaging/flatpak/io.github.sawyer_greaves.Lectern.desktop /app/share/applications/io.github.sawyer_greaves.Lectern.desktop",
         "install -Dm644 packaging/flatpak/io.github.sawyer_greaves.Lectern.metainfo.xml /app/share/metainfo/io.github.sawyer_greaves.Lectern.metainfo.xml",
         "install -Dm644 assets/icons/candidates/podium-contrasting-edge.svg /app/share/icons/hicolor/scalable/apps/io.github.sawyer_greaves.Lectern.svg",

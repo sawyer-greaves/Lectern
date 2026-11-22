@@ -4,6 +4,13 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 
 ## Current authorization
 
+- On 2026-11-22 the user explicitly approved installing the completed local
+  Flatpak for their user account and running muted app-only sandbox checks,
+  including launcher/icon registration, display/shared IPC/DRI/PulseAudio
+  permissions. No network, blanket home/host grant, new downloads, sound-output,
+  camera or microphone tests. Preserve the development app; installed acceptance
+  remains required before Milestone 8 completion.
+
 - Milestones 0–7 and all preceding refinements are accepted as of 2026-11-21,
   including borderless rulers, thumbnail drag/menu actions and text/math alignment.
   Video objects passed all six manual tests and are accepted. Selected-object

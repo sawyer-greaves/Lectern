@@ -752,3 +752,13 @@ Keep existing defaults. Embed selected definitions; saved project definitions
 win identity collisions. New downloads/installations/integrations retain their
 manual approval requirements. Complete installed acceptance before Milestone 8
 acceptance; no public release/Flathub publication is authorized.
+
+
+## 40. Local Flatpak installation approved — 2026-11-22
+
+The user explicitly approved user-account installation of the completed local
+candidate and muted app-only sandbox checks using its reviewed display, shared
+IPC, DRI and PulseAudio permissions. No new downloads or blanket home/host grants;
+no sound-output/camera/microphone tests. Keep the native development app available.
+Record installed results separately and retain user acceptance as the completion
+gate; no public distribution is authorized.
