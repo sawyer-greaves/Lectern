@@ -47,7 +47,10 @@ pub(crate) async fn snapshot_after_frame(window: &adw::ApplicationWindow, filena
         match snapshot(window,filename) {
             Err(error) if error=="The window has no rendered content" => {
                 if attempt == 0 { window.present(); }
+                window.queue_allocate();
+                if let Some(content)=window.content(){content.queue_allocate();}
                 window.queue_draw();
+                if let Some(clock)=window.frame_clock(){clock.request_phase(gtk::gdk::FrameClockPhase::LAYOUT|gtk::gdk::FrameClockPhase::PAINT);}
                 glib::timeout_future(Duration::from_millis(100)).await;
             }
             result => return result,
@@ -1067,6 +1070,13 @@ pub fn run_figures(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc
         view.call_async_javascript_function_future(source,None,None,Some("lectern://app/figure-check")).await.map_err(|error|error.to_string())?;
         glib::timeout_future(Duration::from_millis(150)).await;Ok(())
     }
+    async fn eventually(controller:&crate::project_ui::ProjectWindow,source:&str)->Result<(),String>{
+        let mut last="Figure update did not arrive".to_string();
+        for _ in 0..60 {
+            match script(controller,source).await {Ok(())=>return Ok(()),Err(e)=>last=e}
+            glib::timeout_future(Duration::from_millis(100)).await;
+        }Err(last)
+    }
     fn image(color:u32,width:i32,height:i32,kind:&str) -> Result<Vec<u8>,String> {
         let pixbuf=gtk::gdk_pixbuf::Pixbuf::new(gtk::gdk_pixbuf::Colorspace::Rgb,kind=="png",8,width,height).ok_or("Cannot create test image")?;
         pixbuf.fill(color);pixbuf.save_to_bufferv(kind,&[]).map_err(|error|error.to_string())
@@ -1111,7 +1121,9 @@ pub fn run_figures(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc
                 if controller.deck_snapshot()!=original{return Err("Missing source edited deck".into());}
                 controller.set_figure_path(replacement.into(),true).await?;wait(&controller).await?;
                 let mut linked=controller.deck_snapshot();let e=linked.slides.last().and_then(|s|s.elements.last()).ok_or("Relinked object missing")?;
-                if e.id!=object_id || e.rect!=rect || revision(&controller).is_none(){return Err("Portal relink changed geometry or failed to load".into());}
+                let relinked_id=e.content.asset_ids()[0];
+                let loaded=controller.workspace.borrow().stage.figures.borrow().get(relinked_id).is_some_and(|v|v.image.is_some());
+                if e.id!=object_id || e.rect!=rect || !loaded{return Err("Portal relink changed geometry or failed to load".into());}
                 snapshot_after_frame(&controller.window,"portal-source-relinked").await?;
                 linked.title=format!("Portal watched project {}",lectern::model::new_id());
                 let saved=lectern::project::create_named(&crate::verification::directory().map_err(|e|e.to_string())?,&linked)?;
@@ -1146,20 +1158,24 @@ pub fn run_figures(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc
             // In-place overwrite, then atomic replacement, both with changed aspect ratio.
             std::fs::write(&source,image(0x26a269ff,40,80,"png")?).map_err(|error|error.to_string())?;
             glib::timeout_future(Duration::from_millis(1000)).await;wait(&controller).await?;
-            script(&controller,"if (document.querySelector('img.linked-figure')?.naturalWidth !== 40) throw new Error('In-place overwrite did not refresh'); return true;").await?;
+            eventually(&controller,"if (document.querySelector('img.linked-figure')?.naturalWidth !== 40) throw new Error('In-place overwrite did not refresh'); return true;").await?;
             let staged=parent.join("atomic.png");std::fs::write(&staged,image(0xc01c28ff,120,40,"png")?).map_err(|error|error.to_string())?;
             std::fs::rename(&staged,&source).map_err(|error|error.to_string())?;
             glib::timeout_future(Duration::from_millis(1000)).await;wait(&controller).await?;
-            script(&controller,"if (document.querySelector('img.linked-figure')?.naturalWidth !== 120) throw new Error('Atomic replacement did not refresh'); return true;").await?;
-            if controller.deck_snapshot()!=before || controller.figure_event_count()<=events { return Err("Figure refresh changed deck state or no native watch event arrived".into()); }
+            eventually(&controller,"if (document.querySelector('img.linked-figure')?.naturalWidth !== 120) throw new Error('Atomic replacement did not refresh'); return true;").await?;
+            if controller.deck_snapshot()!=before { return Err("Figure refresh changed deck state".into()); }
+            if controller.figure_event_count()<=events {
+                if lectern::portal::is_document_path(&crate::verification::directory().map_err(|e|e.to_string())?){eprintln!("Portal source refresh verified through periodic reconciliation (no native watch event)");}
+                else{return Err("No native watch event arrived".into());}
+            }
             if texture(&controller,0)?==first_thumb || texture(&controller,last)?==last_thumb { return Err("An off-slide figure thumbnail stayed stale".into()); }
             let held=parent.join("source-held.png");std::fs::rename(&source,&held).map_err(|error|error.to_string())?;
             glib::timeout_future(Duration::from_millis(1000)).await;wait(&controller).await?;
-            script(&controller,"if (!document.querySelector('.figure-placeholder')?.textContent.includes('missing')) throw new Error('Missing figure placeholder absent'); return true;").await?;
+            eventually(&controller,"if (!document.querySelector('.figure-placeholder')?.textContent.includes('missing')) throw new Error('Missing figure placeholder absent'); return true;").await?;
             if controller.deck_snapshot()!=before { return Err("Missing file changed saved geometry or links".into()); }
             std::fs::write(&source,b"incomplete PNG").map_err(|error|error.to_string())?;
             glib::timeout_future(Duration::from_millis(1000)).await;wait(&controller).await?;
-            script(&controller,"if (!document.querySelector('.figure-placeholder')?.textContent.includes('decode')) throw new Error('Invalid replacement did not remain recoverable'); return true;").await?;
+            eventually(&controller,"if (!document.querySelector('.figure-placeholder')?.textContent.includes('decode')) throw new Error('Invalid replacement did not remain recoverable'); return true;").await?;
             std::fs::rename(&held,&source).map_err(|error|error.to_string())?;
             glib::timeout_future(Duration::from_millis(1000)).await;wait(&controller).await?;
             controller.set_figure_path(jpeg,false).await?;wait(&controller).await?;

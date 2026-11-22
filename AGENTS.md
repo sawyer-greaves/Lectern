@@ -4,6 +4,12 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 
 ## Current authorization
 
+- On 2026-11-22 the user requested creating a GitHub release with the Flatpak
+  after finishing, or providing the upload walkthrough if access is unavailable.
+  GitHub release preparation/upload is authorized; prepare a 1.0.0-rc.1 candidate
+  while actual picker/manual acceptance remains pending. No separate CLI login,
+  force pushes, Flathub publication or unapproved downloads/integrations.
+
 - On 2026-11-22 the user explicitly approved installing the completed local
   Flatpak for their user account and running muted app-only sandbox checks,
   including launcher/icon registration, display/shared IPC/DRI/PulseAudio

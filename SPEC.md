@@ -762,3 +762,13 @@ IPC, DRI and PulseAudio permissions. No new downloads or blanket home/host grant
 no sound-output/camera/microphone tests. Keep the native development app available.
 Record installed results separately and retain user acceptance as the completion
 gate; no public distribution is authorized.
+
+
+## 41. GitHub release handoff — 2026-11-22
+
+The user requested a GitHub release containing the finished Flatpak, or exact
+upload instructions if access is unavailable. Prepare v1.0.0-rc.1 with matching
+source/dependency inputs, notices, checksums and install/acceptance instructions.
+A draft/prerelease accurately preserves outstanding manual picker acceptance;
+do not call Milestone 8 accepted or publish a final v1.0 before that acceptance.
+Use existing authorization only; no separate CLI login or Flathub publication.

@@ -239,3 +239,11 @@ explicitly released, including when another descriptor was inherited by a child.
 Current native and Flatpak builds therefore coordinate through portal aliases.
 Avoid editing one project concurrently in an older development build, which only
 uses flock, and the Flatpak. Revision checks and atomic writes remain in place.
+
+When Open grants only a project directory through the document portal, that root
+directory cannot itself be renamed. Rename and Save requests its containing
+folder through the normal folder picker. Lectern uses Documents.GetHostPaths on
+its own grants to verify that the selected parent is the original host parent,
+then checks the exact saved revision through that parent alias before renaming.
+Choosing an unrelated folder, cancelling, or detecting an external edit leaves
+the project unchanged. No blanket filesystem grant is required.

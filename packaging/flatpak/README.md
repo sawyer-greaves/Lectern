@@ -2,8 +2,9 @@
 
 The user accepted final app polish and requested private packaging on 2026-11-21.
 Offline building is now authorized. Installation/desktop integration and any new
-downloads require review of the concrete scope before proceeding. No public
-distribution or release publishing is authorized. Earlier preparation alone did
+downloads require review of the concrete scope before proceeding. The user subsequently requested a GitHub release handoff on 2026-11-22.
+Prepare a v1.0.0-rc.1 draft with binary, matching source and checksums while
+manual picker acceptance remains outstanding. No Flathub publication. Earlier preparation alone did
 not build or run the application.
 
 ## Approved decisions
@@ -168,11 +169,12 @@ notes privacy/navigation/Escape. Exercise actual portal grants after restart.
 Use the existing feature guides in `docs/` as the workflow checklist. Hardware
 display/audio/printer tests need their separately scoped authorization.
 
-After that acceptance and permission to distribute, create a private bundle:
+For the authorized GitHub draft/manual testing, create the RC bundle after
+installed checks. Publish a final v1.0 only after the outstanding acceptance:
 
 ```bash
 flatpak build-bundle .cache/flatpak/repo \
-  .cache/flatpak/Lectern-0.1.0-x86_64.flatpak \
+  .cache/flatpak/Lectern-1.0.0-rc.1-x86_64.flatpak \
   io.github.sawyer_greaves.Lectern stable
 ```
 
@@ -204,3 +206,17 @@ Rust getcwd can fail inside the document-portal mount even when explicit paths
 work. The developer helper `examples/portal-filesystem-check.rs` exercises the
 same project I/O through an explicit granted parent without WebKit. It retains
 uniquely named test projects; it does not grant access or replace picker testing.
+
+A project opened with only a root-directory grant needs its containing folder
+selected once during Rename and Save. The confirmation explains this additional
+picker; only the selected containing folder is granted. The app validates portal
+origin paths and exact saved revision before rebasing to that alias. Test wrong
+parent selection and cancellation as well as successful rename. Projects created
+under a previously granted parent use the existing direct rename path.
+
+
+Release inputs also retain the exact installed Rust standard-library copyright
+bundle, copied from the pinned SDK extension and checksummed in preparation.json.
+It is installed under /app/share/licenses/rust-standard-library. No download or
+host-wide license/config changes. Public source archives omit preparation.json
+(host-local paths) and use sanitized build metadata and relative checksums.

@@ -205,6 +205,13 @@ pub fn verify(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<std:
         }
         Err(format!("Template diagnostic did not settle: busy={} figures={} prepared={} stage={}",controller.is_busy(),controller.figures_busy(),controller.workspace.borrow().prepared.get(),controller.workspace.borrow().stage.is_ready()))
     }
+    async fn history_action(controller:&crate::project_ui::ProjectWindow,name:&str)->Result<(),String>{
+        for _ in 0..100 {
+            let action=controller.window.lookup_action(name).ok_or("History action missing")?;
+            if action.is_enabled(){action.activate(None);return wait(controller).await;}
+            adw::glib::timeout_future(std::time::Duration::from_millis(50)).await;
+        }Err(format!("History action {name} stayed disabled"))
+    }
     async fn dialog(controller: &crate::project_ui::ProjectWindow, button: gtk::Button) -> Result<adw::AlertDialog,String> {
         button.emit_clicked(); adw::glib::timeout_future(std::time::Duration::from_millis(200)).await;
         controller.window.visible_dialog().and_then(|dialog|dialog.downcast::<adw::AlertDialog>().ok()).ok_or("Template dialog missing".into())
@@ -263,9 +270,9 @@ pub fn verify(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<std:
                 let button=controller.workspace.borrow().inspector.palette.clone();let settings=dialog(&controller,button).await?;
                 widgets::<gtk::DropDown>(&settings)[0].set_selected(0);settings.emit_by_name::<()>("response", &[&"cancel"]);settings.close();wait(&controller).await?;
                 if controller.deck_snapshot()!=custom{return Err("Cancel changed design".into());}
-                controller.window.lookup_action("undo").unwrap().activate(None);wait(&controller).await?;
+                history_action(&controller,"undo").await?;
                 if controller.deck_snapshot().template.id!="academic"{return Err("Design undo failed".into());}
-                controller.window.lookup_action("redo").unwrap().activate(None);wait(&controller).await?;
+                history_action(&controller,"redo").await?;
                 let add_slide=controller.workspace.borrow().inspector.add_slide.clone();add_slide.emit_clicked();wait(&controller).await?;
                 controller.workspace.borrow().inspector.add.emit_clicked();wait(&controller).await?;
                 let with_new=controller.deck_snapshot();let e=with_new.slides.last().unwrap().elements.last().ok_or("New text missing")?;
@@ -290,9 +297,14 @@ pub fn verify(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<std:
                     let index=(0..model.n_items()).find(|i|model.item(*i).and_then(|o|o.downcast::<gtk::StringObject>().ok()).is_some_and(|o|o.string()==name)).ok_or("Missing bundled option")?;
                     choice.set_selected(index);settings.emit_by_name::<()>("response", &[&"apply"]);settings.close();wait(&controller).await?;
                     let after=controller.deck_snapshot();if after.slides!=before.slides{return Err("Bundled selection moved or restyled objects".into());}
-                    controller.window.lookup_action("undo").unwrap().activate(None);wait(&controller).await?;
-                    if controller.deck_snapshot()!=before{return Err("Bundled selection undo failed".into());}
-                    controller.window.lookup_action("redo").unwrap().activate(None);wait(&controller).await?;
+                    history_action(&controller,"undo").await?;
+                    if controller.deck_snapshot()!=before{
+                        let debug=crate::verification::directory().map_err(|e|e.to_string())?.join(format!(".cache/bundled-undo-{}",new_id()));std::fs::create_dir(&debug).map_err(|e|e.to_string())?;
+                        std::fs::write(debug.join("before.json"),serde_json::to_vec_pretty(&before).unwrap()).map_err(|e|e.to_string())?;
+                        std::fs::write(debug.join("after.json"),serde_json::to_vec_pretty(&controller.deck_snapshot()).unwrap()).map_err(|e|e.to_string())?;
+                        return Err(format!("Bundled selection undo failed: {}",debug.display()));
+                    }
+                    history_action(&controller,"redo").await?;
                     if controller.deck_snapshot()!=after{return Err("Bundled selection redo failed".into());}
                 }
                 let bundled=controller.deck_snapshot();let bundled_dir=dir.join("bundled-project");std::fs::create_dir(&bundled_dir).map_err(|e|e.to_string())?;lectern::project::save(&bundled_dir,&bundled,None)?;

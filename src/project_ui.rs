@@ -1019,16 +1019,29 @@ impl ProjectWindow {
                 io(move || project::replace_confirmed(&location, &candidate)).await?
             } else { io(move || project::create_named(&parent, &candidate)).await? }
         } else {
-            let previous = previous.clone().unwrap();
+            let mut previous = previous.clone().unwrap();
             let renaming = self.rename_folder.get() && previous.directory.file_name().is_none_or(|name| name != deck.title.as_str());
             if renaming {
                 let target = previous.directory.parent().ok_or("Use Save As to create a named project folder.")?.join(&deck.title);
+                let needs_parent=lectern::portal::needs_parent_access(&previous.directory);
+                let access_note=if needs_parent {"\n\nNext, choose the folder containing this project to allow the rename."} else {""};
                 let dialog = adw::AlertDialog::new(Some("Rename the project folder and save?"),
-                    Some(&format!("From: {}\nTo: {}\n\nThe folder and all its contents move together.", previous.directory.display(), target.display())));
+                    Some(&format!("From: {}\nTo: {}\n\nThe folder and all its contents move together.{}", previous.directory.display(), target.display(),access_note)));
                 dialog.add_responses(&[("cancel", "Cancel"), ("rename", "Rename and Save")]);
                 dialog.set_close_response("cancel");
                 dialog.set_default_response(Some("cancel"));
                 if dialog.choose_future(Some(&self.window)).await != "rename" { return Ok(false); }
+                if needs_parent {
+                    let picker=gtk::FileDialog::builder().title("Choose the folder containing this project")
+                        .accept_label("Allow Rename").modal(true).build();
+                    picker.set_initial_folder(Some(&gio::File::for_path(&previous.directory)));
+                    let parent=match picker.select_folder_future(Some(&self.window)).await {
+                        Ok(file)=>file.path().ok_or("Choose a local containing folder.")?,
+                        Err(e) if e.matches(gtk::DialogError::Dismissed)||e.matches(gtk::DialogError::Cancelled)=>return Ok(false),
+                        Err(e)=>return Err(e.to_string()),
+                    };
+                    previous=lectern::portal::through_parent(&previous,&parent).await?;
+                }
             }
             let candidate = deck.clone();
             io(move || if renaming { project::save_renamed(&previous, &candidate) }

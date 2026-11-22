@@ -116,6 +116,20 @@ def prepare():
     write_json(source / "crate-licenses.json", licenses)
     (source / "third-party-licenses.txt").write_text("\n".join(notices))
 
+    rust_location = Path(subprocess.check_output(
+        ["flatpak", "info", "--show-location", "org.freedesktop.Sdk.Extension.rust-stable//26.08"], text=True).strip())
+    rust_commit = subprocess.check_output(
+        ["flatpak", "info", "--show-commit", "org.freedesktop.Sdk.Extension.rust-stable//26.08"], text=True).strip()
+    if rust_location.name != rust_commit:
+        raise RuntimeError("Rust SDK deployment changed while preparing notices")
+    rust_notice = rust_location / "files/share/doc/rust/COPYRIGHT-library.html"
+    if rust_notice.is_symlink() or not rust_notice.is_file() or rust_notice.stat().st_size > 4 * 1024 * 1024:
+        raise RuntimeError("Missing or unexpected Rust standard-library copyright notice")
+    rust_notice_bytes = rust_notice.read_bytes()
+    target = source / "packaging/flatpak/licenses/rust-standard-library/COPYRIGHT-library.html"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(rust_notice_bytes)
+
     manifest = json.loads((PACKAGING / f"{APP_ID}.json").read_text())
     (output / "archives").mkdir()
     for record in archives:
@@ -137,6 +151,8 @@ def prepare():
     write_json(output / f"{APP_ID}.json", manifest)
     if input_files() != before:
         raise RuntimeError("Concurrent source changes detected; retain this incomplete snapshot and rerun")
+    if subprocess.check_output(["flatpak", "info", "--show-commit", "org.freedesktop.Sdk.Extension.rust-stable//26.08"], text=True).strip() != rust_commit:
+        raise RuntimeError("Rust SDK deployment changed during preparation")
     prepared = {str(p.relative_to(output)): digest(p.read_bytes())
                 for p in sorted(output.rglob("*")) if p.is_file()}
     write_json(output / "preparation.json", {
@@ -144,8 +160,9 @@ def prepare():
         "git_head": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
         "app_id": APP_ID, "source_inputs": before, "prepared_files": prepared,
         "sdk_commit": subprocess.check_output(["flatpak", "info", "--show-commit", "org.gnome.Sdk//51"], text=True).strip(),
-        "rust_commit": subprocess.check_output(["flatpak", "info", "--show-commit", "org.freedesktop.Sdk.Extension.rust-stable//26.08"], text=True).strip(),
+        "rust_commit": rust_commit,
         "runtime_commit": subprocess.check_output(["flatpak", "info", "--show-commit", "org.gnome.Platform//51"], text=True).strip(),
+        "rust_standard_library_notice_sha256": digest(rust_notice_bytes),
         "application_built": False, "application_tested": False})
     print(output)
     print(f"Prepared {len(licenses)} cached crates. No application build or tests executed.")

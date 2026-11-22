@@ -4,6 +4,15 @@ use lectern::{model::{Deck,new_id},project};
 use std::path::PathBuf;
 fn run()->Result<(),String>{
     let parent=PathBuf::from(std::env::args_os().nth(1).ok_or("Pass a disposable portal-granted parent directory")?);
+    if let Some(existing)=std::env::args_os().nth(2){
+        let previous=project::load(&PathBuf::from(existing))?;
+        let alias=adw::glib::MainContext::default().block_on(lectern::portal::through_parent(&previous.location,&parent))?;
+        let mut deck=previous.deck;deck.title.push_str(" renamed");
+        let saved=project::save_renamed(&alias,&deck)?;
+        if project::load(&saved.location.directory)?.deck!=deck{return Err("Granted-parent rename/reopen differs".into());}
+        println!("PORTAL PARENT RENAME CHECK PASSED: {}",saved.location.directory.display());return Ok(());
+    }
+
     println!("cwd: {:?}",std::env::current_dir());
     println!("parent: {}",parent.display());
     let mut deck=Deck::blank();deck.title=format!("Portal filesystem {}",new_id());

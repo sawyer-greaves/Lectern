@@ -4330,3 +4330,102 @@ The existing SDK contains /usr/bin/ccache (checked with flatpak build). The next
 build enables builder --ccache to retain compiler results inside project-local
 builder state. No host package/install/removal entry is introduced; existing
 .cache cleanup scope already covers it. Never run cleanup removal mode.
+
+PDF skill visual review: rendered all 5 installed export pages at 1280px using
+existing pdfinfo/pdftoppm; 960x540pt pages, 5 total, no PDF JavaScript. Inspected
+all five PNGs and installed milestone5 app capture. Captured UI shows no Slides
+heading, centered arrows, native header/central colors and selected-object card.
+The sample sum's lower limit and equation captions are cropped at their object
+bounds. Compared page 2 to the latest prior native export (22c83e18-19e2-4d18-
+9597-6c1013077e83): identical cropping. Record this existing sample-fit issue for
+acceptance; do not claim every sample is visually defect-free. Other reviewed
+figures/video posters/fonts/branding are present. Type 3 bounding-box warnings
+remain. Review files `.cache/flatpak/pdf-review/`, originals retained.
+
+Prepared host-controlled watch driver and a second read-only single-file grant
+for relinking; no folder/broad access to these source files. Host edits target
+only disposable copies under .cache/flatpak/file-only-k7lmxwro. Missing-source
+step preserves the original by rename. Driver waits for explicit app barriers,
+records inode/hash transitions and waits for the app's stable-geometry/save check.
+Execution pending final installed binary with the new diagnostic hooks.
+
+## 2026-11-22 — Opened-project parent grants and watcher assertion
+
+Normal SDK candidate 849370a1522b built/exported successfully and was installed
+from the existing local origin, same permissions. It includes project OFD locks,
+explicit diagnostic directories and host-watch hooks. The host-driven installed
+watch test observed both in-place overwrite and atomic replacement through the
+same read-only SINGLE-FILE grant, with unchanged deck geometry. Missing source
+was also detected. Relink assertion then failed because the diagnostic checked
+the OLD asset ID; RelinkFigure correctly creates a new link identity. Corrected
+the assertion to inspect the object's new asset ID, preserving object ID/rect.
+No production relink change. Original failed log retained; rerun pending.
+
+A separate disposable project folder exported ALONE with read/write access
+cannot be renamed at the portal root: exact `gio move --no-copy-fallback` failed
+Operation not permitted. It did not copy/delete or change the source. Host source
+is `.cache/flatpak/opened-project-4b1bb4me/Opened project`; paths/logs retained.
+This differs from creation under a granted parent, already passing the helper.
+
+Added src/portal.rs and the just-in-time containing-folder picker in Rename and
+Save for a root project grant. Root detection is narrowly scoped to document
+mounts; no additional dialog for normal/native or parent-granted locations.
+GetHostPaths is available to the installed sandbox (Documents portal version 5);
+Info is correctly rejected inside a sandbox and is NOT used. No extra bus policy
+or filesystem permissions. Resolve only own grant origins, verify exact host
+parent, then load the project through the new selected-parent alias and compare
+its exact saved revision before the existing atomic rename/save. Wrong selection,
+external edits and picker cancellation do not commit changes. Documented flow.
+
+`bash dev/cargo.sh test --locked`: 100 passed (two new portal path-validation
+checks); helper and native builds succeeded without warnings. Extended the
+filesystem helper to exercise the same asynchronous parent validation. Inside
+the installed sandbox, a wrong parent returned exit 1 / 'Choose the folder
+containing this project. Nothing was renamed.' Granting only the correct
+containing disposable folder and retrying passed rename/reopen:
+`/run/flatpak/doc/3bf9ae2/opened-project-4b1bb4me/Opened project renamed`.
+Logs portal-{wrong,correct}-parent.log and portal-parent-{tests,helper-build,build}.
+This tests actual grant validation and I/O; the interactive picker remains for
+user acceptance. UI uses the existing modal cancellation pattern.
+
+## 2026-11-22 — Release candidate preparation authorized
+
+The user requested continued work and, once finished, a GitHub release with the
+Flatpak or a walkthrough. Updated active authorization for GitHub release
+preparation; no separate CLI login, force push or Flathub publication. Candidate
+version is 1.0.0-rc.1 while interactive portal picker acceptance is outstanding.
+Plan draft/prerelease assets plus matching sources/notices/checksums. Final v1.0
+and Milestone 8 acceptance must not be claimed before that testing/acceptance.
+
+A `gh auth status` / release-list access check was rejected because automatic
+permission approval review did not finish before its deadline; the tool explicitly
+says this timeout is not a finding that the action is unsafe. No command result
+or GitHub authentication/publishing claim. Retry once later using only this
+repository's release listing; if unavailable, provide manual upload steps. No
+new CLI login attempted. Other local work continued.
+
+Explicit-root portal batch on 849370a1522b: presenter, isolated HTML with both
+cached libraries, export and Help/demo passed. Figures failed the fixed 1-second
+in-place refresh assertion; host-controlled single-file test already observed
+refresh through periodic reconciliation. Video failed native-window snapshot
+allocation while inactive. Customization failed an Undo assertion after Adwaita
+Dark. These are not counted as passes. Logs installed-*-portal.log and
+installed-explicit-portal-summary.log supersede the original cwd-failure logs;
+those initial errors are preserved in the earlier notes rather than claiming
+all original log files survived the repeat.
+
+Adjusted diagnostics only: bounded retries for nonmutating figure refresh
+assertions, explicit acceptance of periodic reconciliation on document mounts
+while retaining native event assertion elsewhere, wait for enabled Undo/Redo
+before activating them, and request owned GTK layout/paint frames before snapshot
+retry. Added failure deck snapshots for any remaining bundled Undo mismatch.
+Production figure rendering/history/geometry unchanged by these harness changes.
+The watcher relink assertion now follows the newly linked asset ID. Restored only
+the preserved disposable SVG by rename so the next watcher run can start.
+
+Release inventory review found Rust standard-library notices supplied by the
+already installed pinned SDK (COPYRIGHT-library.html, 1,512,520 bytes). Preparation
+now copies that exact notice into generated source/license inputs and records its
+SHA-256, checking SDK deployment stability. Existing recipe's license install
+includes it. No new source/library download or host installation. Documentation
+records this addition; this is retained notice inventory, not a legal audit.

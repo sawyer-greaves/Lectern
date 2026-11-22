@@ -19,7 +19,9 @@ The Flatpak recipe bundles Poppler and poppler-data with their upstream notices.
 Poppler's README explains its GPL requirements; poppler-data includes separate
 Adobe and GPL notices. The preparation workflow retains the complete archives
 and vendored crate notices. Rust crate license metadata is inventoried in the
-prepared inputs; GNOME runtime components retain their upstream licenses.
+prepared inputs; the installed Rust SDK standard-library copyright/license
+notices are also retained and installed. GNOME runtime components retain their
+upstream licenses.
 
 Before distributing any binary, retain its exact corresponding source,
 dependency sources, license notices and build instructions. The prepared local
