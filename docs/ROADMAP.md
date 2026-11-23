@@ -1,0 +1,135 @@
+# Lectern roadmap
+
+Updated 2026-11-22. Current released baseline: **1.0.1**.
+
+This is a proposed roadmap based on the user's evolving wishlist, including all
+23 requests from the two post-release planning lists. **Planning only: no feature
+implementation is authorized by this document.** Version numbers indicate a
+suggested sequence, not dates or release commitments. SPEC.md remains authoritative.
+
+## Recommended next release: 1.1 — Everyday editing polish
+
+Make the released editor more comfortable and dependable before changing its
+text model. These seven items form a focused release with visible benefits and
+mostly independent changes. Start with the drag-rendering investigation; if the
+intermittent issue remains unreproduced, record that and avoid speculative fixes.
+
+| ID | Work | Intended result |
+| --- | --- | --- |
+| R02 | Fix dragging visual tearing / bounding-box ghosting | Moving an object leaves no stale selection edges behind. Preserve smooth movement, geometry, cancellation and exact undo. |
+| R19 | Resize the reference-point selector with the inspector | The representative rectangle responds to available panel width, remains centered and keeps all nine points accessible. Changing reference still never moves an object. |
+| R20 | Reduce excess space to the right of the main slide | Balance the visible stage/ruler spacing against the left thumbnail-panel side. Check narrow/wide windows and pane resizing without shifting slide coordinates. |
+| R11 | Move video and HTML interaction controls away from the figure center | Put Preview/Interact in a consistent, discoverable edge or adjacent control area that does not cover the figure's important content. Preserve selection, explicit activation and presentation/export behavior. |
+| R15 | Give Save an optional dropdown containing Save As | Keep ordinary Save as the primary click; expose Save As through its dropdown and remove the duplicate Save As menu entry. Preserve keyboard shortcuts, unsaved-work prompts and portal handling. |
+| R08 | Add named theme colors to the color picker | Offer named theme roles alongside custom colors, using existing explicit role/override behavior. Never infer a role from a matching hex value; clarify inherited versus fixed color in the UI. |
+| R18 | Add screenshots to the README | Capture the actual finished app using a disposable, representative deck. Show editing and useful features without personal data; use repository images that render on GitHub. |
+
+Suggested order: reproduce/investigate R02, adjust responsive layout R19/R20,
+update controls R11/R15, add R08, then take R18 screenshots of the finished UI.
+No new document model is planned for 1.1. If a change proves to require a larger
+schema/editor redesign, rescope it explicitly rather than extending the release.
+
+Proposed completion checks: installed Flatpak pointer/keyboard editing and
+save/Save As/reopen through real pickers; theme inheritance/history; light/dark
+layout at multiple panel/window sizes; media preview and isolation; app-only
+captures. Preserve notes privacy and the accepted HTML/PDF pipeline. State what
+was actually reproduced or tested; user acceptance precedes release completion.
+
+## 1.2 — Unified rich text and equations
+
+Treat these nine requests as one coordinated editor milestone. The current
+saved model has separate Text and Math objects; unifying them affects source,
+styles, selection/caret mapping, clipboard, history and every render target.
+Building separate temporary editors first would duplicate that work.
+
+| ID | Work | Intended result |
+| --- | --- | --- |
+| R13 | Combine equation and text into one improved text object | One user-facing rich text object supports prose, code and mathematics, including the same optional background/panel styling currently available for equations. |
+| R01 | Edit equations directly on the slide | Edit equation source in place within the new object, keeping offline KaTeX, deck macros and useful error recovery. |
+| R14 | Support multi-line equations in rich text objects | Support authored multi-line mathematics and alignment within the supported KaTeX feature set; preserve intentional line breaks and layout in exports. |
+| R10 | Add a math formatting button beside Bold and Code | Provide a discoverable math action in the shared text-formatting controls, with defined selection and caret behavior. |
+| R12 | Support multi-line code blocks | Preserve line breaks, whitespace and code styling in editing, thumbnails and HTML/PDF. No code execution is implied. |
+| R09 | Add a monospace font picker for code blocks | Choose code typography independently of prose fonts; define inheritance/override scope before implementation and preserve offline export font handling. |
+| R21 | Allow nested bullets | Support multiple list levels consistently in source, direct editing, copy/paste and exports. |
+| R22 | Allow Tab while editing text on the slide | Insert tabs/indentation as appropriate for prose, code and lists. Define Tab/Shift+Tab behavior and an accessible way to leave the editor without a keyboard trap. |
+| R23 | Remove the buttons below a text object | Remove the floating Left/Center/Right, Done and Exit buttons after their alignment and finish/cancel functions have clear native controls/keyboard equivalents. Coordinate the replacement with the math-formatting button. |
+
+Suggested internal stages: design the structured source/style representation and
+compatibility rules; implement the common read-only renderer; add in-place editing
+and formatting; then complete code/list/Tab handling and remove the old floating
+controls. Split into reviewable changes without shipping two competing new text
+models. Scope can be split into smaller releases after the design is reviewed.
+
+Read old Text and Math objects without dropping captions, backgrounds, font/color
+overrides, geometry or macros. Decide whether migration occurs only on Save or
+through an explicit conversion, and use versioned validation. Older builds should
+reject unsupported new saves usefully. Test caret entry into inline math,
+active-span syntax, undo grouping, cancellation, clipboard, restart and identical
+editor/thumbnail/HTML/PDF rendering before replacing the accepted workflow.
+
+## 1.3 — Canvas placement and alignment
+
+| ID | Work | Intended result |
+| --- | --- | --- |
+| R16 | Allow objects outside the slide | Support negative/partially off-slide coordinates and a way to select/recover fully off-slide objects. Keep dimensions and coordinate ranges bounded. |
+| R03 | Optional snapping using other objects and the selected reference point | Align against other objects and useful slide guides using the active reference point; provide visible feedback, on/off control and a temporary bypass. |
+
+Implement and validate off-slide placement/recovery first, then snapping on the
+same coordinate system. Changing the reference or enabling snapping must not move
+existing objects. Keep inspector values, drag/resize, proportional sizing,
+clipboard, persistence and history consistent. Thumbnails and exports show only
+the slide area; editor pasteboard/guides remain editor-only. This requires a
+reviewed geometry/schema policy; it does not relax v1.0.1 bounds retroactively.
+
+## 1.4 — Portable projects and assets
+
+| ID | Work | Intended result |
+| --- | --- | --- |
+| R05 | Unlink an asset into a project-owned copy | Explicitly copy the validated asset into the project and stop following the external original. Preserve the original file, object identity and geometry. |
+| R04 | Export a ZIP with packaged assets | Share a portable archive whose required media does not depend on original paths or document-portal grants. |
+
+Build the asset-collection/ownership operation before ZIP packaging so both use
+one path/identity policy. Confirm whether the ZIP is an editable Lectern project,
+an exported presentation with assets, or two explicitly named options; the
+original request does not settle that distinction. Define behavior for unsaved
+projects, missing sources, name collisions, shared assets, Save As and history.
+Include video and both HTML/companion sources where required. Check portability
+after originals become unavailable. Never silently unlink live sources, delete
+originals or add blanket filesystem permissions to collect media.
+
+## 1.5 — Visual design authoring
+
+| ID | Work | Intended result |
+| --- | --- | --- |
+| R07 | GUI theme/palette editor and maker | Author named colors and text defaults using the validated theme model and explicit inheritance. |
+| R06 | GUI template editor and maker | Author reusable layouts, default object sizes and derived branding components visually. |
+
+Build the theme editor first: it can reuse the named-color picker and is a
+smaller authoring surface. Follow with layout/branding previews for templates.
+Retain JSON import/export and portable embedded definitions. Themes, templates
+and presentation content remain separate; applying a template must not silently
+move/resize existing objects. Shared logos, numbering and roadmaps stay derived.
+
+## 1.6 — Basic presentation animation
+
+| ID | Work | Intended result |
+| --- | --- | --- |
+| R17 | Very basic animation support | Add a small, predictable presentation-animation feature set. |
+
+Review a deliberately narrow proposal before implementation, such as click-to-
+reveal objects with an optional simple fade. These are suggestions, not an
+approved effect list. Decide whether slide transitions are also wanted. Define
+step navigation/backtracking, media interaction, presenter/next preview, timer
+behavior, reduced motion and static PDF output. Use one deterministic sequence
+for native presenting and HTML export; do not introduce a general timeline or
+executable animation expressions without a new scope decision.
+
+## Planning boundaries
+
+Every requested item has an ID and a proposed home above; numbering preserves the
+combined wishlist order, not priority. The first list is recorded in SPEC.md
+section 45; the additional requests and sequencing decision are in section 46.
+Earlier unrelated future ideas are retained in SPEC.md and are not silently added
+to these releases. No dates, effort estimates, new dependencies, installations or
+desktop integrations are promised. Review and authorize each implementation scope
+when work resumes; documentation of a roadmap is not implementation approval.

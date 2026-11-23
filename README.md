@@ -28,3 +28,6 @@ Read the [user guide](docs/HELP.md), [presenter guide](docs/PRESENTER.md), or
 [theme and template authoring guide](docs/CUSTOMIZATION.md).
 
 See [interactive HTML figures](docs/INTERACTIVE_HTML.md) for Plotly/mpld3 preparation.
+
+See the [future release roadmap](docs/ROADMAP.md) for proposed priorities and
+planned features. It describes future work, not capabilities in the current release.

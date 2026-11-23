@@ -4631,3 +4631,24 @@ Only SPEC.md and NOTES.md changed. No application code, builds, installations
 or release artifacts changed. Reviewed the documentation diff: all eight requests
 are present. `git diff --check` passed. No runtime tests run for this notes-only
 update.
+
+## 2026-11-22 — Consolidated future release roadmap, planning only
+
+User added fifteen future requests and explicitly asked for a roadmap and a
+recommendation for the next version. Added SPEC.md section 46 and docs/ROADMAP.md,
+linked from README.md. Preserved the earlier eight requests; all 23 have stable
+IDs, proposed release grouping and design/acceptance considerations.
+
+Recommend 1.1 for everyday editing polish (drag ghosting, responsive selector/
+spacing, media controls, Save dropdown, named colors, README screenshots). Group
+the nine related rich-text/math requests into 1.2 to avoid duplicate editor work;
+then off-slide placement/snapping, owned assets/ZIP, GUI theme/template authoring,
+and limited animation in separate proposed releases. Version numbers/order are
+recommendations, not dates or implementation approval. ZIP contents, animation
+effects and rich-text migration require later design review. No feature code,
+new screenshots, dependencies, builds, installations or release artifacts changed.
+
+Validation observed: reviewed the complete request mapping; a local check
+confirmed R01–R23 each appear exactly once as roadmap work items and the new
+README/SPEC links resolve. `git diff --check` passed. No runtime tests run for
+this documentation-only change.

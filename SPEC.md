@@ -836,3 +836,54 @@ No release number, implementation order or detailed design is assigned.
 Keep themes, templates and slide content separate. Future design work should
 clarify ZIP packaging and project-owned asset semantics before implementation;
 the accepted v1.0.1 application and published artifacts remain unchanged.
+
+
+## 46. Expanded wishlist and proposed release roadmap — 2026-11-22
+
+The user requested fifteen more future-work items and asked which requests make
+sense for the next version. This authorizes **documentation and prioritization
+only**, not implementation. The consolidated [roadmap](docs/ROADMAP.md) maps all
+23 requests (section 45 plus this list) to stable IDs and proposed releases.
+Version labels are recommendations without dates or release commitments.
+
+Additional requests:
+
+- R09: a monospace font picker for code blocks.
+- R10: a math formatting button next to Bold and Code.
+- R11: move video Preview and HTML Interact away from the center of the figure.
+- R12: multi-line code blocks.
+- R13: combine equations and text into one improved rich text object, with the
+  same optional background as equations.
+- R14: multi-line equations in the unified rich text object.
+- R15: keep primary Save with an optional Save As dropdown; remove Save As from
+  the three-line menu.
+- R16: allow objects outside the slide.
+- R17: very basic animation support.
+- R18: screenshots in the README.
+- R19: make the reference-point selector rectangle resize with the inspector.
+- R20: reduce extra right-hand padding around the main slide for spacing
+  consistent with the left ruler/thumbnail-panel side.
+- R21: nested bullets.
+- R22: Tab/indentation while editing text on the slide.
+- R23: remove the Left/Center/Right, Done and Exit buttons below a text object,
+  retaining their functionality through appropriate replacement controls.
+
+Recommended next release: **1.1 — everyday editing polish**. Address drag
+ghosting (R02), responsive reference selector and slide spacing (R19/R20), media
+action placement (R11), Save dropdown (R15), named theme colors (R08), and README
+screenshots (R18). These improve the existing editor without requiring the
+unified text model. Investigate the intermittent drag bug before selecting a fix.
+
+Proposed later order: **1.2** unified rich text/math, multi-line equations/code,
+code-font picker, math action, nested bullets, Tab and replacement of the floating
+text buttons (R01/R09/R10/R12/R13/R14/R21/R22/R23); **1.3** off-slide geometry
+followed by reference-aware snapping (R16/R03); **1.4** project-owned asset copies
+followed by portable ZIP packaging (R05/R04); **1.5** GUI theme editor then GUI
+template editor (R07/R06); **1.6** a deliberately limited animation feature (R17).
+
+The roadmap describes dependencies, compatibility questions and proposed checks.
+Rich text needs reviewed migration of legacy Text/Math source, captions, styling
+and geometry; off-slide placement needs bounded coordinates and recovery; ZIP
+contents and animation scope remain design decisions. Section 45's original
+no-assigned-release status is superseded by this proposed sequencing, while its
+no-implementation boundary remains. v1.0.1 and published artifacts are unchanged.
