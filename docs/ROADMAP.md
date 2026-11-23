@@ -3,7 +3,7 @@
 Updated 2026-11-22. Current released baseline: **1.0.1**.
 
 This is a proposed roadmap based on the user's evolving wishlist, including all
-23 requests from the two post-release planning lists. **Planning only: no feature
+24 requests from the post-release planning lists. **Planning only: no feature
 implementation is authorized by this document.** Version numbers indicate a
 suggested sequence, not dates or release commitments. SPEC.md remains authoritative.
 
@@ -81,7 +81,21 @@ clipboard, persistence and history consistent. Thumbnails and exports show only
 the slide area; editor pasteboard/guides remain editor-only. This requires a
 reviewed geometry/schema policy; it does not relax v1.0.1 bounds retroactively.
 
-## 1.4 — Portable projects and assets
+## 1.4 — Basic presentation animation
+
+| ID | Work | Intended result |
+| --- | --- | --- |
+| R17 | Very basic animation support | Add a small, predictable presentation-animation feature set. |
+
+Review a deliberately narrow proposal before implementation, such as click-to-
+reveal objects with an optional simple fade. These are suggestions, not an
+approved effect list. Decide whether slide transitions are also wanted. Define
+step navigation/backtracking, media interaction, presenter/next preview, timer
+behavior, reduced motion and static PDF output. Use one deterministic sequence
+for native presenting and HTML export; do not introduce a general timeline or
+executable animation expressions without a new scope decision.
+
+## 1.5 — Portable projects and assets
 
 | ID | Work | Intended result |
 | --- | --- | --- |
@@ -97,7 +111,7 @@ Include video and both HTML/companion sources where required. Check portability
 after originals become unavailable. Never silently unlink live sources, delete
 originals or add blanket filesystem permissions to collect media.
 
-## 1.5 — Visual design authoring
+## 1.6 — Visual design authoring
 
 | ID | Work | Intended result |
 | --- | --- | --- |
@@ -110,25 +124,33 @@ Retain JSON import/export and portable embedded definitions. Themes, templates
 and presentation content remain separate; applying a template must not silently
 move/resize existing objects. Shared logos, numbering and roadmaps stay derived.
 
-## 1.6 — Basic presentation animation
+## 1.7 — BibTeX citations
 
 | ID | Work | Intended result |
 | --- | --- | --- |
-| R17 | Very basic animation support | Add a small, predictable presentation-animation feature set. |
+| R24 | Import/link a BibTeX file and easily insert citations | Select a local `.bib` file, find an entry and insert its citation into the presentation without manually retyping bibliographic information. |
 
-Review a deliberately narrow proposal before implementation, such as click-to-
-reveal objects with an optional simple fade. These are suggestions, not an
-approved effect list. Decide whether slide transitions are also wanted. Define
-step navigation/backtracking, media interaction, presenter/next preview, timer
-behavior, reduced motion and static PDF output. Use one deterministic sequence
-for native presenting and HTML export; do not introduce a general timeline or
-executable animation expressions without a new scope decision.
+This is the last currently requested roadmap feature. Keep the default workflow
+local/offline: “upload” means choosing a file in the app, not sending it to a
+cloud service. Define imported versus live-linked bibliography behavior, saved
+metadata and missing/replaced-source recovery before implementation. Use bounded
+data parsing, stable citation keys and useful duplicate/unknown-key errors; never
+execute BibTeX/LaTeX commands from a file. Plan durable reopen and portable project
+behavior using the earlier asset work, and citation insertion using the unified
+rich text model. Resolve citation styling (for example author–year or numbered),
+refresh behavior and whether/how a bibliography is generated during design.
+Preserve citations consistently in editor, presenter, thumbnails and offline
+HTML/PDF; specific citation styles or a full bibliography engine are not yet
+committed scope. No automatic online lookup or new dependency is authorized.
 
 ## Planning boundaries
 
 Every requested item has an ID and a proposed home above; numbering preserves the
 combined wishlist order, not priority. The first list is recorded in SPEC.md
 section 45; the additional requests and sequencing decision are in section 46.
+Section 47 adds BibTeX citations and moves animations before asset portability.
+The [1.1 implementation handoff](HANDOFF_1_1.md) is the ready-to-use prompt for
+resuming work on the seven-item next-release scope in a new chat.
 Earlier unrelated future ideas are retained in SPEC.md and are not silently added
 to these releases. No dates, effort estimates, new dependencies, installations or
 desktop integrations are promised. Review and authorize each implementation scope

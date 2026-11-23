@@ -4652,3 +4652,25 @@ Validation observed: reviewed the complete request mapping; a local check
 confirmed R01–R23 each appear exactly once as roadmap work items and the new
 README/SPEC links resolve. `git diff --check` passed. No runtime tests run for
 this documentation-only change.
+
+## 2026-11-22 — Citation roadmap and version 1.1 handoff
+
+User added local BibTeX import/link and easy citation insertion as the last
+currently requested roadmap feature (R24), and moved animation between canvas
+work and asset portability. Updated docs/ROADMAP.md: 1.4 animation, 1.5 portable
+assets/ZIP, 1.6 visual design editors, 1.7 BibTeX citations. 1.1/1.2/1.3 scopes
+and the existing request IDs are unchanged. SPEC section 47 records the change.
+Citation styling/link/refresh/bibliography semantics remain future design work;
+no parser/dependency download, network lookup or citation implementation now.
+
+Prepared docs/HANDOFF_1_1.md as a ready-to-paste new-chat prompt for the seven
+1.1 requests, including authorization/scope, source/release baseline, read list,
+accepted behavior, isolation, commands, verification and manual acceptance gate.
+No new chat created and no 1.1 implementation, build/install or release performed.
+This prompt directs future work only when invoked by the user in the new chat.
+
+Validation observed: reviewed roadmap ordering and handoff consistency. A local
+check confirmed all 24 IDs occur exactly once as work items, releases are ordered
+1.1–1.7 with animation/citations in their requested positions, the handoff has
+exactly the seven 1.1 items and referenced files/new links exist.
+`git diff --check` passed. No runtime tests run for documentation-only changes.

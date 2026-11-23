@@ -877,9 +877,10 @@ unified text model. Investigate the intermittent drag bug before selecting a fix
 Proposed later order: **1.2** unified rich text/math, multi-line equations/code,
 code-font picker, math action, nested bullets, Tab and replacement of the floating
 text buttons (R01/R09/R10/R12/R13/R14/R21/R22/R23); **1.3** off-slide geometry
-followed by reference-aware snapping (R16/R03); **1.4** project-owned asset copies
-followed by portable ZIP packaging (R05/R04); **1.5** GUI theme editor then GUI
-template editor (R07/R06); **1.6** a deliberately limited animation feature (R17).
+followed by reference-aware snapping (R16/R03). The later sequence was revised
+in section 47: **1.4** basic animation (R17), **1.5** project-owned assets/ZIP
+(R05/R04), **1.6** GUI theme/template editors (R07/R06), **1.7** BibTeX citations
+(R24).
 
 The roadmap describes dependencies, compatibility questions and proposed checks.
 Rich text needs reviewed migration of legacy Text/Math source, captions, styling
@@ -887,3 +888,27 @@ and geometry; off-slide placement needs bounded coordinates and recovery; ZIP
 contents and animation scope remain design decisions. Section 45's original
 no-assigned-release status is superseded by this proposed sequencing, while its
 no-implementation boundary remains. v1.0.1 and published artifacts are unchanged.
+
+
+## 47. BibTeX, animation priority and 1.1 handoff — 2026-11-22
+
+The user added **R24: import/link a BibTeX file and easily insert citations**,
+as the final currently requested feature. Record this as planned 1.7 work, after
+visual design authoring; local/offline bibliography selection and citation
+insertion are the core intent. Citation style, live-link/import semantics,
+refresh and bibliography generation remain design decisions. No citation
+implementation, remote lookup or parser dependency download is authorized now.
+
+The user explicitly moved basic animation between canvas work and portable
+projects. Current proposed sequence: **1.1** everyday editing polish; **1.2**
+unified rich text/math; **1.3** off-slide placement/snapping; **1.4** basic
+animation; **1.5** project-owned assets/ZIP; **1.6** GUI theme/template editors;
+**1.7** BibTeX citations. docs/ROADMAP.md now covers all 24 requests exactly once.
+
+The user requested a handoff prompt for a new chat to begin implementing 1.1.
+[docs/HANDOFF_1_1.md](docs/HANDOFF_1_1.md) supplies that prompt, limited to the
+seven 1.1 requests R02/R19/R20/R11/R15/R08/R18. This chat changes documentation
+only; the new chat should implement that scope when the user invokes the handoff.
+Future versions remain planning only. Preserve accepted behavior, user assets,
+normal Git checkpoints and existing isolation/approval limits. The handoff stops
+for user testing before replacing the accepted installed app or publishing 1.1.
