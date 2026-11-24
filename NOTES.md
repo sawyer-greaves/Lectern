@@ -4908,3 +4908,9 @@ README screenshot checkpoint follows separately. Reviewed PNG SHA256 values:
 - editor-1.1-dark.png: 248d5996ce87562e9cb9908f15252983c85d32b1fc87fdeb2bbd2658eda6222d
 Modified documentation links and `git diff --check` passed. Normal push to the
 existing origin/main is authorized and next; no release publication or install.
+
+Normal `git push origin main` succeeded: eef2bae..60c8507, containing source
+checkpoint c478bf3 and README checkpoint 60c8507. Observed HEAD and origin/main
+both at 60c85078463089b306bb07d940b3fc6794164237, with a clean working tree.
+This final notes-only checkpoint records that observed push; implementation is
+ready for the documented user tests, with rendering observations still open.
