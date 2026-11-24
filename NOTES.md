@@ -5412,3 +5412,12 @@ presentation hardware remain user acceptance; synthetic checks do not establish
 those. On failure retain the disposable project/log, report the failed step and
 use existing offline tools to diagnose; no downloads or permission expansion.
 No 1.4 installation, Flatpak build/tag/publication or later-roadmap work occurred.
+
+Checkpoint: committed validated implementation as 9fd4186. When collecting the
+long-running tool session afterward, the execution wrapper returned 143 despite
+the saved script summary explicitly recording exit 0 for all seven child runs,
+zero failed native runs, and the unchanged final executable hash. Keep that
+wrapper result distinct from the observed per-application statuses; do not call
+the wrapper itself an exit-0 run. Earlier standalone dark-appearance and light-
+canvas wrappers also returned 0. No native assertion failure is reported or
+suppressed; no shutdown workaround, install or permission change was introduced.
