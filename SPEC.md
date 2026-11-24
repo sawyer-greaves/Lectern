@@ -990,3 +990,13 @@ state transient, validated order in the model, shared native/HTML navigation,
 static PDF final state, private notes and explicit media interaction. The handoff
 should define a minimal ordered-reveal workflow and stop for testing; no later
 roadmap features or automatic next release/install authorization is implied.
+
+
+Observed completion: v1.3.0 published Latest at source
+26659ddfae791015b015cb9c8d564a58f6730b2c, with six hash-verified assets and exact
+matching source/dependency archive. Installed Flatpak is 1.3.0, commit
+5e8e8edb7028f648e475388e13197c1a39392eaf010e344d192ae53c01c9d89d; permissions
+unchanged. All 104 Rust/20 JS cases, native canvas/rich-text and installed
+startup/rich-text/canvas/export checks passed as recorded in NOTES. Physical
+picker/hardware checks were not repeated. The 1.4 handoff is prepared; no 1.4
+code has begun. Keep prior releases/tags and the development app.

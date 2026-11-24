@@ -5183,3 +5183,85 @@ Stable native build v13-stable-native-build.log passed warning-free (33.54s).
 Created source commit e9f6385 with 1.3.0 metadata and installed capture fallback.
 All changed guide links and git diff --check passed. Native rich-text regression
 is running; release preparation/installed checks remain pending below.
+
+Normal push succeeded: 27ce9c3..26659dd on origin/main, exact prepared source
+26659ddfae791015b015cb9c8d564a58f6730b2c. Stable native rich-text regression
+v13-stable-rich-text.log PASSED (output .cache/v12-rich-aee5150e-c3bd-4410-bf7f-b60e20cac046).
+Offline preparation 33c11ddd4296 retained 77 cached crates; --check passed.
+Prepared revision, unchanged finish-args versus 1.0.1, exact selected icon and
+AppStream [1.3.0, 1.0.1] history were verified before SDK build. Builder command
+uses --sandbox --ccache --disable-rofiles-fuse --disable-download --jobs=2 and
+existing project-local state/repo, new build-33c11ddd4296. Build log retained.
+
+
+Offline SDK build 33c11ddd4296 PASSED. Export commit:
+5e8e8edb7028f648e475388e13197c1a39392eaf010e344d192ae53c01c9d89d.
+Rust release compilation completed in 3m25s. Poppler emitted two existing
+GCC unknown-pragma warnings for clang diagnostics; no Rust build failure.
+Initial embedded-resource verification searched builder-state for the temporary
+archive, which Builder had pruned. That search failed without an icon mismatch;
+corrected the check by extracting the embedded GVariant resource from the
+packaged binary and using gresource extract. Both embedded and launcher SVGs
+match exact user bytes. AppStream is 1.3.0 with 1.0.1 history preserved; packaged
+Context matches the previously installed sandbox byte-for-property.
+
+`flatpak build-bundle` succeeded. Bundle SHA256:
+414310f6d98540ddb27fd1fc295ff7eae028db1966f1d8761e927e8e77fa6ce4.
+Actual-bundle `flatpak install --user --reinstall --no-deps --no-related -y`
+succeeded without downloads. `flatpak info --user` observes version 1.3.0 and
+exact export commit, parent 22182b19…7cdc. Compared installed executable and
+launcher icon bytes with SDK outputs; exact match and unchanged sandbox Context.
+No user project/data, development executable, old release/tag or permission
+was removed or replaced outside the explicitly requested app update.
+
+Installed STARTUP, rich-text 1.2 and canvas/ruler 1.3 suites ALL PASSED, exit 0,
+summary .cache/v13-installed-summary.log. Each used a unique app-private working
+directory verification-v130-0d6e8d90732b-{startup,rich-text,canvas}, no host file
+grants, muted generated data, G_DEBUG=fatal-criticals. GTK capture fallback worked
+without repository/Python access. Reviewed installed native-editing-toolbar.png
+and pasteboard.png: complete paper/content, native controls, aligned labels and
+clear projection gaps. Rich-text emitted a nonfatal child socket Broken pipe
+warning; no failed assertion or critical. Save/reopen/fresh-process, history,
+geometry/ref/snap/cancel/Alt, crop/thumbnail, HTML/PDF and focus clipping passed.
+Existing actual-picker/hardware acceptance was not repeated or claimed here.
+
+Matching source archive helper PASSED exact source/vendor/archive file hashes
+and rejected links/private preparation metadata. dist/v1.3.0 retains the six
+release assets including sanitized BUILD-INFO, install guide, release notes,
+source and bundle. An initial checksum-command invocation used the release
+subdirectory plus root-relative paths, failing before editing any asset; reran
+with local paths. All five SHA256SUMS entries then passed. GitHub draft/upload,
+remote digest verification and publication follow below.
+
+
+## 2026-11-23 — v1.3.0 installed and published; handoff complete
+
+Initial `gh release create` was NOT executed: automatic approval review failed
+because the workspace owner spend cap was reached. This was a review failure,
+not a determination that the upload was unsafe. The user then said to continue.
+Retried through the same require_escalated approval process, without bypassing
+the gate. Release view confirmed no existing v1.3.0 before the retry. Local
+checksum recheck initially used root cwd with relative checksum entries; the
+correct release-directory invocation then passed all five entries again.
+
+Draft creation/upload succeeded at exact source
+26659ddfae791015b015cb9c8d564a58f6730b2c, six explicit assets from dist/v1.3.0.
+An early tags API lookup returned 404 while the draft/upload was incomplete;
+after creation completed, read the releases API and verified draft status,
+source revision, all asset names/sizes/uploaded state and every GitHub SHA256
+digest against local bytes. Existing v1.0.0/v1.0.1 releases were retained.
+
+`gh release edit v1.3.0 --draft=false --prerelease=false --latest` succeeded.
+Latest API confirms public non-draft/non-prerelease v1.3.0 with all six assets:
+https://github.com/sawyer-greaves/Lectern/releases/tag/v1.3.0
+Remote tag verification matches the exact source revision above. Installed
+1.3.0 remains commit 5e8e8edb7028f648e475388e13197c1a39392eaf010e344d192ae53c01c9d89d,
+with the verified bundle hash and unchanged sandbox recorded above. Native
+app/development checkout and prior release artifacts are retained.
+
+The requested docs/HANDOFF_1_4.md is committed/pushed with the release source.
+It limits 1.4 to ordered whole-object appearances, no other animation effects,
+no backward-compatibility requirement, and no automatic 1.4 release/install.
+No 1.4 code was implemented. 1.3 implementation, ruler correction, current
+Flatpak installation, verified GitHub publication and handoff request are done.
+Final notes-only checkpoint/push records these observed outcomes.

@@ -4,6 +4,14 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 
 ## Current authorization
 
+- v1.3.0 is now published as Latest and installed for the user, source tag
+  26659ddfae791015b015cb9c8d564a58f6730b2c, Flatpak commit
+  5e8e8edb7028f648e475388e13197c1a39392eaf010e344d192ae53c01c9d89d.
+  104 Rust/20 JS tests and recorded native/installed checks passed. Sandbox
+  unchanged. Current next-work prompt: docs/HANDOFF_1_4.md, ordered whole-object
+  appearances only; compatibility optional. Start 1.4 only on invocation;
+  release/install authorization above was for 1.3, not automatic future releases.
+
 - On 2026-11-23 the user explicitly authorized finishing/pushing 1.3, publishing
   its GitHub release and installing the exact current Flatpak, superseding the
   earlier no-install boundary. Use existing offline build inputs, unchanged
