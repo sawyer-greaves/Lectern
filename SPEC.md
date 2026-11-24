@@ -933,3 +933,15 @@ continuing. Preserve its exact new bytes for 1.1 development, SHA256
 65aebd9455236f0f3cfed1f9635ca12522fdb06f3a875a0ccfb1c008fa3c6a74.
 This supersedes the handoff's historical icon hash for the working checkout;
 accepted installed/published 1.0.1 and alternative icon assets remain unchanged.
+
+## 49. 1.1 accepted and 1.2 authorized — 2026-11-23
+
+The user reported everything looks good, requested Save use the same visible
+button surface as inspector buttons, and explicitly authorized starting 1.2.
+No Flatpak installation is needed. Continue native/offline development and normal
+Git checkpoints/pushes; no new dependencies/integrations or release publication.
+The nine 1.2 roadmap requests are authorized. Backward compatibility with older
+presentations is explicitly optional: this remains active development, not a
+production-use format. Do not spend effort on legacy migrations at the expense
+of the new rich text model/editor. Keep original files safe and schema validation
+explicit. Preserve the current user icon bytes and independent nontext features.

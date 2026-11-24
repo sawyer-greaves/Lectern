@@ -1,15 +1,12 @@
 # Lectern roadmap
 
-Updated 2026-11-22. Current released baseline: **1.0.1**.
-The user has invoked the [1.1 handoff](HANDOFF_1_1.md); that scope is now in
-development. See [1.1 acceptance](ACCEPTANCE_1_1.md). Later releases remain planning only.
+Updated 2026-11-23. Current released baseline: **1.0.1**. The user accepted
+1.1 and authorized 1.2 development; no Flatpak installation is requested.
+See [rich text development and checks](RICH_TEXT.md). R02 drag ghosting remains
+unreproduced. Later releases remain planning only. SPEC.md is authoritative;
+the roadmap itself does not authorize additional work or release publication.
 
-This is a proposed roadmap based on the user's evolving wishlist, including all
-24 requests from the post-release planning lists. **Planning only: no feature
-implementation is authorized by this document.** Version numbers indicate a
-suggested sequence, not dates or release commitments. SPEC.md remains authoritative.
-
-## Recommended next release: 1.1 — Everyday editing polish
+## Accepted development scope: 1.1 — Everyday editing polish
 
   Make the released editor more comfortable and dependable before changing its
 text model. These seven items form a focused release with visible benefits and
@@ -62,12 +59,13 @@ and formatting; then complete code/list/Tab handling and remove the old floating
 controls. Split into reviewable changes without shipping two competing new text
 models. Scope can be split into smaller releases after the design is reviewed.
 
-Read old Text and Math objects without dropping captions, backgrounds, font/color
-overrides, geometry or macros. Decide whether migration occurs only on Save or
-through an explicit conversion, and use versioned validation. Older builds should
-reject unsupported new saves usefully. Test caret entry into inline math,
-active-span syntax, undo grouping, cancellation, clipboard, restart and identical
-editor/thumbnail/HTML/PDF rendering before replacing the accepted workflow.
+The user explicitly waived backward compatibility on 2026-11-23: old presentation
+migration is not a 1.2 requirement. This is active development, not intended for
+production use. New saves use versioned validation; retain original project files.
+The first checkpoint uses one rich-text source with prose, inline/display math,
+fenced code and nested lists, plus per-object background and code typography.
+Check caret entry, active syntax, undo/cancel, clipboard, restart and common
+editor/thumbnail/HTML/PDF rendering. User acceptance is still required.
 
 ## 1.3 — Canvas placement and alignment
 
@@ -151,8 +149,8 @@ Every requested item has an ID and a proposed home above; numbering preserves th
 combined wishlist order, not priority. The first list is recorded in SPEC.md
 section 45; the additional requests and sequencing decision are in section 46.
 Section 47 adds BibTeX citations and moves animations before asset portability.
-The [1.1 implementation handoff](HANDOFF_1_1.md) is the ready-to-use prompt for
-resuming work on the seven-item next-release scope in a new chat.
+The [1.1 implementation handoff](HANDOFF_1_1.md) is retained as historical scope;
+SPEC section 49 authorizes the current 1.2 work.
 Earlier unrelated future ideas are retained in SPEC.md and are not silently added
 to these releases. No dates, effort estimates, new dependencies, installations or
 desktop integrations are promised. Review and authorize each implementation scope

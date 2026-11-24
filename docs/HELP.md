@@ -8,7 +8,7 @@ demo can always be opened again from Help.
 ## Make your first presentation
 
 1. Lectern opens with one blank slide. Menu → New Presentation (Ctrl+N) starts a new deck. Add Slide creates another page.
-2. Under Create > Add Object, choose Text, Equation, Figure or Video / animated GIF.
+2. Under Create > Add Object, choose Rich text, Figure, Video / animated GIF or Interactive HTML.
 3. Select an object to edit its properties. Double-click text to type directly.
 4. Save (Ctrl+S) creates a named project folder containing deck.json. Reopen that
    folder with Open. Use the Save arrow → Save As (Ctrl+Shift+S) for another
@@ -41,7 +41,19 @@ and design selection. Drag thumbnails or use their menu to duplicate/delete.
 
 ## Mathematics and media
 
-An Equation uses LaTeX without dollar delimiters. Background toggles its panel.
+Rich text combines prose, code and equations in one object. The Math menu beside
+Bold/Code inserts inline math or a display equation. Display equations use `$$`
+on separate lines around the LaTeX; multiple lines are aligned automatically
+unless you supply a LaTeX environment. Double-click to edit them on the slide.
+Background adds the theme panel; Code font chooses this object's monospace family.
+
+Use triple-backtick fences on separate lines for multiline code. Code is literal
+and never executes. Indent bullet/task source by two spaces for each nested level
+(up to eight). While editing on the slide, Tab indents and Shift+Tab outdents;
+inside code Tab inserts a literal tab. Ctrl+Tab or Ctrl+Enter finishes editing,
+and Escape cancels the whole session. Formatting, alignment, Finish and Cancel
+are native controls above the inspector; the floating buttons are removed.
+Ctrl+M inserts inline math; Ctrl+Shift+M inserts a display equation.
 Math macros belong to the presentation: Defaults > Math macros takes one
 backslash-name = definition per line, for example \myVector = \mathbf{#1}.
 Use a unique name; KaTeX already includes commands such as \R. Invalid equations
@@ -75,7 +87,7 @@ correct invalid fields before switching. The reference is per-window UI state.
 Linked objects show Linked, Loading or Source unavailable. Source details opens
 their full paths and error details; Relink and Fit stay in the main panel. HTML
 lists its source and static preview separately. Presenter notes is a normal
-header button beside Present, and equation input is labelled LaTeX.
+header button beside Present.
 
 ## Interactive HTML figures
 

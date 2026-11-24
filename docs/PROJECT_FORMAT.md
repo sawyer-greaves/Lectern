@@ -1,4 +1,4 @@
-# Lectern project format, schema 6
+# Lectern project format, schema 7
 
 A project is a named ordinary folder, for example `Gaussian integral/`, with
 `deck.json` inside. First Save and Save As ask for a name and a parent location,
@@ -17,7 +17,7 @@ is a small, persistent hidden advisory lock file, not evidence of a stale
 session; never remove it to bypass a busy-project warning. Opening a project
 does not modify it. Schema-1 projects open through an in-memory migration that
 adds the original default font and inheriting text-box styles, preserving IDs,
-geometry and source. The file stays unchanged until Save. New saves use schema 6;
+geometry and source. The file stays unchanged until Save. New saves use schema 7;
 older Lectern builds that only support schema 1 cannot open those new saves.
 
 Rename stages a new title and folder name, marked as unsaved. Save shows the
@@ -34,7 +34,7 @@ not implemented in Milestone 2.
 
 `deck.json` contains UTF-8 structured JSON, independent of rendered HTML:
 
-- `schema_version`: currently `6`; schemas 1, 2, 3, 4 and 5 migrate in memory. Other versions
+- `schema_version`: currently `7`; earlier schemas through 6 have existing in-memory decoding. Other versions
   and unknown fields are rejected without rewriting the project.
 - `default_font`: the presentation font family, initially `Adwaita Sans`.
   Text styles use optional `font_family`: null inherits the default, and a named
@@ -255,3 +255,16 @@ arrow offers Save As (Ctrl+Shift+S); the presentation menu no longer duplicates
 it. Rename, confirmation, portal parent selection/cancellation, locking and
 revision/overwrite protection are unchanged. No schema change accompanies the
 new header or explicit named-role picker.
+
+
+## 1.2 development: rich text (schema 7)
+
+New creation uses `content.type: "text"` for prose, inline/display mathematics,
+fenced code and nested lists. Raw source is stored in `text`; no rendered HTML
+is saved. See [source syntax](RICH_TEXT.md). Text style adds `panel` (default
+false), `background_role` (default `surface`, validated role or fixed hex), and
+`code_font_family` (default `monospace`, independently validated family name).
+The code family applies to inline and fenced code; exports freeze resolved fonts.
+Existing internal `math` fixtures remain readable where supported; no old-project
+conversion or compatibility guarantee is part of 1.2. Retain original projects
+before trying this development build. Unsupported schema versions fail validation.

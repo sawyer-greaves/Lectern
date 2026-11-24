@@ -1,3 +1,7 @@
+> Current 1.2 workflow: use **Rich text** for prose, code and equations. See
+> [rich text controls and acceptance checks](RICH_TEXT.md). The milestone notes
+> below retain historical Text/Equation instructions for older diagnostics.
+
 # Visual editor and mathematics
 
 Milestones 0–6, video and previous refinements are accepted on 2026-11-21.
@@ -674,3 +678,13 @@ Media actions appear at the upper edge only on hover or keyboard focus, includin
 audience/HTML presentations; PDF hides them. Drag ghosting remains unreproduced
 and unresolved, without a speculative rendering change.
 See [1.1 acceptance](ACCEPTANCE_1_1.md) for checks, native commands and recovery.
+
+
+## Version 1.2 rich-text checkpoint
+
+Create → Add Object → Rich text is the single text/math creation path. The native
+formatting toolbar above the inspector replaces the floating buttons below the
+object. It includes Math (inline/display), alignment, Finish and Cancel.
+[The rich-text guide](RICH_TEXT.md) covers syntax, independent code font,
+background, keyboard exit and targeted acceptance checks. Save now uses a raised
+split-button surface while retaining its Save As dropdown and shortcuts.

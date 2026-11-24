@@ -4,6 +4,12 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 
 ## Current authorization
 
+- On 2026-11-23 the user accepted 1.1 with a Save-button surface tweak and
+  authorized starting 1.2's nine rich text/math roadmap requests. No Flatpak
+  installation. Older-presentation compatibility is optional during active
+  development; no migration requirement. Existing offline/native/Git limits
+  continue. Later roadmap versions and new downloads/integrations stay deferred.
+
 - On 2026-11-23 the user updated assets/icons/candidates/podium-contrasting-edge.svg
   again. Preserve those exact bytes in 1.1 development (SHA256
   65aebd9455236f0f3cfed1f9635ca12522fdb06f3a875a0ccfb1c008fa3c6a74).

@@ -173,3 +173,12 @@ Selecting these designs embeds their validated definitions in the presentation,
 just like an import, so offline reopening and exports do not depend on the
 installed catalog. Existing project/personal definitions win matching IDs;
 their differing versions retain the ID in the selector label.
+
+
+## 1.2 rich text typography and background
+
+New rich text uses the existing named text style/prose-font behavior. Its separate
+**Code font** picker offers monospace families and applies to inline and fenced
+code in that object. It does not change prose or KaTeX fonts. **Background** adds
+the theme surface and border around the unified object, including its equations.
+These properties persist, copy and undo with the object. See [rich text](RICH_TEXT.md).

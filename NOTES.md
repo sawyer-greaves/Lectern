@@ -4914,3 +4914,101 @@ checkpoint c478bf3 and README checkpoint 60c8507. Observed HEAD and origin/main
 both at 60c85078463089b306bb07d940b3fc6794164237, with a clean working tree.
 This final notes-only checkpoint records that observed push; implementation is
 ready for the documented user tests, with rendering observations still open.
+
+
+## 2026-11-23 — Save surface and authorized 1.2 rich-text checkpoint
+
+The user accepted the 1.1 result, requested Save match the normal inspector
+button surface, and authorized starting 1.2 without a Flatpak installation.
+They explicitly waived compatibility with previously made presentations. Read
+AGENTS/SPEC, current notes/roadmap/handoff and relevant editor/format/help guides;
+explained intended styling, model, renderer, inline editor, native inspector,
+export-font, test and documentation files before editing. Started from clean
+main at 5d492a2, preserving accepted 1.1 and exact updated user SVG. SPEC section
+49 and AGENTS record the newer scope; the historical 1.1 handoff is unchanged.
+
+Save now uses Libadwaita's `raised` split-button class, preserving action/dropdown
+wiring. Primary documentation confirms the header-bar opt-out behavior:
+https://gnome.pages.gitlab.gnome.org/libadwaita/doc/main/style-classes.html#raised
+No custom CSS patch was needed in assets/ui.css.
+
+The 1.2 first checkpoint implements the nine coordinated rich-text requests:
+one Rich text creation path; inline/display math edited on slide; multiline
+KaTeX; native Math menu; literal fenced code; independent per-object monospace
+family; nested bullets/tasks; Tab/Shift+Tab with Ctrl+Tab exit; and fixed native
+format/alignment/Finish/Cancel controls replacing floating controls. Raw source
+remains model state, with schema 7 and new panel/background/code-font fields.
+Legacy internal Math fixtures remain for diagnostics; no migration work or
+compatibility guarantee was added. Clipboard carries display-math dependencies
+without code commands, freezes background roles across projects, and validates
+version 3 rich-text payloads. Export freezes code fonts through existing font
+resolution. Samples/demo use new rich text equations. No new dependencies.
+
+Executed offline `bash dev/cargo.sh test --locked` using the approved rootless
+image. Initial `.cache/v12-foundation-tests.log` found a hard-coded schema-6
+expectation in tests/interactive.rs; replaced it with SCHEMA_VERSION. Initial UI
+build found Inspector.syncing private across modules; made its existing guard
+crate-visible. The first rich-text test compile exposed a mutable borrow in the
+new test; retained the slide ID before mutation. Corrected these focused issues.
+`.cache/v12-rich-tests.log` then passed all 102 Rust tests; final full regression
+`.cache/v12-final-tests.log` also passed all 102. No ignored failures.
+
+Direct `node dev/tests/{inline-editor,math,interactive}.test.cjs` commands pass
+8 + 5 + 2 = 15 cases, latest v12-js-*-verified.log. `node --test` in this runtime
+reports only three file wrappers, so the new guide gives the direct commands to
+expose individual cases. Checks cover UTF-16 ranges, block formatting/indentation,
+source protection in code and actual offline multiline KaTeX.
+
+Offline native builds succeeded warning-free, including v12-native-build.log,
+v12-rich-native-final-build.log, v12-final-native-build.log and the reviewed
+v12-reviewed-build.log (15.91s). No download/install/workaround was used.
+
+Executed `GDK_BACKEND=x11 G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1
+LECTERN_VERIFY_1_2=1 ./target/debug/lectern` against disposable generated data.
+`.cache/v12-native-rich.log` passed all source/math/code/task/font, native
+Math/Tab/Finish/Cancel, exact session undo/redo, save/reopen, fresh-process
+validation and HTML/PDF checks, output .cache/v12-rich-b93a6e17-146c-406c-9ed5-a3914e43ee11.
+Reviewed its exact app-window screenshot: Save has a visible surface matching
+other normal buttons. Also rendered and inspected its PDF (one 960x540pt page,
+no JavaScript). This visual review found two real parity defects: KaTeX's inner
+span kept center alignment, and unselected/exported rich-text panels shrank to
+content rather than the object height. Corrected shared CSS inheritance and
+height, retained the chosen code font on the active code block, and added native
+checks for all three. A fresh light-appearance native run follows below. Earlier
+captures remain retained as evidence, not claimed as final corrected exports.
+
+
+Fresh `LECTERN_VERIFY_APPEARANCE=light` run passed in
+.cache/v12-native-reviewed-light.log with corrected geometry/alignment and active
+code-font assertions. Output: .cache/v12-rich-aaf6f8cf-ad7d-4883-853f-0133434874bc.
+Reviewed its actual native editing-toolbar screenshot: controls fit above the
+inspector, Finish/Cancel are visible, active fenced source uses the code font,
+and no floating buttons remain. The original dark run and fresh light run both
+show a distinct Save surface. Rendered the corrected PDF with existing pdftoppm
+and inspected it: full-height panel, right-aligned display equations, literal
+code and nested tasks. Known Poppler Type 3 bounding-box warning persists; it was
+not introduced or claimed fixed here. HTML assertions verify matching panel
+height/alignment and no editor/iframe/math-error content. The native checks pass
+with G_DEBUG=fatal-criticals. Full Rust suite predates only the final shared CSS,
+active-code styling and added native assertions; direct JS tests and the rebuilt
+native/export diagnostic cover those final corrections.
+
+`git diff --check` and modified guide-link validation pass. SHA256 of the user's
+SVG is unchanged (65aebd9455236f0f3cfed1f9635ca12522fdb06f3a875a0ccfb1c008fa3c6a74),
+and gresource extraction plus binary resource matching confirms these exact bytes
+are embedded in the final target/debug/lectern. No icon alternatives changed.
+Updated Help/format/customization/editor/roadmap and docs/RICH_TEXT.md describe
+actual controls, schema, checks, recovery and the optional compatibility policy.
+README retains honest historical 1.1 captures rather than relabelling them 1.2.
+
+This is a functional first 1.2 development checkpoint, not a release or user
+acceptance claim. Physical pointer/caret/selection/Unicode, real font-picker and
+keyboard-focus behavior remain the targeted manual checks in docs/RICH_TEXT.md.
+Native muted diagnostics do not substitute for those checks. No Flatpak built
+or installed, no release/tag/publication, dependencies, downloads, sandbox/desktop
+permission changes or later-version features. Installed 1.0.1 remains available.
+Focused source/documentation commits and normal push follow under standing Git
+authorization; no force push or credential/login changes.
+
+Created source checkpoint 1603740 on main with the validated implementation and
+native diagnostic. Documentation checkpoint records this result next.

@@ -4,6 +4,9 @@ Lectern is an offline presentation editor for Linux, built for research and
 teaching. Compose slides visually, work with mathematics, and present or export
 without relying on a cloud service.
 
+This software is in active development and is not intended for production use.
+Presentation-format compatibility across development versions is not guaranteed.
+
 - Freeform slide editing with Markdown-style text, equations and offline KaTeX.
 - Linked images, SVGs, single-page PDFs and video, with refresh and relinking.
 - Importable themes and templates, named text styles and shared academic branding.
@@ -15,7 +18,8 @@ without relying on a cloud service.
 ## Development screenshots
 
 These actual app captures show the **1.1.0-dev** checkout with a disposable sample
-presentation. Version 1.1 is awaiting user testing; the current release is 1.0.1.
+presentation from the accepted 1.1 work. The current release remains 1.0.1.
+The working checkout is now **1.2.0-dev**; see the [rich text guide](docs/RICH_TEXT.md).
 
 ![Lectern editor with academic slides and positioning controls](docs/screenshots/editor-1.1-light.png)
 
