@@ -2,7 +2,7 @@
 use std::{collections::{BTreeMap, HashSet}, path::{Component, Path}};
 use serde::{Deserialize, Serialize};
 
-pub const SCHEMA_VERSION: u32 = 6;
+pub const SCHEMA_VERSION: u32 = 7;
 pub const MAX_SLIDES: usize = 256;
 pub const MAX_SLIDE_NOTES_BYTES:usize=32_768;
 pub const MAX_NOTES_BYTES:usize=1_048_576;
@@ -101,6 +101,9 @@ fn no_overrides(v:&TextOverrides)->bool{*v==TextOverrides::default()}
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TextStyle {
+    #[serde(default)] pub panel: bool,
+    #[serde(default = "surface_role")] pub background_role: String,
+    #[serde(default = "default_code_font")] pub code_font_family: String,
     #[serde(default,skip_serializing_if="Option::is_none")] pub preset:Option<TextKind>,
     #[serde(default,skip_serializing_if="no_overrides")] pub preset_overrides:TextOverrides,
     #[serde(default)]
@@ -116,7 +119,7 @@ pub struct TextStyle {
 
 impl Default for TextStyle {
     fn default() -> Self {
-        Self { preset:None,preset_overrides:Default::default(),font_family: None, font_size: 24.0, weight: 400, color: "#223a3c".into(), line_height: 1.4,
+        Self { panel:false,background_role:surface_role(),code_font_family:default_code_font(),preset:None,preset_overrides:Default::default(),font_family: None, font_size: 24.0, weight: 400, color: "#223a3c".into(), line_height: 1.4,
             letter_spacing: 0.0, align: Alignment::Left, italic: false }
     }
 }
@@ -134,6 +137,7 @@ pub struct MathStyle {
     #[serde(default = "surface_role")]
     pub background_role: String,
 }
+pub fn default_code_font() -> String {"monospace".into()}
 fn surface_role() -> String { "surface".into() }
 fn center_alignment() -> Alignment { Alignment::Center }
 fn is_center(value: &Alignment) -> bool { *value == Alignment::Center }
@@ -317,7 +321,7 @@ impl Deck {
                 match &element.content {
                     Content::Text { text: content, style } => {
                         text(content, 100_000, "Text element")?;
-                        if style.font_family.as_ref().is_some_and(|font| !valid_font(font)) { return Err("Invalid text font.".into()); }
+                        if !valid_font(&style.code_font_family) || !(crate::customization::ROLES.contains(&style.background_role.as_str()) || valid_color(&style.background_role)) || style.font_family.as_ref().is_some_and(|font| !valid_font(font)) { return Err("Invalid text font.".into()); }
                         if !between(style.font_size, 4.0, 512.0) || !(100..=900).contains(&style.weight)
                             || !between(style.line_height, 0.8, 3.0) || !between(style.letter_spacing, -5.0, 20.0) || !crate::customization::valid_paint(&style.color) {
                             return Err(format!("Element {} has invalid text styling.", element.id));

@@ -22,7 +22,8 @@ fn macro_dependencies(content: &Content, definitions: &BTreeMap<String,String>) 
     let mut pending = match content {
         Content::Math {latex,..} => commands(latex),
         Content::Text {text,..} => {
-            let bytes = text.as_bytes(); let mut pending = Vec::new(); let mut i = 0;
+            let (display,prose)=crate::rich_text::math_and_prose(text);let text=&prose;
+            let bytes = text.as_bytes(); let mut pending:Vec<String> = display.iter().flat_map(|s|commands(s)).collect(); let mut i = 0;
             while i < bytes.len() {
                 if bytes[i] == b'`' {
                     if let Some(end) = text[i+1..].find('`') { i += end+2; continue; }
@@ -75,12 +76,12 @@ impl ObjectCopy {
         deck.validate()?;
         let assets=element.content.asset_ids().into_iter().map(|id|deck.assets.iter().find(|a|a.id==id).cloned().ok_or("Object link is missing.")).collect::<Result<Vec<_>,_>>()?;
         let mut element=element.clone();if let Content::Text{style,..}=&mut element.content{*style=crate::customization::resolved_text_style(deck,style);}
-        let copy = Self { version:if matches!(element.content,Content::InteractiveHtml{..}){2}else{1},source_deck:deck.id.clone(),source_directory:directory.map(|path| path.to_string_lossy().into_owned()),
+        let copy = Self { version:match element.content{Content::Text{..}=>3,Content::InteractiveHtml{..}=>2,_=>1},source_deck:deck.id.clone(),source_directory:directory.map(|path| path.to_string_lossy().into_owned()),
             palette:crate::customization::palette_snapshot(deck),dimensions:deck.dimensions,default_font:deck.default_font.clone(),element:element.clone(),assets,macros:macro_dependencies(&element.content,&deck.math_macros) };
         copy.validate()?; Ok(copy)
     }
     fn validate(&self) -> Result<(),String> {
-        if !(1..=2).contains(&self.version) || self.assets.len() > if self.version==2{2}else{1} || self.source_deck.len() > 128 {
+        if !(1..=3).contains(&self.version) || self.assets.len() > if self.version==2{2}else{1} || self.source_deck.len() > 128 {
             return Err("Unsupported object clipboard data.".into());
         }
         if self.source_directory.as_ref().is_some_and(|path| path.len()>4096 || path.contains('\0') || !Path::new(path).is_absolute()) {
@@ -113,7 +114,7 @@ impl ObjectCopy {
             let mut source=Deck::blank();
             if let Some(p)=&self.palette {source.theme_id=p.id.clone();source.designs.palettes.push(p.clone());}
             match &mut element.content {
-                Content::Text{style,..}=>{style.color=crate::customization::paint(&source,&style.color).into();style.preset=None;style.preset_overrides=Default::default();},
+                Content::Text{style,..}=>{if !crate::model::valid_color(&style.background_role){style.background_role=crate::customization::color(&source,&style.background_role).into();}style.color=crate::customization::paint(&source,&style.color).into();style.preset=None;style.preset_overrides=Default::default();},
                 Content::Math{style,..}=>{style.color=crate::customization::paint(&source,&style.color).into();if !crate::model::valid_color(&style.background_role){style.background_role=crate::customization::color(&source,&style.background_role).into();}},
                 _=>(),
             }

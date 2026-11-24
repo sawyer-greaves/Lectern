@@ -7,6 +7,13 @@ pub struct Inspector {
     pub reference:Rc<Cell<lectern::editor::ReferencePoint>>,
     pub reference_buttons:[gtk::ToggleButton;9],
     current_rect:Rc<Cell<Option<Rect>>>,
+    pub inline_tools: gtk::Box,
+    pub inline_format: Vec<(gtk::Button,String)>,
+    pub inline_alignment: gtk::DropDown,
+    pub finish_inline: gtk::Button,
+    pub cancel_inline: gtk::Button,
+    pub rich_panel: gtk::CheckButton,
+    pub code_font: gtk::FontDialogButton,
     pub alignment: gtk::DropDown,
     pub text_preset:gtk::DropDown,
     pub reset_text_preset:gtk::Button,
@@ -17,7 +24,7 @@ pub struct Inspector {
     pub root: gtk::Box,
     pub pending: Rc<Cell<bool>>,
     pub revision: Rc<Cell<u64>>,
-    syncing: Rc<Cell<bool>>,
+    pub(crate) syncing: Rc<Cell<bool>>,
     pub error: gtk::Label,
     pub position_error:gtk::Label,
     pub label: gtk::Label,
@@ -99,13 +106,13 @@ impl Inspector {
         let section = gtk::Button::with_label("Assign Section");
         let chooser = gtk::MenuButton::builder().label("Add Object").build();
         let choices = gtk::Box::new(gtk::Orientation::Vertical, 4);
-        let add = gtk::Button::with_label("Text");
+        let add = gtk::Button::with_label("Rich text");
         let add_equation = gtk::Button::with_label("Equation");
         let add_figure = gtk::Button::with_label("Figure…");
         let add_html=gtk::Button::with_label("Interactive HTML…");
         let add_video = gtk::Button::with_label("Video / animated GIF…");
         let popover = gtk::Popover::new(); popover.set_child(Some(&choices)); chooser.set_popover(Some(&popover));
-        for button in [&add, &add_equation, &add_figure, &add_video, &add_html] {
+        for button in [&add, &add_figure, &add_video, &add_html] {
             choices.append(button); let menu = popover.downgrade();
             button.connect_clicked(move |_| { if let Some(menu) = menu.upgrade() { menu.popdown(); } });
         }
@@ -147,6 +154,7 @@ impl Inspector {
         let italic = gtk::Button::with_label("I"); italic.set_tooltip_text(Some("Italic · Ctrl+I"));
         let code = gtk::Button::with_label("Code"); code.set_tooltip_text(Some("Inline code"));
         for button in [&bold, &italic, &code] { button.set_focus_on_click(false); formatting.append(button); }
+        let (math_menu,math_buttons)=math_choices();formatting.append(&math_menu);
         text_fields.append(&formatting);
         let text = gtk::TextView::new(); text.set_wrap_mode(gtk::WrapMode::WordChar);
         text.set_left_margin(8); text.set_right_margin(8); text.set_top_margin(8); text.set_bottom_margin(8);
@@ -154,6 +162,13 @@ impl Inspector {
         let inherit_font = gtk::CheckButton::with_label("Use default font"); inherit_font.set_active(true); text_fields.append(&inherit_font);
         let family = gtk::FontDialogButton::new(Some(gtk::FontDialog::new())); family.set_level(gtk::FontLevel::Family);
         family.set_sensitive(false); text_fields.append(&family);
+        let rich_panel=gtk::CheckButton::with_label("Background");text_fields.append(&rich_panel);
+        let code_label=gtk::Label::new(Some("Code font"));code_label.set_xalign(0.0);text_fields.append(&code_label);
+        let code_dialog=gtk::FontDialog::new();
+        let filter=gtk::CustomFilter::new(|object|object.downcast_ref::<gtk::pango::FontFamily>().is_none_or(|f|gtk::pango::prelude::FontFamilyExt::is_monospace(f)));
+        code_dialog.set_filter(Some(&filter));
+        let code_font=gtk::FontDialogButton::new(Some(code_dialog));code_font.set_level(gtk::FontLevel::Family);
+        code_font.set_tooltip_text(Some("Monospace font for this object's inline and multi-line code, independent of its text font"));text_fields.append(&code_font);
         let math_fields = gtk::Box::new(gtk::Orientation::Vertical, 8); fields.append(&math_fields);
         let source_label = gtk::Label::new(Some("LaTeX")); source_label.set_xalign(0.0); math_fields.append(&source_label);
         let latex = gtk::TextView::new(); latex.set_monospace(true); latex.set_wrap_mode(gtk::WrapMode::WordChar);
@@ -194,13 +209,22 @@ impl Inspector {
             for button in pair { row.append(button); } fields.append(&row);
         }
         let delete = gtk::Button::with_label("Delete object"); delete.add_css_class("destructive-action"); fields.append(&delete);
-        for (button, marker) in [(bold, "**"), (italic, "*"), (code, "`")] {
+        for (button, marker) in [(bold, "**"), (italic, "*"), (code, "`"), (math_buttons[0].clone(),"$"), (math_buttons[1].clone(),"$$")] {
             let view = text.downgrade();
             button.connect_clicked(move |_| { if let Some(view) = view.upgrade() { format_buffer(&view.buffer(), marker); view.grab_focus(); } });
         }
         for spin in rect.iter().chain(std::iter::once(&font)) { focus_only_scroll(spin); }
+        let inline_tools=gtk::Box::new(gtk::Orientation::Vertical,6);inline_tools.set_margin_start(12);inline_tools.set_margin_end(12);inline_tools.set_margin_top(8);inline_tools.set_margin_bottom(8);inline_tools.set_visible(false);
+        let tools=gtk::Box::new(gtk::Orientation::Horizontal,4);inline_tools.append(&tools);
+        let mut inline_format=Vec::new();
+        for(label,marker)in[("B","**"),("I","*"),("Code","`")] {let b=gtk::Button::with_label(label);b.set_tooltip_text(Some(match marker{"**"=>"Bold · Ctrl+B","*"=>"Italic · Ctrl+I",_=>"Inline code; a multiline selection creates a code block"}));b.set_focus_on_click(false);tools.append(&b);inline_format.push((b,marker.into()));}
+        let (menu,math)=math_choices();tools.append(&menu);for(b,marker)in math.into_iter().zip(["$","$$"]){inline_format.push((b,marker.into()));}
+        let actions=gtk::Box::new(gtk::Orientation::Horizontal,4);inline_tools.append(&actions);
+        let inline_alignment=gtk::DropDown::from_strings(&["Left","Center","Right"]);inline_alignment.set_tooltip_text(Some("Text alignment"));inline_alignment.set_hexpand(true);actions.append(&inline_alignment);
+        let finish_inline=gtk::Button::from_icon_name("object-select-symbolic");finish_inline.set_tooltip_text(Some("Finish editing · Ctrl+Enter"));finish_inline.update_property(&[gtk::accessible::Property::Label("Finish editing")]);finish_inline.set_focus_on_click(false);actions.append(&finish_inline);
+        let cancel_inline=gtk::Button::from_icon_name("process-stop-symbolic");cancel_inline.set_tooltip_text(Some("Cancel editing · Escape"));cancel_inline.update_property(&[gtk::accessible::Property::Label("Cancel editing")]);cancel_inline.set_focus_on_click(false);actions.append(&cancel_inline);
         fields.set_visible(false);
-        Self { paint, preview_video, position_error,reference:Rc::new(Cell::new(Default::default())),reference_buttons,current_rect:Rc::new(Cell::new(None)),source_details,add_html,interact_html,text_preset,reset_text_preset,reset_style:Rc::new(Cell::new(false)),add_video, video_fields, video_loop, video_muted, video_hint, alignment, dimensions, rect_values: Rc::new(Cell::new([0.0;4])), rect_display: Rc::new(RefCell::new(Default::default())), palette, template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
+        Self { inline_tools,inline_format,inline_alignment,finish_inline,cancel_inline,rich_panel,code_font, paint, preview_video, position_error,reference:Rc::new(Cell::new(Default::default())),reference_buttons,current_rect:Rc::new(Cell::new(None)),source_details,add_html,interact_html,text_preset,reset_text_preset,reset_style:Rc::new(Cell::new(false)),add_video, video_fields, video_loop, video_muted, video_hint, alignment, dimensions, rect_values: Rc::new(Cell::new([0.0;4])), rect_display: Rc::new(RefCell::new(Default::default())), palette, template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
     }
     pub fn connect_commits(&self, commit: impl Fn() + 'static) {
         let commit: Rc<dyn Fn()> = Rc::new(commit);
@@ -218,6 +242,8 @@ impl Inspector {
         }
         let changed=notify.clone();let apply=commit.clone();let syncing=self.syncing.clone();self.text_preset.connect_selected_notify(move |_|{if !syncing.get(){changed();apply();}});
         let changed=notify.clone();let apply=commit.clone();let flag=self.reset_style.clone();self.reset_text_preset.connect_clicked(move |_|{flag.set(true);changed();apply();});
+        let changed=notify.clone();let apply=commit.clone();let syncing=self.syncing.clone();self.rich_panel.connect_toggled(move |_|{if !syncing.get(){changed();apply();}});
+        let changed=notify.clone();let apply=commit.clone();let syncing=self.syncing.clone();self.code_font.connect_font_desc_notify(move |_|{if !syncing.get(){changed();apply();}});
         let changed = notify.clone(); let apply = commit.clone(); let syncing = self.syncing.clone();
         self.alignment.connect_selected_notify(move |_| { if !syncing.get() { changed(); apply(); } });
         let changed = notify.clone(); self.text.buffer().connect_changed(move |_| changed());
@@ -309,7 +335,7 @@ impl Inspector {
     fn populate(&self, element: Option<&Element>) {
         self.fields.set_visible(element.is_some());
         let Some(element) = element else { self.current_rect.set(None);self.label.set_label("Select an object on the slide"); return; };
-        self.label.set_label(&format!("Selected: {}", match element.content { Content::Text { .. } => "Text object", Content::Math { .. } => "Equation", Content::Diagram { .. } => "Diagram", Content::Figure { .. } => "Figure", Content::InteractiveHtml{..}=>"Interactive HTML", Content::Video {..} => "Video" }));
+        self.label.set_label(&format!("Selected: {}", match element.content { Content::Text { .. } => "Rich text", Content::Math { .. } => "Equation", Content::Diagram { .. } => "Diagram", Content::Figure { .. } => "Figure", Content::InteractiveHtml{..}=>"Interactive HTML", Content::Video {..} => "Video" }));
         self.sync_rect(element.rect);
         self.text_fields.set_visible(matches!(element.content, Content::Text { .. }));
         self.math_fields.set_visible(matches!(element.content, Content::Math { .. }));
@@ -327,6 +353,8 @@ impl Inspector {
             if let Ok(rgba) = gtk::gdk::RGBA::parse(&style.color) { self.color_picker.set_rgba(&rgba); }
         }
         if let Content::Text { text, style } = &element.content {
+            self.rich_panel.set_active(style.panel);self.code_font.set_font_desc(&gtk::pango::FontDescription::from_string(&style.code_font_family));
+            self.inline_alignment.set_selected(match style.align{lectern::model::Alignment::Left=>0,lectern::model::Alignment::Center=>1,lectern::model::Alignment::Right=>2});
             self.text_preset.set_selected(match style.preset{None=>0,Some(lectern::model::TextKind::Title)=>1,Some(lectern::model::TextKind::Heading)=>2,Some(lectern::model::TextKind::Body)=>3,Some(lectern::model::TextKind::Caption)=>4});self.reset_text_preset.set_sensitive(style.preset.is_some());
             self.text.buffer().set_text(text); self.font.set_value(style.font_size); self.color.set_text(&style.color);
             self.alignment.set_selected(match style.align { lectern::model::Alignment::Left => 0, lectern::model::Alignment::Center => 1, lectern::model::Alignment::Right => 2 });
@@ -360,6 +388,7 @@ impl Inspector {
         element.rect = lectern::editor::apply_reference_fields(element.rect, self.dimensions,self.reference.get(),
             std::array::from_fn(|i| changed[i].then(|| self.rect[i].value())));
         if let Content::Text { text, style } = &mut element.content {
+            style.panel=self.rich_panel.is_active();style.code_font_family=self.code_font.font_desc().and_then(|d|d.family()).map(|f|f.to_string()).unwrap_or_else(lectern::model::default_code_font);
             let buffer = self.text.buffer(); *text = buffer.text(&buffer.start_iter(), &buffer.end_iter(), true).to_string();
             let kind=match self.text_preset.selected(){1=>Some(lectern::model::TextKind::Title),2=>Some(lectern::model::TextKind::Heading),3=>Some(lectern::model::TextKind::Body),4=>Some(lectern::model::TextKind::Caption),_=>None};
             if kind!=style.preset || self.reset_style.replace(false){*style=lectern::customization::apply_text_preset(deck,style,kind);resync=true;}
@@ -386,6 +415,8 @@ fn format_buffer(buffer: &gtk::TextBuffer, marker: &str) {
     let source = buffer.text(&buffer.start_iter(), &buffer.end_iter(), true);
     let (start, end) = buffer.selection_bounds().map(|(a,b)| (a.offset(), b.offset()))
         .unwrap_or((buffer.cursor_position(), buffer.cursor_position()));
+    let selected:String=source.chars().skip(start as usize).take((end-start).max(0) as usize).collect();
+    let marker=if marker=="`"&&selected.contains('\n'){"```"}else{marker};
     let (text, a, b) = lectern::editor::toggle_format(&source, start as usize, end as usize, marker);
     buffer.begin_user_action();
     let mut first = buffer.start_iter(); let mut last = buffer.end_iter();
@@ -407,4 +438,12 @@ fn focus_only_scroll(spin: &gtk::SpinButton) {
         }
     });
     spin.add_controller(focus);
+}
+
+fn math_choices()->(gtk::MenuButton,[gtk::Button;2]) {
+    let menu=gtk::MenuButton::builder().label("Math").build();menu.set_tooltip_text(Some("Insert inline math or a display equation"));
+    let popover=gtk::Popover::new();let choices=gtk::Box::new(gtk::Orientation::Vertical,4);
+    let buttons=[gtk::Button::with_label("Inline math"),gtk::Button::with_label("Display equation")];
+    for b in &buttons {b.set_focus_on_click(false);choices.append(b);let weak=popover.downgrade();b.connect_clicked(move |_|{if let Some(p)=weak.upgrade(){p.popdown();}});}
+    popover.set_child(Some(&choices));menu.set_popover(Some(&popover));(menu,buttons)
 }

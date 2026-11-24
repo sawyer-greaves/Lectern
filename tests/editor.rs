@@ -248,7 +248,7 @@ fn text_and_equation_alignment_validate_render_roundtrip_and_default_legacy_math
     }
     assert_eq!(project::decode(&serde_json::to_vec(&deck).unwrap()).unwrap(),deck);
     let old=serde_json::to_vec(&original).unwrap(); let reopened=project::decode(&old).unwrap();
-    assert!(matches!(&reopened.slides[0].elements[4].content,Content::Math {style,..} if style.align==Alignment::Center));
+    assert!(matches!(&reopened.slides[0].elements[4].content,Content::Text {style,..} if style.align==Alignment::Center&&style.panel));
     let before=deck.clone();assert!(deck.apply(Operation::SetAlignment {slide_id:deck.slides[0].id.clone(),element_id:deck.slides[0].elements[3].id.clone(),align:Alignment::Left}).is_err());assert_eq!(deck,before);
     assert!(parse_message(r#"{"session":"x","kind":"align","id":"x","align":"justify"}"#).is_err());
     assert!(parse_message(r#"{"session":"x","kind":"align","id":"x","align":"left"}"#).is_ok());

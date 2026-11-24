@@ -89,6 +89,7 @@ impl ProjectWindow {
         let saves = gio::Menu::new();
         saves.append(Some("Save As…"), Some("win.save-as"));
         let save = adw::SplitButton::builder().label("Save").action_name("win.save").menu_model(&saves).build();
+        save.add_css_class("raised");
         save.set_tooltip_text(Some("Save project (Ctrl+S)"));
         headers[2].pack_start(&save);
         let content = adw::ToolbarView::new();
@@ -264,6 +265,11 @@ impl ProjectWindow {
         workspace.stage.set_handler(move |request| {
             if let Some(this) = weak.upgrade() { this.editor_request(request); }
         });
+        for(button,marker)in &workspace.inspector.inline_format {
+            let stage=workspace.stage.clone();let marker=marker.clone();button.connect_clicked(move |_|{stage.view.grab_focus();let marker=serde_json::to_string(&marker).unwrap();stage.view.evaluate_javascript(&format!("window.activeTextEditor?.format({marker})"),None,None,gio::Cancellable::NONE, |_|{});});
+        }
+        let stage=workspace.stage.clone();let syncing=workspace.inspector.syncing.clone();workspace.inspector.inline_alignment.connect_selected_notify(move |choice|{if syncing.get()||!stage.editing.get(){return;}let align=["left","center","right"][choice.selected().min(2) as usize];stage.view.evaluate_javascript(&format!("window.setTextAlignment?.('{align}')"),None,None,gio::Cancellable::NONE, |_|{});});
+        for(button,command)in[(&workspace.inspector.finish_inline,"window.finishTextEditing?.()"),(&workspace.inspector.cancel_inline,"window.cancelTextEditing?.()")] {let stage=workspace.stage.clone();button.connect_clicked(move |_|{stage.view.evaluate_javascript(command,None,None,gio::Cancellable::NONE, |_|{});});}
         for(i,button)in workspace.inspector.reference_buttons.iter().enumerate(){let weak=Rc::downgrade(self);button.connect_clicked(move |_|{let Some(this)=weak.upgrade()else{return;};let inspector=this.workspace.borrow().inspector.clone();let old=inspector.reference.get();this.commit_inspector(false);if inspector.pending.get(){for(j,b)in inspector.reference_buttons.iter().enumerate(){b.set_active(j==old.index());}return;}inspector.set_reference(lectern::editor::ReferencePoint::ALL[i]);});}
         for (button, equation) in [(workspace.inspector.add.clone(), false), (workspace.inspector.add_equation.clone(), true)] {
             let weak = Rc::downgrade(self);
@@ -662,7 +668,7 @@ impl ProjectWindow {
             if active && self.text_session.borrow().is_none() {
                 *self.text_session.borrow_mut() = Some(self.deck.borrow().clone());
                 self.workspace.borrow().stage.editing.set(true);
-                self.workspace.borrow().stage.status().set_label("Editing text · click outside to finish · Esc to cancel");
+                self.workspace.borrow().stage.status().set_label("Editing rich text · Ctrl+Enter to finish · Esc to cancel · Tab indents");
                 self.workspace.borrow().stage.focus_text();
             } else if !active { self.finish_text(false); }
             self.refresh(); return;
@@ -856,6 +862,8 @@ impl ProjectWindow {
         let editing = workspace.stage.editing.get() || workspace.stage.previewing.get();
         workspace.root.set_sensitive(!self.busy.get());
         workspace.inspector.root.set_sensitive(!editing && !workspace.frozen.is_visible());
+        workspace.inspector.inline_tools.set_visible(workspace.stage.editing.get());
+        workspace.inspector.inline_tools.set_sensitive(!self.busy.get()&&!workspace.stage.previewing.get());
         workspace.slides.set_sensitive(!editing && workspace.prepared.get());
         workspace.move_up.set_sensitive(!editing && !self.busy.get() && workspace.prepared.get() && workspace.stage.index() > 0);
         workspace.move_down.set_sensitive(!editing && !self.busy.get() && workspace.prepared.get() && workspace.stage.index()+1 < self.deck.borrow().slides.len());

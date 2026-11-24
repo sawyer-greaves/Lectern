@@ -39,7 +39,7 @@ figcaption { font-size: 9px; letter-spacing: 1.4px; color: var(--caption-color, 
   background: #fff; border: 2px solid #3584e4; cursor: se-resize; z-index: 5; }
 .element:not(.selected) .resize-handle { display: none; }
 .text-element code, .inline-editor code {
-  font-family: monospace; font-size: .92em; color: inherit;
+  font-family: var(--code-font, monospace); font-size: .92em; color: inherit;
   background: var(--code-surface, #edf2ef); border: 1px solid var(--code-border, #cfdbd4); border-radius: .3em;
   padding: .06em .24em; -webkit-box-decoration-break: clone; box-decoration-break: clone;
 }
@@ -144,3 +144,13 @@ body.capturing .preview-video, body.previewing .layout-aids { visibility: hidden
 body.capturing .interact-html { visibility:hidden; }
 .interactive-frame { border:0; width:100%; min-height:0; flex:1; background:white; }
 @media print { .interact-html { display:none!important; } }
+
+/* Shared rich text blocks: stage, direct editor, thumbnails and frozen export. */
+.rich-text { height:100%; }
+.rich-code { white-space:pre; tab-size:4; margin:0; padding:.5em .65em; overflow:auto;
+  background:var(--code-surface);border:1px solid var(--code-border);border-radius:.3em;
+  font: .92em/1.4 var(--code-font,monospace); }
+.rich-code code { font:inherit; padding:0; border:0; background:transparent; }
+.rich-display-math { margin:.35em 0; white-space:normal; min-height:1.5em; }
+.rich-display-math .katex-display, .rich-display-math .katex-display > .katex { text-align:inherit; }
+.text-list .text-list { margin:.1em 0; }

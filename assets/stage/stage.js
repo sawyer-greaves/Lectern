@@ -267,6 +267,7 @@ document.addEventListener('pointerdown', event => {
   }
 }, true);
 window.finishTextEditing = () => { if (editing && closeText) closeText(true); };
+window.cancelTextEditing = () => { if (editing && closeText) closeText(false); };
 slide.addEventListener('dblclick', event => {
   if (!window.editorEnabled || editing) return;
   const element = event.target.closest('.element');
@@ -288,35 +289,24 @@ slide.addEventListener('dblclick', event => {
   const panel = document.createElement('div'); panel.className = 'direct-editor';
   const root = document.createElement('div'); root.className = 'inline-editor text-element';
   const style = getComputedStyle(text);
-  for (const key of ['fontFamily','fontSize','fontWeight','fontStyle','lineHeight','letterSpacing','color','textAlign']) root.style[key] = style[key];
+  for (const key of ['fontFamily','fontSize','fontWeight','fontStyle','lineHeight','letterSpacing','color','textAlign','padding','background','border','borderRadius']) root.style[key] = style[key];
+  root.style.setProperty('--code-font',style.getPropertyValue('--code-font'));
   const [x,y,width,height] = rectangle(element);
   Object.assign(panel.style,{left:`${x}px`,top:`${y}px`,width:`${width}px`,height:`${height}px`});
   text.style.visibility = 'hidden';
-  const controls = document.createElement('nav');
-  const done = document.createElement('button'); done.textContent = 'Done';
-  const cancel = document.createElement('button'); cancel.textContent = 'Cancel (Esc)';
-  if (y+height+40 > slide.offsetHeight) controls.style.bottom = '100%'; else controls.style.top = '100%';
-  for (const align of ['left', 'center', 'right']) {
-    const button = document.createElement('button'); button.textContent = align[0].toUpperCase() + align.slice(1);
-    button.dataset.align = align; button.setAttribute('aria-label', `Align ${align}`);
-    button.addEventListener('pointerdown', event => event.preventDefault());
-    button.addEventListener('click', () => {
-      root.style.textAlign = align; text.style.textAlign = align;
-      send({kind:'align', id:element.dataset.id, align}); root.focus();
-    });
-    controls.append(button);
-  }
-  controls.append(done, cancel);
-  panel.append(root,controls); slide.append(panel);
-  controls.style.left = `${Math.max(-x, Math.min(0, slide.offsetWidth - x - controls.offsetWidth))}px`;
+  panel.append(root); slide.append(panel);
+  window.setTextAlignment = align => {
+    if(!['left','center','right'].includes(align))return;
+    root.style.textAlign=align;text.style.textAlign=align;
+    send({kind:'align',id:element.dataset.id,align});root.focus();
+  };
   closeText = accept => {
     editing = false; window.activeTextEditor.destroy(); window.activeTextEditor = null;
     send(accept ? {kind:'editing',active:false} : {kind:'cancel_editing'});
-    text.style.visibility = ''; panel.remove(); closeText = null;
+    text.style.visibility = ''; panel.remove(); closeText = null; window.setTextAlignment=null;
   };
   window.activeTextEditor = LecternInline.create(root,initial,source => send({kind:'text',id:element.dataset.id,text:source}),accept=>closeText(accept));
-  done.addEventListener('click',()=>closeText(true)); cancel.addEventListener('click',()=>closeText(false));
-  window.activeTextEditor.select(visible < 0 ? Math.max(0,initial.indexOf('$'+math.dataset.equation+'$')+1) : LecternInline.visibleOffset(initial,visible));
+  window.activeTextEditor.select(visible < 0 ? (LecternInline.expressions(initial)[[...text.querySelectorAll('[data-equation]')].indexOf(math)]?.offset ?? 0) : LecternInline.visibleOffset(initial,visible));
 });
 document.addEventListener('keydown', event => {
   if (playing) { if (event.key === 'Escape') { event.preventDefault(); closePlayback?.(); } return; }

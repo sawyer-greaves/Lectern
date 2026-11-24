@@ -43,6 +43,7 @@
     return output;
   }
   function toggle(source, a, b, marker) {
+    if(marker==='$$'||marker==='```'||(marker==='`'&&source.slice(a,b).includes('\n')))return blockToggle(source,a,b,marker==='`'?'```':marker);
     const before = source.slice(0,a), after = source.slice(b);
     const boldBoundary = marker === '*' && before.endsWith('**') && !before.endsWith('***');
     if (!boldBoundary && before.endsWith(marker) && after.startsWith(marker)) {
@@ -50,24 +51,69 @@
     }
     return {source:before+marker+source.slice(a,b)+marker+after,a:a+marker.length,b:b+marker.length};
   }
+  // Blocks retain UTF-16 source ranges; rendering never becomes document state.
+  function blocks(source) {
+    const lines=source.split('\n'), offsets=[];let at=0;for(const line of lines){offsets.push(at);at+=line.length+1;}
+    const result=[];
+    for(let i=0;i<lines.length;i++) {
+      const clean=lines[i].trim(), marker=clean==='$$'?'$$':/^```[\w+-]{0,32}$/.test(clean)?'```':null;
+      let end=marker?lines.findIndex((line,n)=>n>i&&line.trim()===marker):-1;
+      if(marker&&end<0){result.push({type:'literal-block',marker,start:offsets[i],end:source.length,contentStart:offsets[i],contentEnd:source.length,text:source.slice(offsets[i])});break;}
+      if(marker&&end>=0) {
+        result.push({type:marker==='$$'?'display-math':'code-block',start:offsets[i],end:offsets[end]+lines[end].length,
+          contentStart:offsets[i]+lines[i].length+1,contentEnd:Math.max(offsets[i]+lines[i].length+1,offsets[end]-1),text:lines.slice(i+1,end).join('\n')});
+        i=end;continue;
+      }
+      const prefix=/^([ \t]*)(?:- |\* )(?:\[([ xX])\] )?/.exec(lines[i]);
+      const depth=prefix?[...prefix[1]].reduce((n,c)=>n+(c==='\t'?2:1),0)/2:0;
+      result.push({type:'line',start:offsets[i],end:offsets[i]+lines[i].length,text:lines[i],prefix:depth<=8?prefix:null,depth:Math.min(8,Math.floor(depth))});
+    }
+    return result;
+  }
+  function blockToggle(source,a,b,marker) {
+    const before=source.slice(0,a),after=source.slice(b),open=marker+'\n',close='\n'+marker;
+    if(before.endsWith(open)&&after.startsWith(close))return {source:before.slice(0,-open.length)+source.slice(a,b)+after.slice(close.length),a:a-open.length,b:b-open.length};
+    const prefix=(before&&!before.endsWith('\n')?'\n':'')+open;
+    const suffix=close+(after&&!after.startsWith('\n')?'\n':'');
+    return {source:before+prefix+source.slice(a,b)+suffix+after,a:a+prefix.length,b:b+prefix.length};
+  }
+  function indent(source,a,b,outdent=false) {
+    const lo=Math.min(a,b),hi=Math.max(a,b),start=lo===0?0:source.lastIndexOf('\n',lo-1)+1;
+    const code=blocks(source).some(x=>(x.type==='code-block'||(x.type==='literal-block'&&x.marker==='```'))&&lo>=x.contentStart&&hi<=x.contentEnd);
+    const unit=code?'\t':'  ';
+    const lineEnd=source.indexOf('\n',lo),line=source.slice(start,lineEnd<0?source.length:lineEnd);
+    if(!outdent&&lo===hi&&!/^\s*[-*] /.test(line))return {source:source.slice(0,lo)+unit+source.slice(hi),a:lo+unit.length,b:lo+unit.length};
+    const final=hi>lo&&source[hi-1]==='\n'?hi-1:hi;
+    const nl=source.indexOf('\n',final),end=nl<0?source.length:nl;
+    let offset=start,deltaA=0,deltaB=0;
+    const text=source.slice(start,end).split('\n').map(line=>{
+      const removed=outdent?((code?/^(?:\t| {1,4})/:/^(?:\t| {1,2})/).exec(line)?.[0].length||0):0;
+      const added=outdent?'':unit;
+      if(a>=offset)deltaA+=added.length-Math.min(removed,a-offset);
+      if(b>=offset)deltaB+=added.length-Math.min(removed,b-offset);
+      offset+=line.length+1;return added+line.slice(removed);
+    }).join('\n');
+    return {source:source.slice(0,start)+text+source.slice(end),a:a+deltaA,b:b+deltaB};
+  }
+
   function visibleOffset(source, offset) {
     const positions = [];
     function append(parts) { for (const part of parts) {
       if (part.type === 'text') for (let i=0;i<part.text.length;i++) positions.push(part.start+i);
       else append(part.children);
     } }
-    if (/^(?:- |\* )/m.test(source)) {
-      let start = 0;
-      for (const line of source.split('\n')) {
-        const prefix = /^(?:- |\* )(?:\[[ xX]\] )?/.exec(line)?.[0] || '';
-        if (prefix.length > 2) positions.push(start);
-        append(tokens(line.slice(prefix.length), start+prefix.length)); start += line.length+1;
-      }
-    } else append(tokens(source));
+    const parts=blocks(source);let group=[];
+    const flush=()=>{const listed=group.some(x=>x.prefix);for(let n=0;n<group.length;n++){const line=group[n],prefix=line.prefix?.[0]||'';if(line.prefix?.[2]!==undefined)positions.push(line.start);append(tokens(line.text.slice(prefix.length),line.start+prefix.length));if(!listed&&n<group.length-1)positions.push(line.end);}group=[];};
+    for(const part of parts){if(part.type==='line')group.push(part);else{flush();for(let i=0;i<part.text.length;i++)positions.push(part.contentStart+i);}}flush();
     return positions[offset] ?? source.length;
   }
   // Noneditable KaTeX spans are atomic to the browser's native arrow movement.
   // Cross their boundaries in source coordinates, then paint editable LaTeX.
+  function expressions(source){
+    const output=[];const scan=parts=>{for(const t of parts){if(t.type==='$')output.push({source:t.children[0].text,offset:t.start+1});else if(t.children)scan(t.children);}};
+    for(const b of blocks(source)){if(b.type==='display-math')output.push({source:b.text,offset:b.contentStart});else if(b.type==='line')scan(tokens(b.text,b.start));}
+    return output;
+  }
   function mathArrow(source, focus, backwards) {
     function find(parts) {
       for (const part of parts) {
@@ -76,7 +122,7 @@
       }
       return null;
     }
-    if (!find(tokens(source))) return null;
+    if (!find(tokens(source)) && !blocks(source).some(x=>x.type==='display-math'&&(backwards?focus>x.start&&focus<=x.end:focus>=x.start&&focus<x.end))) return null;
     const character = backwards ? [...source.slice(0,focus)].at(-1) : [...source.slice(focus)][0];
     return focus + (backwards ? -1 : 1) * (character?.length || 0);
   }
@@ -86,7 +132,7 @@
     const undo = [], redo = [];
     root.contentEditable = 'true'; root.spellcheck = false;
     root.setAttribute('role','textbox'); root.setAttribute('aria-multiline','true');
-    root.setAttribute('aria-label','Slide text · Markdown live editing');
+    root.setAttribute('aria-label','Rich text · Ctrl+Enter finishes, Escape cancels, Tab indents, Ctrl+Tab leaves editing');
     const valid = text => !text.includes('\0') && new TextEncoder().encode(text).length <= 100000;
     const snapshot = () => ({source,a,b});
     function leaf(parent, text, start, end = start+text.length) {
@@ -167,26 +213,36 @@
     function render() {
       if (disposed || composition) return;
       rendering = true; nodes = []; maps = new WeakMap(); root.replaceChildren();
-      if (!/^(?:- |\* )/m.test(source)) paint(root,tokens(source));
-      else {
-        let offset = 0;
-        for (const line of source.split('\n')) {
-          const row = document.createElement('div'); row.className = 'md-line'; root.append(row);
-          const bullet = /^(?:- |\* )/.exec(line);
-          const task = /^(?:- |\* )\[([ xX])\] /.exec(line);
-          const prefix = task ? task[0] : bullet ? bullet[0] : '';
-          if (prefix) {
-            row.classList.add(task ? 'md-task-line' : 'md-list-line');
-            if ((b >= offset && b <= offset+line.length) || (a !== b && Math.min(a,b) <= offset && Math.max(a,b) > offset)) syntax(row,prefix,offset);
-            else if (task) {
-              const box=document.createElement('span');box.className='task-check';box.setAttribute('role','checkbox');box.setAttribute('aria-checked',String(task[1]!==' '));box.setAttribute('aria-disabled','true');row.append(box);
-              leaf(box,task[1]===' '?'☐':'☑',offset,offset+prefix.length);
-              leaf(row,' ',offset+prefix.length,offset+prefix.length);
-            } else leaf(row,'• ',offset,offset+prefix.length);
+      const parts=blocks(source);
+      if(parts.every(x=>x.type==='line'&&!x.prefix))paint(root,tokens(source));
+      else for(const block of parts) {
+        if(block.type!=='line') {
+          const row=document.createElement('div');row.className='md-line';root.append(row);
+          if(block.type==='literal-block'||active(block)) {if(block.type==='code-block'||block.marker==='```')row.classList.add('rich-code');leaf(row,source.slice(block.start,block.end),block.start,block.end);}
+          else {
+            leaf(row,'\u200b',block.start,block.start);
+            const preview=document.createElement(block.type==='code-block'?'pre':'div');
+            preview.className=block.type==='code-block'?'rich-code':'rich-display-math';preview.contentEditable='false';row.append(preview);
+            if(block.type==='code-block')leaf(preview,block.text,block.contentStart,block.contentEnd);
+            else {
+              LecternMath.render(preview,LecternMath.displaySource(block.text),JSON.parse(document.querySelector('.slide').dataset.macros),true);
+              const walker=document.createTreeWalker(preview,NodeFilter.SHOW_TEXT);while(walker.nextNode()){const node=walker.currentNode;maps.set(node,Array.from({length:node.length+1},()=>block.contentStart));nodes.push(node);}
+            }
+            leaf(row,'\u200b',block.end,block.end);
           }
-          paint(row,tokens(line.slice(prefix.length),offset+prefix.length));
-          offset += line.length+1;
+          continue;
         }
+        const row=document.createElement('div');row.className='md-line';root.append(row);
+        const prefix=block.prefix?.[0]||'',task=block.prefix?.[2];
+        if(prefix) {
+          row.classList.add(task!==undefined?'md-task-line':'md-list-line');row.style.marginLeft=`${block.depth*1.4}em`;
+          if((b>=block.start&&b<=block.end)||(a!==b&&Math.min(a,b)<=block.start&&Math.max(a,b)>block.start))syntax(row,prefix,block.start);
+          else if(task!==undefined) {
+            const box=document.createElement('span');box.className='task-check';box.setAttribute('role','checkbox');box.setAttribute('aria-checked',String(task!==' '));box.setAttribute('aria-disabled','true');row.append(box);
+            leaf(box,task===' '?'☐':'☑',block.start,block.start+prefix.length);leaf(row,' ',block.start+prefix.length,block.start+prefix.length);
+          }else leaf(row,'• ',block.start,block.start+prefix.length);
+        }
+        paint(row,tokens(block.text.slice(prefix.length),block.start+prefix.length));
       }
       const start = locate(a), end = locate(b);
       if (start && end && document.activeElement === root) {
@@ -243,6 +299,8 @@
     });
     root.addEventListener('keydown', event => {
       read();
+      if(event.key==='Tab'&&!event.altKey&&!event.metaKey){event.preventDefault();event.stopPropagation();if(event.ctrlKey){finish(true);return;}const next=indent(source,a,b,event.shiftKey);change(next.source,next.a,next.b);return;}
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='m'){event.preventDefault();event.stopPropagation();const next=toggle(source,Math.min(a,b),Math.max(a,b),event.shiftKey?'$$':'$');change(next.source,next.a,next.b);return;}
       if (!composition && !event.ctrlKey && !event.metaKey && !event.altKey && ['ArrowLeft','ArrowRight'].includes(event.key)
           && (a === b || event.shiftKey)) {
         const next = mathArrow(source,b,event.key === 'ArrowLeft');
@@ -276,6 +334,7 @@
     render();
     return {
       root,
+      format(marker) {read();const next=toggle(source,Math.min(a,b),Math.max(a,b),marker);change(next.source,next.a,next.b);root.focus();render();},
       get value() { return source; },
       set value(text) { change(text,Math.min(b,text.length)); },
       select(start,end = start) { a = start; b = end; root.focus(); render(); },
@@ -283,5 +342,5 @@
       destroy() { disposed = true; document.removeEventListener('selectionchange',selectionChanged); }
     };
   }
-  globalThis.LecternInline = {tokens,toggle,visibleOffset,mathArrow,create};
+  globalThis.LecternInline = {tokens,toggle,blocks,indent,expressions,visibleOffset,mathArrow,create};
 })();

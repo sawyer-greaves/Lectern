@@ -33,3 +33,9 @@ test('standard R is built in while custom commands stay scoped to their presenta
   assert.equal(math.render(target(),'\\lecternLocal',{'\\lecternLocal':'x^2'},false),null);
   assert.ok(math.render(target(),'\\lecternLocal',{},false));
 });
+test('rich display lines typeset as aligned math while explicit environments stay authored',()=>{
+  assert.equal(math.displaySource('x &= 1\ny &= 2'),'\\begin{aligned}x &= 1\\\\\ny &= 2\\end{aligned}');
+  assert.equal(math.render(target(),math.displaySource('x &= 1\ny &= 2'),{},true),null);
+  const authored='\\begin{aligned}x&=1\\\\y&=2\\end{aligned}';
+  assert.equal(math.displaySource(authored),authored);
+});

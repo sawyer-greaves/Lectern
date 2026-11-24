@@ -2,6 +2,7 @@ pub mod model;
 pub mod project;
 pub mod samples;
 pub mod render;
+pub mod rich_text;
 pub mod editor;
 pub mod object_clipboard;
 pub mod figures;

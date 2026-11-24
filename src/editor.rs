@@ -104,6 +104,13 @@ pub fn toggle_format(source: &str, start: usize, end: usize, marker: &str) -> (S
     let before: String = chars[..a].iter().collect();
     let selected: String = chars[a..b].iter().collect();
     let after: String = chars[b..].iter().collect();
+    if marker=="$$"||marker=="```" {
+        let open=format!("{marker}\n");let close=format!("\n{marker}");
+        if before.ends_with(&open)&&after.starts_with(&close){return(format!("{}{}{}",&before[..before.len()-open.len()],selected,&after[close.len()..]),a-open.chars().count(),b-open.chars().count());}
+        let prefix=format!("{}{open}",if !before.is_empty()&&!before.ends_with('\n'){"\n"}else{""});
+        let suffix=format!("{close}{}",if !after.is_empty()&&!after.starts_with('\n'){"\n"}else{""});
+        return(format!("{before}{prefix}{selected}{suffix}{after}"),a+prefix.chars().count(),b+prefix.chars().count());
+    }
     let n = marker.chars().count();
     let bold_boundary = marker == "*" && before.ends_with("**") && !before.ends_with("***");
     if !bold_boundary && before.ends_with(marker) && after.starts_with(marker) {

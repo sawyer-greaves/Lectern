@@ -54,8 +54,8 @@ pub fn deck() -> Deck {
             Element { id: format!("{prefix}-diagram"), rect: Rect { x: 752.0, y: 154.0, width: 430.0, height: 278.0 },
                 content: Content::Diagram { diagram: Diagram::Gaussian, caption: "CONTINUOUS IDEAS. CLEAR CONNECTIONS.".into() } },
             Element { id: format!("{prefix}-equation"), rect: Rect { x: 64.0, y: 445.0, width: 1152.0, height: 142.0 },
-                content: Content::Math { latex: sample.equation.into(), caption: sample.note.into(),
-                    style: MathStyle { font_size: 27.0, color: "role:ink".into(), panel: true, align: Alignment::Center, background_role: "surface".into() } } },
+                content: Content::Text { text:format!("$$\n{}\n$$\n{}",sample.equation,sample.note),
+                    style: TextStyle {font_size:20.0,color:"role:ink".into(),panel:true,align:Alignment::Center,..Default::default()} } },
         ] }
     }).collect();
     deck

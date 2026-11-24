@@ -18,7 +18,7 @@ html[data-pdf] #viewer-controls, html[data-pdf] .play-media { display:none; }
   .slide:last-child { break-after:auto; page-break-after:auto; }
   #viewer-controls,#export-status,.play-media,.media-preview { display:none !important; }
 }
-.text-element code { font-family:"monospace",monospace; }
+.text-element code { font-family:var(--code-font,"monospace"),monospace; }
 
 #viewer-controls button { color:#fff; background:#333; border:1px solid #666; }
 #viewer-controls button:disabled { opacity:.4; cursor:default; }

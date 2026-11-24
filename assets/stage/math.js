@@ -15,13 +15,17 @@
       return detail;
     }
   }
+  function displaySource(source) {
+    if(!source.includes('\n')||source.includes('\\begin{'))return source;
+    return '\\begin{aligned}'+source.split('\n').join('\\\\\n')+'\\end{aligned}';
+  }
   function renderAll(root, macros) {
     let errors = 0;
     for (const target of root.querySelectorAll('[data-equation]')) {
-      if (render(target,target.dataset.equation,macros,target.dataset.display !== 'false')) errors++;
+      if (render(target,target.dataset.multiline==='true'?displaySource(target.dataset.equation):target.dataset.equation,macros,target.dataset.display !== 'false')) errors++;
       target.getBoundingClientRect(); // Request used fonts before awaiting document.fonts.ready.
     }
     return errors;
   }
-  globalThis.LecternMath = {message,options,render,renderAll};
+  globalThis.LecternMath = {message,options,displaySource,render,renderAll};
 })();

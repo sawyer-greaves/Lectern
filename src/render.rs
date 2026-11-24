@@ -11,7 +11,7 @@ pub fn escape(text: &str) -> String {
 
 /// Deliberately small syntax: **bold**, *italic*, `code`, $math$, and newlines.
 /// Raw HTML and links stay literal. Unmatched delimiters stay literal too.
-fn inline_markdown(source: &str) -> String { inline_at_depth(source, 0) }
+pub(crate) fn inline_markdown(source: &str) -> String { inline_at_depth(source, 0) }
 fn math_end(source: &str) -> Option<usize> {
     source.char_indices().find(|(i, ch)| *ch == '$'
         && source[..*i].bytes().rev().take_while(|ch| *ch == b'\\').count() % 2 == 0)
@@ -68,7 +68,9 @@ fn inline_at_depth(source: &str, depth: usize) -> String {
 }
 
 /// Flat unordered lists and non-interactive task lists; all content is escaped.
-pub fn markdown(source: &str) -> String {
+pub fn markdown(source: &str) -> String { crate::rich_text::render(source) }
+
+pub(crate) fn markdown_flat(source: &str) -> String {
     if !source.lines().any(|line| line.starts_with("- ") || line.starts_with("* ")) {
         return inline_markdown(source);
     }
@@ -152,8 +154,8 @@ pub fn slide_body(deck: &Deck, index: usize, figures: &crate::figures::Views) ->
             Content::Text { text, style } => {
                 let style=crate::customization::resolved_text_style(deck,style);
                 let align = alignment(style.align);
-                write!(body, "<div class=\"text-element\" data-source=\"{}\" style=\"font-family:&quot;{}&quot;,sans-serif;font-size:{}px;font-weight:{};color:{};line-height:{};letter-spacing:{}px;text-align:{align};font-style:{}\">{}</div>",
-                    escape(text), escape(style.font_family.as_deref().unwrap_or(&deck.default_font)), style.font_size, style.weight, crate::customization::paint(deck,&style.color), style.line_height, style.letter_spacing,
+                write!(body, "<div class=\"text-element rich-text\" data-source=\"{}\" style=\"--code-font:&quot;{}&quot;,monospace;{}font-family:&quot;{}&quot;,sans-serif;font-size:{}px;font-weight:{};color:{};line-height:{};letter-spacing:{}px;text-align:{align};font-style:{}\">{}</div>",
+                    escape(text), escape(&style.code_font_family), if style.panel {format!("padding:16px;border:1px solid var(--surface-border);border-radius:14px;background:{};",if crate::model::valid_color(&style.background_role){&style.background_role}else{crate::customization::color(deck,&style.background_role)})}else{String::new()}, escape(style.font_family.as_deref().unwrap_or(&deck.default_font)), style.font_size, style.weight, crate::customization::paint(deck,&style.color), style.line_height, style.letter_spacing,
                     if style.italic { "italic" } else { "normal" }, markdown(text)).ok()?;
             }
             Content::Math { latex, caption, style } => {

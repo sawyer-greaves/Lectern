@@ -47,3 +47,24 @@ test('arrow navigation enters math from either side and walks editable source',(
   assert.equal(mathArrow(source,0,false),null);
   assert.equal(mathArrow('**$x$**',2,false),3);
 });
+
+test('rich blocks retain UTF-16 ranges and protect code dollars from math',()=>{
+  const {blocks,expressions}=globalThis.LecternInline;
+  const source='é\n```js\n$x$ <tag>\n```\n$$\nx &= 1\ny &= 2\n$$\n- root\n  - child';
+  const parsed=blocks(source);
+  const code=parsed.find(x=>x.type==='code-block'), math=parsed.find(x=>x.type==='display-math');
+  assert.equal(source.slice(code.contentStart,code.contentEnd),'$x$ <tag>');
+  assert.equal(source.slice(math.contentStart,math.contentEnd),'x &= 1\ny &= 2');
+  assert.deepEqual(expressions(source),[{source:'x &= 1\ny &= 2',offset:math.contentStart}]);
+  assert.equal(parsed.at(-1).depth,1);
+});
+test('block formatting and indentation preserve Unicode source and selections',()=>{
+  const {toggle,indent}=globalThis.LecternInline;
+  const next=toggle('é x',2,3,'$$');
+  assert.equal(next.source,'é \n$$\nx\n$$');assert.equal(next.source.slice(next.a,next.b),'x');
+  const code=toggle('a\nb',0,3,'`');assert.equal(code.source,'```\na\nb\n```');
+  assert.equal(indent('- root\n- child',7,14).source,'- root\n  - child');
+  assert.equal(indent('- root\n  - child',9,16,true).source,'- root\n- child');
+  assert.equal(indent('é',1,1).source,'é  ');
+  assert.equal(indent('```\na\n```',5,5).source,'```\na\t\n```');
+});

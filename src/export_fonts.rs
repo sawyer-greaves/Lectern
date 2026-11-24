@@ -63,7 +63,7 @@ fn face(family:&str,bold:bool,italic:bool,required:Option<u32>,characters:&BTree
 }
 pub fn css(deck:&Deck)->Result<String,String>{
     let mut families=BTreeSet::from([deck.default_font.clone(),"monospace".into()]);
-    for element in deck.slides.iter().flat_map(|s|&s.elements){if let Content::Text{style,..}=&element.content {if let Some(family)=crate::customization::resolved_text_style(deck,style).font_family {families.insert(family);}}}
+    for element in deck.slides.iter().flat_map(|s|&s.elements){if let Content::Text{text,style}=&element.content {if text.contains('`'){families.insert(style.code_font_family.clone());}if let Some(family)=crate::customization::resolved_text_style(deck,style).font_family {families.insert(family);}}}
     if families.len()>32{return Err("Export supports up to 32 font families.".into());}
     let mut characters:BTreeSet<u32>="0123456789 /LECTRNInstitution logox•☐☑".chars().map(u32::from).collect();
     let mut add=|text:&str|{characters.extend(text.chars().filter(|ch|!ch.is_control()).map(u32::from));};
