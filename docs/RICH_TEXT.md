@@ -1,7 +1,8 @@
 # 1.2 rich text development checkpoint
 
 Create → Add Object → **Rich text** combines prose, mathematics and code.
-This is 1.2.0-dev, awaiting user acceptance. It is not intended for production use;
+The user accepted these 1.2 controls; the current source version is 1.3.0.
+See [canvas controls](CANVAS.md). This remains active development;
 compatibility with presentations made by previous versions is not required.
 Keep original projects when trying development builds. No Flatpak installation
 or release publication is part of this checkpoint.
@@ -70,7 +71,7 @@ bash dev/cargo.sh build --locked
 GDK_BACKEND=x11 G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_1_2=1 ./target/debug/lectern
 ```
 
-Expected: 102 Rust tests, 15 JavaScript tests, a warning-free build and
+Expected: all Rust tests, 15 rich-text/media JavaScript tests, a warning-free build and
 `1.2 RICH TEXT CHECK PASSED` naming a disposable `.cache/v12-rich-*` directory.
 The native check covers mixed math/code/nested tasks, independent code font,
 Save's raised surface, native Math/Cancel/Finish/alignment controls, Tab, exact
@@ -93,5 +94,5 @@ Manual acceptance in the development app:
    thumbnails and multiline layout. Correct invalid math before exporting.
 
 Automated events are not a substitute for physical input and user acceptance.
-The installed accepted 1.0.1 and published artifacts are unchanged. Drag ghosting
+Consult NOTES.md for the current installed/released version and observed checks. Drag ghosting
 from R02 remains unreproduced; later canvas/animation/portability work is deferred.

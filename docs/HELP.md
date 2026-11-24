@@ -26,8 +26,19 @@ like $x^2$. Arrow into it to edit the LaTeX. Code keeps dollar signs literal.
 Drag a selected object or its resize handle. Shift preserves text/equation box
 proportions; figures/videos preserve proportions automatically. Numeric Width and
 Height remain independent. X/Y describe the selected reference point (center
-by default) as slide fractions. Objects stay
-on the slide. Rulers and blue projections help positioning; snapping is not enabled.
+by default) as slide fractions. Objects may extend
+outside the slide onto a bounded pasteboard. Canvas → Show all objects reveals
+it; the object dropdown under Edit selects even fully off-slide objects.
+Bring onto slide recovers the selection in one undo step. Oversized objects
+shrink to fit, subject to a one-unit minimum dimension.
+
+Canvas → Snap to objects and slide optionally aligns the selected reference
+point to slide or other-object edges/centers during dragging. Orange guides show
+matches within six screen pixels. Hold Alt to bypass. Numeric edits, resizing
+and arrow nudges stay exact. Changing these options never moves objects.
+The pasteboard extends one slide beyond each edge; the entire object must fit
+there. Output, thumbnails and presenting clip at the paper, hiding off-slide
+objects. HTML still contains their rendered source under that clipping.
 
 Plain arrows nudge a selected object one slide unit. In text/fields they move the
 caret. Without selection they navigate slides; Page Up/Down also navigate.

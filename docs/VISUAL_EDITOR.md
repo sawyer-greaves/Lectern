@@ -1,3 +1,7 @@
+> Current 1.3 canvas workflow: off-slide placement, recovery and optional snapping
+> are described in [the canvas guide](CANVAS.md). Historical milestone notes below
+> retain the original on-slide bounds and unsnapped behavior for older diagnostics.
+
 > Current 1.2 workflow: use **Rich text** for prose, code and equations. See
 > [rich text controls and acceptance checks](RICH_TEXT.md). The milestone notes
 > below retain historical Text/Equation instructions for older diagnostics.
@@ -688,3 +692,18 @@ object. It includes Math (inline/display), alignment, Finish and Cancel.
 [The rich-text guide](RICH_TEXT.md) covers syntax, independent code font,
 background, keyboard exit and targeted acceptance checks. Save now uses a raised
 split-button surface while retaining its Save As dropdown and shortcuts.
+
+
+## Version 1.3 canvas checkpoint
+
+The bounded pasteboard extends one slide beyond each edge. Canvas controls offer
+Show all objects and optional reference-aware drag snapping; Alt bypasses snapping.
+The Edit object dropdown selects off-slide objects and Bring onto slide recovers
+them. These replace earlier all-on-slide placement restrictions. Inspector X/Y
+remain fractional coordinates of the chosen reference; size edits remain
+independent. Output is clipped to the paper. See [checks and recovery](CANVAS.md).
+
+
+The 1.3 ruler follow-up centers the 0/1 endpoint labels on their ticks and moves
+left-ruler numbers clear of the graduation lines. Text bounds are checked in
+the native app at normal/narrow widths and with the pasteboard visible.

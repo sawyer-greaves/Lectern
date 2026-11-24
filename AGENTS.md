@@ -4,6 +4,19 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 
 ## Current authorization
 
+- On 2026-11-23 the user explicitly authorized finishing/pushing 1.3, publishing
+  its GitHub release and installing the exact current Flatpak, superseding the
+  earlier no-install boundary. Use existing offline build inputs, unchanged
+  sandbox and muted app-only checks; preserve user data/development app/tags.
+  They requested docs/HANDOFF_1_4.md for ordered object appearances ONLY, with
+  no backward compatibility requirement. No 1.4 code until handoff invocation.
+  See SPEC section 51; no new downloads/integrations or Flathub publication.
+
+- On 2026-11-23 the user accepted 1.2 and authorized 1.3 off-slide geometry and
+  optional reference-aware snapping (R16/R03), with no backward-compatibility
+  requirement. Existing offline/native/Git limits and no Flatpak installation
+  continue. See SPEC section 50; later releases stay deferred.
+
 - On 2026-11-23 the user accepted 1.1 with a Save-button surface tweak and
   authorized starting 1.2's nine rich text/math roadmap requests. No Flatpak
   installation. Older-presentation compatibility is optional during active

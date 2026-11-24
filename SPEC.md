@@ -945,3 +945,48 @@ presentations is explicitly optional: this remains active development, not a
 production-use format. Do not spend effort on legacy migrations at the expense
 of the new rich text model/editor. Keep original files safe and schema validation
 explicit. Preserve the current user icon bytes and independent nontext features.
+
+
+## 50. 1.2 accepted and 1.3 authorized — 2026-11-23
+
+The user reported everything works really well and authorized 1.3 (R16/R03).
+Backward compatibility remains optional; no migration requirement. Keep existing
+native/offline/Git permissions and no Flatpak installation/release. Implement
+bounded off-slide geometry first, then optional reference-aware drag snapping.
+The editor pasteboard extends one slide beyond each paper edge, with objects
+up to twice the slide dimensions and finite bounded coordinates. Provide a
+Show all objects view, native object selector and Bring onto slide recovery.
+Snapping starts off, aligns the selected reference to slide/other-object
+edges/centers, shows guides, and Alt-drag bypasses it. Typed coordinates and
+one-unit nudges stay precise. UI choices do not dirty the deck or move objects.
+Thumbnails/presenter/HTML/PDF clip to paper; no pasteboard or guides in output.
+Schema 8 records the expanded geometry policy. Preserve 1.2 editing, private
+notes, media isolation and exact current icon. Later roadmap work stays deferred.
+
+
+During 1.3 the user additionally reported ruler endpoint labels (0/1) missing
+their graduation alignment and left-ruler ticks overlapping numbers. Center
+endpoint labels on their tick coordinates and separate vertical labels from
+graduations; verify actual rendered text bounds at different pane widths.
+
+
+## 51. Current-version release/install and 1.4 handoff — 2026-11-23
+
+After finishing 1.3, the user explicitly requested pushing to GitHub, creating a
+release, installing the current Flatpak, and preparing a handoff prompt for 1.4.
+This supersedes the earlier no-install/no-release boundary for the current
+version. Prepare 1.3.0 with matching source, checksums and notices; build offline,
+verify and install the exact bundle for the user account with existing unchanged
+sandbox permissions, run muted app-only checks, and publish through existing
+GitHub access. No new downloads, separate login, Flathub publication, broader
+filesystem/network/desktop grants or hardware audio/camera/microphone tests.
+Keep the development app, project data, existing tags/artifacts and user SVG.
+
+For 1.4, the ONLY requested animation is objects appearing in a chosen order on
+a given slide. No fades, motion, transitions, timed effects or general timeline.
+Backward compatibility is not required. This turn prepares docs/HANDOFF_1_4.md;
+implementation starts when the user invokes it in the next chat. Keep playback
+state transient, validated order in the model, shared native/HTML navigation,
+static PDF final state, private notes and explicit media interaction. The handoff
+should define a minimal ordered-reveal workflow and stop for testing; no later
+roadmap features or automatic next release/install authorization is implied.

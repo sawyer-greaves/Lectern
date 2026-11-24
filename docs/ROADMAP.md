@@ -1,8 +1,8 @@
 # Lectern roadmap
 
-Updated 2026-11-23. Current released baseline: **1.0.1**. The user accepted
-1.1 and authorized 1.2 development; no Flatpak installation is requested.
-See [rich text development and checks](RICH_TEXT.md). R02 drag ghosting remains
+Updated 2026-11-23. Current source version: **1.3.0**; see NOTES.md for release/install results. The user accepted
+1.1 and 1.2 and authorized 1.3 development; no Flatpak installation is requested.
+See [canvas development and checks](CANVAS.md). R02 drag ghosting remains
 unreproduced. Later releases remain planning only. SPEC.md is authoritative;
 the roadmap itself does not authorize additional work or release publication.
 
@@ -34,7 +34,7 @@ layout at multiple panel/window sizes; media preview and isolation; app-only
 captures. Preserve notes privacy and the accepted HTML/PDF pipeline. State what
 was actually reproduced or tested; user acceptance precedes release completion.
 
-## 1.2 — Unified rich text and equations
+## Accepted development scope: 1.2 — Unified rich text and equations
 
 Treat these nine requests as one coordinated editor milestone. The current
 saved model has separate Text and Math objects; unifying them affects source,
@@ -67,7 +67,7 @@ fenced code and nested lists, plus per-object background and code typography.
 Check caret entry, active syntax, undo/cancel, clipboard, restart and common
 editor/thumbnail/HTML/PDF rendering. User acceptance is still required.
 
-## 1.3 — Canvas placement and alignment
+## Current development scope: 1.3 — Canvas placement and alignment
 
 | ID | Work | Intended result |
 | --- | --- | --- |
@@ -79,7 +79,8 @@ same coordinate system. Changing the reference or enabling snapping must not mov
 existing objects. Keep inspector values, drag/resize, proportional sizing,
 clipboard, persistence and history consistent. Thumbnails and exports show only
 the slide area; editor pasteboard/guides remain editor-only. This requires a
-reviewed geometry/schema policy; it does not relax v1.0.1 bounds retroactively.
+reviewed geometry/schema policy, now defined in SPEC section 50 and the
+[canvas guide](CANVAS.md). Compatibility with older presentations is optional.
 
 ## 1.4 — Basic presentation animation
 
@@ -87,13 +88,12 @@ reviewed geometry/schema policy; it does not relax v1.0.1 bounds retroactively.
 | --- | --- | --- |
 | R17 | Very basic animation support | Add a small, predictable presentation-animation feature set. |
 
-Review a deliberately narrow proposal before implementation, such as click-to-
-reveal objects with an optional simple fade. These are suggestions, not an
-approved effect list. Decide whether slide transitions are also wanted. Define
-step navigation/backtracking, media interaction, presenter/next preview, timer
-behavior, reduced motion and static PDF output. Use one deterministic sequence
-for native presenting and HTML export; do not introduce a general timeline or
-executable animation expressions without a new scope decision.
+The user narrowed R17 on 2026-11-23: **only whole objects appearing in a chosen
+order on a slide**. No fades, motion, transitions, timed effects or timeline.
+Backward compatibility is unnecessary. The next-chat implementation prompt is
+[HANDOFF_1_4.md](HANDOFF_1_4.md); this 1.3 chat prepares that handoff, not 1.4 code.
+Use transient reveal playback in native/HTML, validated saved order and a static
+final state for PDF/thumbnails. Preserve notes privacy and explicit media actions.
 
 ## 1.5 — Portable projects and assets
 
@@ -150,7 +150,7 @@ combined wishlist order, not priority. The first list is recorded in SPEC.md
 section 45; the additional requests and sequencing decision are in section 46.
 Section 47 adds BibTeX citations and moves animations before asset portability.
 The [1.1 implementation handoff](HANDOFF_1_1.md) is retained as historical scope;
-SPEC section 49 authorizes the current 1.2 work.
+SPEC section 50 authorizes the current 1.3 work.
 Earlier unrelated future ideas are retained in SPEC.md and are not silently added
 to these releases. No dates, effort estimates, new dependencies, installations or
 desktop integrations are promised. Review and authorize each implementation scope

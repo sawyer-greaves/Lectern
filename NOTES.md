@@ -5012,3 +5012,174 @@ authorization; no force push or credential/login changes.
 
 Created source checkpoint 1603740 on main with the validated implementation and
 native diagnostic. Documentation checkpoint records this result next.
+
+
+## 2026-11-23 — 1.2 accepted, 1.3 canvas work authorized
+
+The user reported everything works really well and authorized version 1.3,
+again without backward compatibility. Existing no-Flatpak-installation and
+native/offline/Git permissions continue. Read current SPEC/AGENTS, roadmap,
+1.2 results, geometry/editor/clipboard/stage/native UI and relevant guides.
+Started from clean main 27ce9c3, matching origin/main after the observed previous
+push 5d492a2..27ce9c3. Explained intended files and bounded geometry/snapping
+behavior before editing. SPEC section 50 and AGENTS record the newer scope.
+No later animation/asset/library/citation work is authorized here.
+
+Implemented R16 bounded pasteboard geometry, then R03 optional drag snapping.
+Schema 8 permits whole rectangles within [-W,2W] × [-H,2H], sizes at least one
+unit and at most 2W × 2H. Negative and fully off-slide geometry is validated,
+saved, copied and undoable. Numeric X/Y now allow reference fractions -1..2.
+One-unit nudges cross the paper and stop at pasteboard limits. Bring onto slide
+retains size unless larger than paper, then fits with a one-unit minimum.
+Reviewed the extreme wide/thin case and fixed recovery so it cannot create a
+sub-unit dimension. New native Canvas controls include optional snapping,
+Show all objects, a complete stacking-order object selector and recovery.
+Dropdown selection reveals off-slide objects. Invalid pending properties retain
+selection and the warning. These choices are UI state, not document history.
+
+The editor's pasteboard view shows the full bounded region. Normal paper fit
+retains accepted 1.1 spacing. Native preview cropping mirrors its scale and
+remains paper-only. Overflow is visible only for the main editor outside capture;
+secondary preview stages, presentation, thumbnails, HTML and PDF retain clipping.
+Snapping uses the chosen nine-point reference against paper/other-object edges
+and centers, nearest independently per axis within six screen pixels. Orange
+feedback is editor-only; Alt-drag bypasses. Resize, typed coordinates and nudges
+remain precise. Shared geometry.js drives actual pointer handling and focused
+tests; Rust validates the one final rectangle. Escape restores preview geometry.
+No new dependency, download, software or integration.
+
+Executed `bash dev/cargo.sh test --locked` in the approved rootless offline
+container: .cache/v13-foundation-tests.log passed all 104 Rust tests. This includes
+two new canvas tests for bounded negative/large geometry, atomic invalid edits,
+history, persistence, off-slide clipboard, recovery and boundary nudging. Updated
+three historical editor assertions to check pasteboard limits instead of the
+superseded paper-only restrictions. After the thin-object fix, focused
+`bash dev/cargo.sh test --locked --test canvas` passed 2/2 in
+.cache/v13-recovery-tests.log. No test failure was ignored.
+
+Direct node commands for dev/tests/{geometry,inline-editor,math,interactive}.test.cjs
+passed 4+8+5+2=19 cases, logs v13-geometry-js-verified.log, v13-inline-js.log,
+v13-math-js.log and v13-interactive-js.log. Initial v13-geometry-js.log had one
+strict-float equality failure (3 versus 2.9999999999999996 in a viewport-ratio
+assertion); replaced that assertion with a 1e-12 tolerance, not a geometry change.
+Checks cover all nine snapping references, screen-space thresholds, invalid
+snap targets, off-paper/proportional resize and finite move bounds.
+
+Native offline builds succeeded. Initial v13-native-build.log exposed one unused
+gtk diagnostic import; removed it. v13-native-final-build.log is warning-free
+(11.75s). The final fixture added a visible partial-object background for honest
+PDF clipping QA; v13-native-canvas-build.log succeeded warning-free (11.22s).
+No native test runs concurrently with a build; fresh-process validation uses the
+same frozen executable. Native light run and reviewed output follow below.
+
+
+Native pointer evidence: v13-native-light.log first failed a strict expectation
+of y=420 after entering 420/720 through a five-decimal field. Instrumented
+v13-native-pointer-evidence.log shows the target at y=419.99760000000003 and the
+moving object correctly snapped to y=419.9976, with two guides and center
+reference. The fixture now uses exactly representable fractional coordinates
+(90/720 and 450/720); numeric field precision was not changed. The next run
+v13-native-verified-light.log reached later drag checks but its helper assumed
+selection after Escape/undo. Updated it to click the intended element as a real
+pointer does, rather than requiring a preselected DOM node.
+
+During continued 1.3 work the user reported ruler 0/1 labels missing their marks
+and left-ruler ticks overlapping labels. Explained the intended fix and added
+it to SPEC. A small shared rulerLabel helper centers horizontal labels on all
+marks; vertical labels use their tick y-coordinate, central baseline and a
+right-aligned position ending before the seven-pixel graduations. Added a fifth
+geometry JS case; v13-ruler-geometry-js.log passes 5/5 (20 JS cases total with
+existing suites). Native rulers(c) measures actual rendered label bounds and
+separation at ordinary and narrower pane widths and with the pasteboard shown.
+
+v13-native-rulers-light.log passed the ruler measurements, snapping, release,
+exact undo/redo, reference change and cancelled drag. Reviewed its exact native
+rulers-narrow.png: endpoint labels center on marks and left numbers clear the
+ticks. It then exposed a real new dropdown-state issue: after selection was
+cleared, selecting the first object did not reselect it. Added an explicit
+Select an object sentinel entry, with typed None handling and stable 1-based
+object choices, so the dropdown distinguishes no selection from the first
+object. Diagnostic keeps this regression case. Next native run follows below.
+
+Also changed paper overflow from hidden to clip to prevent focus on an off-slide
+HTML control from scrolling hidden content into view. Main editing alone still
+uses visible overflow; captures and all presentation output clip. Added an
+export focus assertion, native crop-to-DOM verification and a saved actual
+paper-thumbnail.png for visual comparison. No imported code executes here.
+
+
+The corrected selector run .cache/v13-native-object-selector-light.log PASSED
+in full, output .cache/v13-canvas-52171f1c-5afa-4e05-a3f4-5f5ec669b76d. Native
+ruler text measurements, snap/reference/Alt, cancelled drag, exact history,
+off-slide dropdown/recovery, fresh-process reopen, model-to-DOM paper crop,
+thumbnail and HTML/PDF/focus-clipping checks passed. Rendered and reviewed the
+actual PDF: partial panel/text clips at the left paper edge, fully outside
+object absent, one 960x540pt page, no JavaScript. No Poppler warning on this
+fixture. Reviewed native ruler/pasteboard captures and actual paper thumbnail.
+
+That pasteboard capture revealed a separate projection-line overlap: an off-slide
+object's blue vertical guide could cross the left-ruler label column. Added an
+SVG mask over horizontal/vertical label bands for selection AND snapping guides;
+ruler ticks/labels remain unmasked. Native checks require these masks. This
+addresses the user's overlap report in the off-slide view as well. Size controls
+now derive their maximum from 2×slide dimensions, avoiding clamped readouts for
+large valid custom slides. Final .cache/v13-final-tests.log was interrupted with
+exit 143 during export tests after three export cases passed, with no assertion
+failure reported. It is retained as an incomplete run, not a passing result;
+repeat final suite and native/build checks follow below.
+
+
+Final repeat `bash dev/cargo.sh test --locked` PASSED all 104 Rust cases in
+.cache/v13-final-regression.log, including the binary/UI compilation after the
+sentinel and size-control changes. All 20 direct JS cases passed in
+v13-final-{geometry,inline,math,interactive}-js.log. No assertion failure or
+warning is hidden by the earlier interrupted run. Final offline `bash
+dev/cargo.sh build --locked` in v13-release-checkpoint-build.log succeeded
+warning-free (0.19s cached); this is a development build, not a release artifact.
+Native checks use the frozen executable. Exact SVG extraction/resource-to-binary
+matching confirms the user's unchanged 65aebd94…fa3c6a74 icon in that executable.
+No alternative SVG changed. Final dark canvas/ruler check and rich-text native
+regression follow below; no further implementation planned unless they expose
+an actual failure.
+
+
+Final dark native .cache/v13-native-final-dark.log PASSED the complete 1.3 suite,
+output .cache/v13-canvas-2d24b8ef-64d5-445f-8527-e0a29462ae26. Reviewed its actual
+pasteboard.png: numeric labels are aligned/readable, projection lines leave the
+label bands clear, off-slide object selected via native list and recovery button
+enabled. The light full run and final dark run both passed; no physical mouse/
+multimonitor acceptance is claimed. Dark run used the final masked-ruler source.
+
+## 2026-11-23 — Current release/install and 1.4 handoff requested
+
+Before completion the user explicitly requested pushing to GitHub, creating the
+current release, installing its Flatpak, and preparing a handoff to implement
+1.4. They narrowed animation to ONLY objects appearing in a chosen order on a
+slide, again without compatibility requirements. Explained release/metadata/
+diagnostic/handoff files before editing. SPEC section 51 and AGENTS supersede
+the earlier no-install boundary for 1.3. No permission question is needed for
+that explicitly requested installation/publication. 1.4 code remains deferred
+until handoff invocation; no fades/motion/transitions/timing/timeline work.
+
+Read packaging/flatpak/README.md, preceding release/installed notes and existing
+asset preparation scripts. `gh release list --repo sawyer-greaves/Lectern
+--limit 4` succeeded using existing access; v1.0.1 is Latest, v1.0.0 retained.
+No login/token/integration change. `bash dev/check-flatpak-tools.sh` passed:
+Flatpak 1.16.6, Builder 1.4.8 and GNOME 51/Rust 26.08 refs present. Runtime/SDK/
+Rust commits exactly match the previous verified 1.0.1 preparation:
+2ec125d2…112663 / 7e690e58…98020 / 14774ceb…14ebc. No tools/runtime download.
+
+Set Cargo/package version 1.3.0 and added AppStream entry, preserving 1.0.1
+history. Restricted prepare.py's current-version substitution to the first
+release (count=1), so historical entries stay intact. AppStream --no-net and
+desktop validation passed (one pre-existing pedantic suggestion); Python AST,
+XML version-history and handoff/guide-link checks passed. Added GTK app-only
+snapshot fallback for the v1.2/v1.3 diagnostics inside FLATPAK_ID, avoiding the
+repository Python/X11 helper in the installed runtime. No production behavior
+or sandbox permission change. docs/HANDOFF_1_4.md supplies the narrow next-chat
+implementation prompt, navigation/output constraints, workflow and tests.
+
+Stable native build v13-stable-native-build.log passed warning-free (33.54s).
+Created source commit e9f6385 with 1.3.0 metadata and installed capture fallback.
+All changed guide links and git diff --check passed. Native rich-text regression
+is running; release preparation/installed checks remain pending below.

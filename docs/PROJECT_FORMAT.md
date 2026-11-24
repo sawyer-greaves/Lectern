@@ -1,4 +1,4 @@
-# Lectern project format, schema 7
+# Lectern project format, schema 8
 
 A project is a named ordinary folder, for example `Gaussian integral/`, with
 `deck.json` inside. First Save and Save As ask for a name and a parent location,
@@ -17,7 +17,7 @@ is a small, persistent hidden advisory lock file, not evidence of a stale
 session; never remove it to bypass a busy-project warning. Opening a project
 does not modify it. Schema-1 projects open through an in-memory migration that
 adds the original default font and inheriting text-box styles, preserving IDs,
-geometry and source. The file stays unchanged until Save. New saves use schema 7;
+geometry and source. The file stays unchanged until Save. New saves use schema 8;
 older Lectern builds that only support schema 1 cannot open those new saves.
 
 Rename stages a new title and folder name, marked as unsaved. Save shows the
@@ -34,7 +34,7 @@ not implemented in Milestone 2.
 
 `deck.json` contains UTF-8 structured JSON, independent of rendered HTML:
 
-- `schema_version`: currently `7`; earlier schemas through 6 have existing in-memory decoding. Other versions
+- `schema_version`: currently `8`; earlier schemas through 7 have existing in-memory decoding. Other versions
   and unknown fields are rejected without rewriting the project.
 - `default_font`: the presentation font family, initially `Adwaita Sans`.
   Text styles use optional `font_family`: null inherits the default, and a named
@@ -57,7 +57,8 @@ not implemented in Milestone 2.
 Content types are `text` (text and explicit typography), `math` (LaTeX, caption,
 font size/color/panel style), `diagram` (the trusted bundled Gaussian drawing
 and caption), and `figure` (an asset reference). IDs must be unique across the
-deck. Coordinates must be finite, positive in size, and inside the slide.
+deck. Coordinates must be finite with positive sizes, within the bounded pasteboard
+defined in the schema-8 section below.
 JSON numbers retain full `f64` precision through save/load. Rendering follows
 these stored rectangles; it never derives coordinates from asset dimensions.
 The authoritative definitions and field names are in `src/model.rs`.
@@ -268,3 +269,15 @@ The code family applies to inline and fenced code; exports freeze resolved fonts
 Existing internal `math` fixtures remain readable where supported; no old-project
 conversion or compatibility guarantee is part of 1.2. Retain original projects
 before trying this development build. Unsupported schema versions fail validation.
+
+
+## 1.3 development: bounded off-slide geometry (schema 8)
+
+The content/rectangle shape is unchanged; the geometry policy changes. Rectangles
+may cross the paper or be fully off-slide. Their entire bounds must lie in the
+region from (−slide width, −slide height) to (2×slide width, 2×slide height).
+Dimensions are finite, at least one unit, and at most twice the corresponding
+slide dimension. Invalid edits/loads fail validation; old files are never rewritten
+on Open. Backward compatibility is optional during development. Snapping,
+reference, selection, guides and pasteboard view are UI state, never persisted.
+Output clips at the paper. See [canvas behavior and checks](CANVAS.md).

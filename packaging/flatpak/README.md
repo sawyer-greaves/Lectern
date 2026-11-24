@@ -220,3 +220,15 @@ bundle, copied from the pinned SDK extension and checksummed in preparation.json
 It is installed under /app/share/licenses/rust-standard-library. No download or
 host-wide license/config changes. Public source archives omit preparation.json
 (host-local paths) and use sanitized build metadata and relative checksums.
+
+
+## Current 1.3 release authorization — 2026-11-23
+
+The user explicitly requested finishing/pushing 1.3, creating its GitHub release
+and installing the exact current Flatpak. This supersedes the earlier no-install
+boundary for this version. Use existing offline inputs and unchanged sandbox;
+no new downloads, Flathub publication or separate login. Verify the exact bundle
+in the installed app, retain matching source/notices/checksums and preserve prior
+releases/data/development app. See NOTES.md for observed results. The new 1.4
+handoff is ordered object appearances only; it does not authorize automatic
+1.4 publication or replacement installation.
