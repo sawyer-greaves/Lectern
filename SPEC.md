@@ -1000,3 +1000,37 @@ unchanged. All 104 Rust/20 JS cases, native canvas/rich-text and installed
 startup/rich-text/canvas/export checks passed as recorded in NOTES. Physical
 picker/hardware checks were not repeated. The 1.4 handoff is prepared; no 1.4
 code has begun. Keep prior releases/tags and the development app.
+
+
+## 52. 1.4 handoff invoked, ruler clearance and default snapping — 2026-11-23
+
+The user invoked docs/HANDOFF_1_4.md: implement only ordered whole-object
+appearances, plus fix clipped left-ruler labels and enable snapping by default.
+Continue current main, preserve all assets/changes and installed/published 1.3.0.
+Existing offline/native diagnostic and normal commit/push permissions apply.
+Stop for user testing after validated development work. No 1.4 install, release,
+tag, downloads, dependencies, integration expansion or 1.5 implementation.
+Compatibility/migration is not required; Open must preserve original files.
+
+Schema 9 adds slide.appearances: unique ordered references to that slide's real
+objects, bounded by its object count and existing document budgets. Rust validates
+atomic ordering/history/delete/duplicate operations. Paste starts always visible;
+stacking remains independent. A cancellable native order list supports Add,
+Remove, Earlier/Later; Apply is one undo step. Editor/thumbnails/next preview/PDF
+show final state, with existing clipping and static companions/posters.
+
+Playback is transient. Start-current/first and explicit Home/End jumps (including
+the same slide) reset to step 0. Next reveals one object, then advances to the
+next slide at 0. Previous reverses reveals, then enters the previous slide fully
+revealed. The final step of the final slide is bounded. Native/HTML agree;
+private console reports steps without leaking notes. First forward reveal starts
+the stopwatch; paused navigation stays paused. Hidden controls are inaccessible;
+reveals never activate media/HTML. Existing isolated explicit interaction and
+native whole-session Escape persist. PDF has one final-state page per slide.
+
+Reserve a wider stage gutter for full numerical left-ruler labels without moving
+their tick alignment or allowing projection overlap. Verify actual text bounds
+at multiple window/panel widths and light/dark appearance. Snapping now starts
+on per-window, retaining its control, reference-aware rules and Alt bypass.
+Preference/reference changes never move objects, dirty data or add history.
+See docs/APPEARANCES.md and NOTES.md for checks and observed evidence.

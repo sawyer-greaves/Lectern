@@ -5,11 +5,11 @@ window.afterPaint = () => Promise.race([
   new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   new Promise(resolve => setTimeout(resolve, 200))
 ]);
-let canvasOptions={active:false,overview:false,snapping:false,reference:4};
+let canvasOptions={active:false,overview:false,snapping:true,reference:4};
 let snapGuides=[];
 const fitSlide = () => {
-  const {scale}=LecternGeometry.viewport(innerWidth,innerHeight,slide.offsetWidth,slide.offsetHeight,canvasOptions.overview);
-  slide.style.left = `${(innerWidth + 28) / 2}px`;
+  const {scale,left,width}=LecternGeometry.viewport(innerWidth,innerHeight,slide.offsetWidth,slide.offsetHeight,canvasOptions.overview);
+  slide.style.left = `${left + width / 2}px`;
   slide.style.transform = `translate(-50%, -50%) scale(${scale})`;
   window.updateLayoutAids?.();
 };

@@ -27,8 +27,8 @@
     return {rect:result,guides};
   }
   function viewport(width,height,w,h,overview){
-    const factor=overview?3:1,scale=Math.max(.01,Math.min((width-48)/(w*factor),(height-64)/(h*factor)));
-    return {scale,left:(width+28-w*scale)/2,top:(height-h*scale)/2,width:w*scale,height:h*scale};
+    const factor=overview?3:1,scale=Math.max(.01,Math.min((width-96)/(w*factor),(height-64)/(h*factor)));
+    return {scale,left:(width+48-w*scale)/2,top:(height-h*scale)/2,width:w*scale,height:h*scale};
   }
   function rulerLabel(axis,fraction,paper){
     return axis==='x'?{x:paper.left+fraction*paper.width,y:paper.top-15,'text-anchor':'middle'}

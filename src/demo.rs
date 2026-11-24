@@ -62,6 +62,6 @@ pub fn deck(root:&Path)->Deck{
         if i==3{objects.push(Element{id:format!("{prefix}-equation"),rect:Rect{x:64.0,y:396.0,width:1152.0,height:190.0},content:Content::Text{text:format!("$$\n{}\n$$\nDouble-click to edit this equation on the slide.",r"\int_{-\infty}^{\infty} e^{-x^2}\,\mathrm{d}x = \sqrt{\pi}"),style:TextStyle{font_size:24.0,color:"role:ink".into(),panel:true,align:Alignment::Center,..Default::default()}}});}
         if i==6{for(j,name)in["demo-curve-svg","demo-figure-pdf"].iter().enumerate(){objects.push(Element{id:format!("{prefix}-figure-{j}"),rect:Rect{x:80.0+j as f64*580.0,y:404.0,width:520.0,height:188.0},content:Content::Figure{asset_id:name.to_string()}});}}
         if i==7{for(j,name)in["gif","mp4","webm"].iter().enumerate(){objects.push(text(&format!("{prefix}-label-{j}"),&name.to_uppercase(),Rect{x:64.0+j as f64*392.0,y:382.0,width:368.0,height:28.0},TextKind::Caption));objects.push(Element{id:format!("{prefix}-video-{j}"),rect:Rect{x:64.0+j as f64*392.0,y:416.0,width:368.0,height:174.0},content:Content::Video{asset_id:format!("demo-video-{name}"),playback:Default::default()}});}}
-        Slide{notes:cues[i].into(),id:prefix,title:title.to_string(),section_id:Some(format!("demo-section-{section}")),elements:objects}
+        Slide{appearances:Vec::new(),notes:cues[i].into(),id:prefix,title:title.to_string(),section_id:Some(format!("demo-section-{section}")),elements:objects}
     }).collect();d
 }

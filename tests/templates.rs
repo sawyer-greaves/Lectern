@@ -3,7 +3,7 @@ use lectern::{editor::History, model::*, project, render};
 fn setup() -> Deck {
     let mut deck = Deck::blank();
     deck.apply(Operation::SetSections {sections:vec![Section{id:"intro".into(),title:"Introduction".into()},Section{id:"results".into(),title:"Results".into()}]}).unwrap();
-    deck.apply(Operation::AddSlide {slide:Slide{notes:String::new(),id:new_id(),title:"Second".into(),section_id:Some("results".into()),elements:vec![]}}).unwrap();
+    deck.apply(Operation::AddSlide {slide:Slide{appearances:Vec::new(),notes:String::new(),id:new_id(),title:"Second".into(),section_id:Some("results".into()),elements:vec![]}}).unwrap();
     deck.apply(Operation::AssignSection {slide_id:deck.slides[0].id.clone(),section_id:Some("intro".into())}).unwrap();
     deck
 }

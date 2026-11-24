@@ -44,7 +44,7 @@ pub fn deck() -> Deck {
         let text = |name: &str, value: &str, rect: Rect, style: TextStyle| Element {
             id: format!("{prefix}-{name}"), rect, content: Content::Text { text: value.into(), style },
         };
-        Slide { notes:String::new(),id: prefix.clone(), title: sample.label.into(), section_id: Some(format!("section-{index}")), elements: vec![
+        Slide { appearances:Vec::new(), notes:String::new(),id: prefix.clone(), title: sample.label.into(), section_id: Some(format!("section-{index}")), elements: vec![
             text("kicker", "RESEARCH, CLEARLY PRESENTED", Rect { x: 64.0, y: 128.0, width: 640.0, height: 24.0 },
                 TextStyle { font_size: 11.0, weight: 750, color: "role:accent".into(), letter_spacing: 2.0, ..TextStyle::default() }),
             text("title", sample.title, Rect { x: 64.0, y: 178.0, width: 660.0, height: 116.0 },

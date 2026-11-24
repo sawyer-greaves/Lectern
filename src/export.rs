@@ -73,7 +73,7 @@ impl Snapshot {
         let css=format!("{}\n{}\n{}\n{}\n@page{{size:{}px {}px;margin:0}}",include_str!("../assets/stage/stage.css"),katex_css,self.fonts,include_str!("../assets/export/export.css"),dimensions.width,dimensions.height);
         let media=if pdf {"{}".to_string()}else{serde_json::to_string(&self.media).map_err(|_|"Cannot freeze playback data.")?};
         let html_figures=if pdf{"{}".to_string()}else{serde_json::to_string(&self.html_figures).map_err(|_|"Cannot freeze interactive HTML.")?};
-        let interactive=include_str!("../assets/interactive/interactive.js");
+        let interactive=format!("{}\n{}",include_str!("../assets/interactive/interactive.js"),include_str!("../assets/export/appearances.js"));
         let scripts=format!("{}\n{}\nwindow.lecternMedia={media};window.lecternHTML={html_figures};window.lecternPDF={pdf};\n{interactive}\n{}",include_str!("../assets/vendor/katex/katex.min.js"),include_str!("../assets/stage/math.js"),include_str!("../assets/export/export.js"));
         let frames=if !pdf && !self.html_figures.is_empty(){"blob:"}else{"'none'"};
         let extra_scripts=if !pdf && !self.html_figures.is_empty(){" 'unsafe-eval' data: blob:"}else{""};

@@ -79,7 +79,7 @@ fn respond(request: &webkit6::URISchemeRequest, deck: &Deck, session: &str, figu
 
 #[derive(Clone,Copy,PartialEq,serde::Serialize)]
 pub struct CanvasOptions {pub active:bool,pub overview:bool,pub snapping:bool,pub reference:usize}
-impl Default for CanvasOptions {fn default()->Self{Self{active:false,overview:false,snapping:false,reference:4}}}
+impl Default for CanvasOptions {fn default()->Self{Self{active:false,overview:false,snapping:true,reference:4}}}
 
 #[derive(Clone)]
 pub struct Stage {
@@ -435,10 +435,10 @@ impl Stage {
         let dimensions = self.deck.borrow().dimensions;
         // Keep this crop identical to fitSlide in assets/stage/stage.js.
         let factor=if self.canvas.get().overview {3.0}else{1.0};
-        let scale = ((width - 48.0) / (dimensions.width as f32*factor)).min((height - 64.0) / (dimensions.height as f32*factor)).max(0.01);
+        let scale = ((width - 96.0) / (dimensions.width as f32*factor)).min((height - 64.0) / (dimensions.height as f32*factor)).max(0.01);
         let paper_width = dimensions.width as f32 * scale;
         let paper_height = dimensions.height as f32 * scale;
-        gtk::graphene::Rect::new((width + 28.0 - paper_width) / 2.0,
+        gtk::graphene::Rect::new((width + 48.0 - paper_width) / 2.0,
             (height - paper_height) / 2.0, paper_width, paper_height)
     }
     fn crop_snapshot(&self, snapshot: gtk::Snapshot) -> Result<gdk::Texture, String> {

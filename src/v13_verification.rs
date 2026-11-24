@@ -27,7 +27,7 @@ async fn rulers(c:&ProjectWindow)->Result<(),String>{
  for(const label of document.querySelectorAll('.rulers text')){
   const axis=label.dataset.axis,f=Number(label.dataset.fraction),b=label.getBoundingClientRect();
   if(axis==='x'&&Math.abs(b.left+b.width/2-(paper.left+paper.width*f))>1.5)throw Error('Horizontal ruler label does not center on its tick: '+f);
-  if(axis==='y'&&(Math.abs(b.top+b.height/2-(paper.top+paper.height*f))>1.5||b.right>paper.left-13))throw Error('Left ruler label overlaps or misses its tick: '+JSON.stringify({f,label:[b.left,b.top,b.right,b.bottom],paper:[paper.left,paper.top,paper.height]}));
+  if(axis==='y'&&(b.left<4||Math.abs(b.top+b.height/2-(paper.top+paper.height*f))>1.5||b.right>paper.left-13))throw Error('Left ruler label overlaps or misses its tick: '+JSON.stringify({f,label:[b.left,b.top,b.right,b.bottom],paper:[paper.left,paper.top,paper.height]}));
  }
  for(const group of document.querySelectorAll('.selection-guides,.snap-guides'))if(group.getAttribute('mask')!=='url(#ruler-label-clearance)')throw Error('Guide projections can cross ruler labels');
  return true;"#).await
@@ -49,8 +49,17 @@ pub fn run(controller:&Rc<ProjectWindow>,failed:Rc<Cell<bool>>){let c=controller
   rulers(&c).await?;
   let position=c.workspace.borrow().inner.position();c.workspace.borrow().inner.set_position((position-130).max(320));glib::timeout_future(Duration::from_millis(350)).await;rulers(&c).await?;
   capture(&c,&folder.join("rulers-narrow.png")).await?;c.workspace.borrow().inner.set_position(position);glib::timeout_future(Duration::from_millis(350)).await;rulers(&c).await?;
+  // Check real viewport clipping, not only alignment to ticks.
+  let left_position=c.workspace.borrow().root.position();
+  for width in [190,330] {c.workspace.borrow().root.set_position(width);glib::timeout_future(Duration::from_millis(450)).await;rulers(&c).await?;}
+  capture(&c,&folder.join("rulers-wide-left-panel.png")).await?;
+  c.workspace.borrow().root.set_position(left_position);glib::timeout_future(Duration::from_millis(350)).await;
+  let original_size=(c.window.width(),c.window.height());
+  for width in [1000,1440] {c.window.set_default_size(width,800);glib::timeout_future(Duration::from_millis(450)).await;rulers(&c).await?;}
+  c.window.set_default_size(original_size.0,original_size.1);glib::timeout_future(Duration::from_millis(450)).await;
   let before=c.deck_snapshot();
-  i.snapping.set_active(true);i.overview.set_active(true);i.overview.set_active(false);
+  if !i.snapping.is_active(){return Err("Snapping is not enabled by default".into());}
+  i.snapping.set_active(false);i.snapping.set_active(true);i.overview.set_active(true);i.overview.set_active(false);
   for b in &i.reference_buttons{b.emit_clicked();}i.reference_buttons[4].emit_clicked();wait(&c).await?;
   if c.deck_snapshot()!=before{return Err("Canvas preferences changed document state".into());}
   eprintln!("1.3 fixture rectangles: {:?}",before.slides[0].elements.iter().map(|e|e.rect).collect::<Vec<_>>());

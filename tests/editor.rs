@@ -80,7 +80,7 @@ fn markdown_is_small_literal_and_unicode_safe() {
 fn history_is_bounded_and_new_slide_is_reversible() {
     let mut deck = Deck::blank(); let mut history = History::default();
     for index in 0..60 {
-        history.apply(&mut deck, Operation::AddSlide { slide: Slide { notes:String::new(),id: new_id(), title: index.to_string(), section_id: None, elements: Vec::new() } }).unwrap();
+        history.apply(&mut deck, Operation::AddSlide { slide: Slide { appearances:Vec::new(), notes:String::new(),id: new_id(), title: index.to_string(), section_id: None, elements: Vec::new() } }).unwrap();
     }
     let mut undos = 0;
     while history.undo(&mut deck) { undos += 1; }

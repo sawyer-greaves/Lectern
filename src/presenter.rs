@@ -14,13 +14,29 @@ pub fn format_time(elapsed:Duration)->String{let seconds=elapsed.as_secs();if se
 #[derive(Clone,Copy,Debug,PartialEq)]
 pub enum Navigation {Previous,Next,First,Last}
 #[derive(Clone,Debug)]
-pub struct Talk {pub index:usize,pub count:usize,pub clock:Stopwatch}
+pub struct Talk {pub index:usize,pub count:usize,pub step:usize,steps:Vec<usize>,pub clock:Stopwatch}
 impl Talk {
-    pub fn new(count:usize,index:usize)->Result<Self,String>{if count==0||index>=count{return Err("The presentation has no valid starting slide.".into());}Ok(Self{index,count,clock:Default::default()})}
+    pub fn new(count:usize,index:usize)->Result<Self,String>{if count==0||index>=count{return Err("The presentation has no valid starting slide.".into());}Ok(Self{index,count,step:0,steps:vec![0;count],clock:Default::default()})}
+    pub fn with_appearances(steps:Vec<usize>,index:usize)->Result<Self,String>{
+        let mut talk=Self::new(steps.len(),index)?;talk.steps=steps;Ok(talk)
+    }
+    pub fn total_steps(&self)->usize{self.steps[self.index]}
+    pub fn can_previous(&self)->bool{self.index>0||self.step>0}
+    pub fn can_next(&self)->bool{self.index+1<self.count||self.step<self.total_steps()}
     pub fn navigate(&mut self,action:Navigation,now:Duration)->bool{
-        let next=match action{Navigation::Previous=>self.index.saturating_sub(1),Navigation::Next=>(self.index+1).min(self.count-1),Navigation::First=>0,Navigation::Last=>self.count-1};
-        if next==self.index{return false;}
-        if next>self.index && !self.clock.started(){self.clock.start(now);}self.index=next;true
+        let before=(self.index,self.step);
+        match action {
+            Navigation::Next if self.step<self.total_steps()=>self.step+=1,
+            Navigation::Next if self.index+1<self.count=>{self.index+=1;self.step=0;},
+            Navigation::Previous if self.step>0=>self.step-=1,
+            Navigation::Previous if self.index>0=>{self.index-=1;self.step=self.total_steps();},
+            Navigation::First=>{self.index=0;self.step=0;},
+            Navigation::Last=>{self.index=self.count-1;self.step=0;},
+            _=>(),
+        }
+        let changed=before!=(self.index,self.step);
+        if changed && (self.index>before.0 || (self.index==before.0 && self.step>before.1)) && !self.clock.started(){self.clock.start(now);}
+        changed
     }
     pub fn upcoming(&self)->Option<usize>{(self.index+1<self.count).then_some(self.index+1)}
 }

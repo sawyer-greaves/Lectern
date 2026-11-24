@@ -1,4 +1,4 @@
-# Lectern project format, schema 8
+# Lectern project format, schema 9
 
 A project is a named ordinary folder, for example `Gaussian integral/`, with
 `deck.json` inside. First Save and Save As ask for a name and a parent location,
@@ -17,7 +17,7 @@ is a small, persistent hidden advisory lock file, not evidence of a stale
 session; never remove it to bypass a busy-project warning. Opening a project
 does not modify it. Schema-1 projects open through an in-memory migration that
 adds the original default font and inheriting text-box styles, preserving IDs,
-geometry and source. The file stays unchanged until Save. New saves use schema 8;
+geometry and source. The file stays unchanged until Save. New saves use schema 9;
 older Lectern builds that only support schema 1 cannot open those new saves.
 
 Rename stages a new title and folder name, marked as unsaved. Save shows the
@@ -34,7 +34,7 @@ not implemented in Milestone 2.
 
 `deck.json` contains UTF-8 structured JSON, independent of rendered HTML:
 
-- `schema_version`: currently `8`; earlier schemas through 7 have existing in-memory decoding. Other versions
+- `schema_version`: currently `9`; earlier schemas through 8 have existing in-memory decoding. Other versions
   and unknown fields are rejected without rewriting the project.
 - `default_font`: the presentation font family, initially `Adwaita Sans`.
   Text styles use optional `font_family`: null inherits the default, and a named
@@ -281,3 +281,17 @@ slide dimension. Invalid edits/loads fail validation; old files are never rewrit
 on Open. Backward compatibility is optional during development. Snapping,
 reference, selection, guides and pasteboard view are UI state, never persisted.
 Output clips at the paper. See [canvas behavior and checks](CANVAS.md).
+
+
+## 1.4: object appearances (schema 9)
+
+Each slide has `appearances: ["object-id", ...]`, defaulting to an empty list.
+References must be unique and belong to that slide; the list cannot exceed its
+object count (the existing 10,000-object/8 MiB deck limits still apply). Validation
+rejects invalid references/orders atomically. Element array order is stacking;
+`appearances` is independent. Unassigned objects are always visible. Delete
+removes its reference; duplicate slide remaps IDs and order together; pasted
+objects start unassigned. All ordering edits use ordinary history. Current step,
+timer, presentation visibility and preferences are never saved. Opening preserves
+original bytes. No legacy compatibility guarantee or new migration requirement.
+See [authoring/playback rules](APPEARANCES.md).

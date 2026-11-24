@@ -63,7 +63,7 @@ presentation. Notes are read-only during a talk; end the session to edit them.
   the first/last slide. Navigation is bounded; it never wraps. Mouse-wheel input
   scrolls notes. Ctrl+C can copy selected native notes text.
 - **Start timer** begins the stopwatch manually. Otherwise the first successful
-  forward slide change starts it. Opening the mode, going backward or trying to
+  forward reveal or slide change starts it. Opening the mode, going backward or trying to
   advance beyond the last slide does not start it.
 - **Pause timer** / **Resume timer** preserve elapsed time. Navigation while
   paused does not resume it. **Reset timer** stops at zero; Start or the next
@@ -73,7 +73,7 @@ presentation. Notes are read-only during a talk; end the session to edit them.
   End presentation button and closing either presentation window also end it.
 - Audience media uses the same explicit Play/Close and playback controls as HTML
   export. Advancing closes active media. No automatic sound/camera/mic test is
-  performed. Use on-screen media controls for playback; Space advances slides. The player’s
+  performed. Use on-screen media controls for playback; Space outside those controls advances the sequence. The player’s
   separate browser fullscreen is disabled in this mode; use audience fullscreen
   instead, so Escape always returns through the presentation’s own controls.
 
@@ -180,3 +180,20 @@ scripts run in an opaque-origin sandbox with the presenter bridge in a separate
 JavaScript world. Notes and next-slide preview remain private/static. Escape
 ends the whole session; advancing from the console disposes the active figure.
 See [interactive HTML](INTERACTIVE_HTML.md).
+
+
+## Version 1.4: ordered object appearances
+
+Edit → Object appearances… provides a numbered whole-object sequence with Add,
+Remove, Earlier/Later and Apply/Cancel. Unassigned objects stay visible; stacking
+is independent. Apply is one undo step; Save retains the order. Deleting objects
+removes references; duplicated slides remap IDs; pasted objects start visible.
+Editor, thumbnails, next preview and PDF show the final state with paper clipping.
+
+Native/HTML forward navigation reveals one object, then advances slides. Backward
+hides reveals first, then enters the previous slide complete. Starting from the
+current slide or Home/End resets to step 0. Native private console reports steps;
+notes remain private. Playback is transient; first forward reveal starts the timer,
+paused navigation stays paused. Hidden media controls cannot receive focus;
+reveals never play media or run HTML. Native Escape ends the whole session.
+PDF remains one final-state page per slide. See [appearances and acceptance](APPEARANCES.md).

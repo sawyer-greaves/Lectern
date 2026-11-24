@@ -146,9 +146,11 @@ pub fn slide_body(deck: &Deck, index: usize, figures: &crate::figures::Views) ->
             body.push_str("</nav>");
         }
     }
+    let appearances:std::collections::BTreeMap<_,_>=slide.appearances.iter().enumerate().map(|(n,id)|(id,n+1)).collect();
     for element in &slide.elements {
         let r = element.rect;
-        write!(body, "<div class=\"element\" data-id=\"{}\" data-rect=\"{},{},{},{}\" style=\"left:{}px;top:{}px;width:{}px;height:{}px\">",
+        let appearance=appearances.get(&element.id).map(|n|format!(" data-appearance=\"{n}\"")).unwrap_or_default();
+        write!(body, "<div class=\"element\"{appearance} data-id=\"{}\" data-rect=\"{},{},{},{}\" style=\"left:{}px;top:{}px;width:{}px;height:{}px\">",
             escape(&element.id), r.x, r.y, r.width, r.height, r.x, r.y, r.width, r.height).ok()?;
         match &element.content {
             Content::Text { text, style } => {

@@ -2,7 +2,7 @@
 use std::{collections::{BTreeMap, HashSet}, path::{Component, Path}};
 use serde::{Deserialize, Serialize};
 
-pub const SCHEMA_VERSION: u32 = 8;
+pub const SCHEMA_VERSION: u32 = 9;
 pub const MAX_SLIDES: usize = 256;
 pub const MAX_SLIDE_NOTES_BYTES:usize=32_768;
 pub const MAX_NOTES_BYTES:usize=1_048_576;
@@ -49,6 +49,8 @@ pub struct Section { pub id: String, pub title: String }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Slide {
+    #[serde(default)]
+    pub appearances: Vec<String>,
     #[serde(default,skip_serializing_if="String::is_empty")]
     pub notes:String,
     pub id: String,
@@ -166,6 +168,7 @@ pub enum AssetSource { Project { path: String }, External { path: String } }
 
 #[derive(Clone, Debug)]
 pub enum Operation {
+    SetAppearances { slide_id: String, order: Vec<String> },
     SetInteractiveSources {slide_id:String,element_id:String,asset:LinkedAsset,poster:LinkedAsset},
     SetSlideNotes {slide_id:String,notes:String},
     SetCustomization { designs: crate::customization::Designs, theme_id: String, template: Template, logo: Option<LinkedAsset> },
@@ -246,7 +249,7 @@ impl Deck {
             dimensions: Dimensions { width: 1280, height: 720 }, designs: Default::default(), theme_id: "lectern-default".into(),
             template: Template { id: "blank".into(), institution: String::new(), department: String::new(), logo_asset_id: None },
             sections: Vec::new(), assets: Vec::new(), math_macros: BTreeMap::new(),
-            slides: vec![Slide { notes:String::new(),id: new_id(), title: "Blank slide".into(), section_id: None, elements: Vec::new() }] }
+            slides: vec![Slide { appearances:Vec::new(), notes:String::new(),id: new_id(), title: "Blank slide".into(), section_id: None, elements: Vec::new() }] }
     }
 
     pub fn validate(&self) -> Result<(), String> {
@@ -308,6 +311,12 @@ impl Deck {
             if slide.section_id.as_deref().is_some_and(|id| !self.sections.iter().any(|section| section.id == id)) {
                 return Err(format!("Slide {} references an unknown section.", slide.title));
             }
+            let object_ids: std::collections::BTreeSet<_> = slide.elements.iter().map(|e|e.id.as_str()).collect();
+            let mut appearances = std::collections::BTreeSet::new();
+            if slide.appearances.len() > slide.elements.len() || slide.appearances.iter().any(|id|
+                !appearances.insert(id) || !object_ids.contains(id.as_str())) {
+                return Err("Appearance order contains duplicate or unknown objects.".into());
+            }
             elements += slide.elements.len();
             if elements > MAX_ELEMENTS { return Err("The presentation has too many elements.".into()); }
             for element in &slide.elements {
@@ -345,6 +354,9 @@ impl Deck {
     pub fn apply(&mut self, operation: Operation) -> Result<(), String> {
         let mut candidate = self.clone();
         match operation {
+            Operation::SetAppearances {slide_id,order} => {
+                candidate.slides.iter_mut().find(|s|s.id==slide_id).ok_or("The slide no longer exists.")?.appearances=order;
+            }
             Operation::SetInteractiveSources{slide_id,element_id,asset,poster}=>{let element=candidate.slides.iter_mut().find(|s|s.id==slide_id).and_then(|s|s.elements.iter_mut().find(|e|e.id==element_id)).ok_or("The interactive figure no longer exists.")?;if !matches!(element.content,Content::InteractiveHtml{..}){return Err("Select an interactive HTML object.".into());}element.content=Content::InteractiveHtml{asset_id:asset.id.clone(),poster_asset_id:poster.id.clone()};candidate.assets.extend([asset,poster]);},
             Operation::SetSlideNotes{slide_id,notes}=>{candidate.slides.iter_mut().find(|s|s.id==slide_id).ok_or("The slide no longer exists.")?.notes=notes;},
             Operation::SetCustomization {designs,theme_id,template,logo} => {candidate.designs=designs;candidate.theme_id=theme_id;candidate.apply(Operation::SetTemplate{template,logo})?;}
@@ -357,7 +369,11 @@ impl Deck {
             Operation::DuplicateSlide { slide_id } => {
                 let index = candidate.slides.iter().position(|slide| slide.id == slide_id).ok_or("The slide no longer exists.")?;
                 let mut slide = candidate.slides[index].clone(); slide.id = new_id();
-                for element in &mut slide.elements { element.id = new_id(); }
+                let mut remapped = BTreeMap::new();
+                for element in &mut slide.elements {
+                    let id = new_id();remapped.insert(element.id.clone(),id.clone());element.id=id;
+                }
+                for reference in &mut slide.appearances { *reference=remapped.get(reference).cloned().ok_or("Appearance order references an unknown object.")?; }
                 candidate.slides.insert(index + 1, slide);
             }
             Operation::SetAlignment { slide_id, element_id, align } => {
@@ -483,7 +499,7 @@ impl Deck {
                         Content::Text { style: value, .. } => *value = style,
                         _ => return Err("Select a text object to edit its style.".into()),
                     },
-                    Operation::Remove { .. } => { slide.elements.remove(index); }
+                    Operation::Remove { .. } => { let removed=slide.elements.remove(index); slide.appearances.retain(|id| *id != removed.id); }
                     _ => unreachable!(),
                 }
             }

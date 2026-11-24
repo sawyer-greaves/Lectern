@@ -4,6 +4,15 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 
 ## Current authorization
 
+- On 2026-11-23 the user invoked docs/HANDOFF_1_4.md and authorized 1.4 ordered
+  whole-object appearances only, plus unclipped left ruler numbers and snapping
+  enabled by default. Implement/test/document/commit/push current main, then stop
+  for user testing. Preserve installed/published 1.3.0, assets and prior releases.
+  No 1.4 installation/publication/tag or later-roadmap work. Existing offline,
+  app-only native/muted diagnostic and unchanged sandbox boundaries apply.
+  See SPEC section 52 and docs/APPEARANCES.md. Compatibility is optional.
+
+
 - v1.3.0 is now published as Latest and installed for the user, source tag
   26659ddfae791015b015cb9c8d564a58f6730b2c, Flatpak commit
   5e8e8edb7028f648e475388e13197c1a39392eaf010e344d192ae53c01c9d89d.

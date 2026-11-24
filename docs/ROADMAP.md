@@ -1,7 +1,8 @@
 # Lectern roadmap
 
-Updated 2026-11-23. Current source version: **1.3.0**; see NOTES.md for release/install results. The user accepted
-1.1 and 1.2 and authorized 1.3 development; no Flatpak installation is requested.
+Updated 2026-11-23. Current source version: **1.4.0 development**; see NOTES.md for release/install results. The user accepted
+1.1–1.3 and invoked the narrow 1.4 handoff plus ruler/default-snapping fixes.
+No 1.4 Flatpak installation or publication is requested.
 See [canvas development and checks](CANVAS.md). R02 drag ghosting remains
 unreproduced. Later releases remain planning only. SPEC.md is authoritative;
 the roadmap itself does not authorize additional work or release publication.
@@ -67,7 +68,7 @@ fenced code and nested lists, plus per-object background and code typography.
 Check caret entry, active syntax, undo/cancel, clipboard, restart and common
 editor/thumbnail/HTML/PDF rendering. User acceptance is still required.
 
-## Current development scope: 1.3 — Canvas placement and alignment
+## Accepted scope: 1.3 — Canvas placement and alignment
 
 | ID | Work | Intended result |
 | --- | --- | --- |
@@ -82,7 +83,7 @@ the slide area; editor pasteboard/guides remain editor-only. This requires a
 reviewed geometry/schema policy, now defined in SPEC section 50 and the
 [canvas guide](CANVAS.md). Compatibility with older presentations is optional.
 
-## 1.4 — Basic presentation animation
+## Current development: 1.4 — Ordered whole-object appearances
 
 | ID | Work | Intended result |
 | --- | --- | --- |
@@ -91,7 +92,8 @@ reviewed geometry/schema policy, now defined in SPEC section 50 and the
 The user narrowed R17 on 2026-11-23: **only whole objects appearing in a chosen
 order on a slide**. No fades, motion, transitions, timed effects or timeline.
 Backward compatibility is unnecessary. The next-chat implementation prompt is
-[HANDOFF_1_4.md](HANDOFF_1_4.md); this 1.3 chat prepares that handoff, not 1.4 code.
+[HANDOFF_1_4.md](HANDOFF_1_4.md); its scope is now invoked for native development.
+The handoff is now invoked; see [implementation and acceptance](APPEARANCES.md).
 Use transient reveal playback in native/HTML, validated saved order and a static
 final state for PDF/thumbnails. Preserve notes privacy and explicit media actions.
 

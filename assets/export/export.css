@@ -28,3 +28,7 @@ html[data-pdf] .interact-html { display:none; }
 
 /* Actions appear only while exploring a figure; keyboard users reveal them on focus. */
 .element:hover .play-media, .element:focus-within .play-media { opacity:1; pointer-events:auto; }
+
+/* Instant whole-object appearances; layout and stacking remain unchanged. */
+html:not([data-pdf]) .element[data-appearance]:not(.appearance-visible) { visibility:hidden; pointer-events:none; }
+@media print { html .element[data-appearance] { visibility:visible !important; } }

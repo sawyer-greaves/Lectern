@@ -3,26 +3,36 @@
   const slides=[...document.querySelectorAll('.slide')], count=document.querySelector('#slide-count');
   if (window.lecternPDF) document.documentElement.dataset.pdf='true';
   let index=0, closeMedia=null;
+  const playback=new LecternAppearances(slides.map(s=>s.querySelectorAll('[data-appearance]').length));
   function fit() {for(const slide of slides) {const scale=Math.min(innerWidth/+slide.dataset.width,innerHeight/+slide.dataset.height);slide.style.transform=`translate(-50%,-50%) scale(${scale})`;}}
-  function show(next) {
-    closeMedia?.();index=Math.max(0,Math.min(slides.length-1,next));
-    slides.forEach((slide,i)=>slide.hidden=i!==index);count.textContent=`${index+1} / ${slides.length}`;
-    document.querySelector('#previous').disabled=index===0;document.querySelector('#next').disabled=index===slides.length-1;fit();
+  function show(next,step=0) {
+    closeMedia?.();playback.jump(next,step);index=playback.index;
+    slides.forEach((slide,i)=>{
+      slide.hidden=i!==index;
+      for(const object of slide.querySelectorAll('[data-appearance]')){
+        const hidden=!window.lecternPDF && +object.dataset.appearance>playback.step;
+        object.classList.toggle('appearance-visible',!hidden);object.inert=hidden;
+        if(hidden)object.setAttribute('aria-hidden','true');else object.removeAttribute('aria-hidden');
+      }
+    });
+    count.textContent=`${index+1} / ${slides.length} · Step ${playback.step} / ${playback.steps[index]}`;
+    document.querySelector('#previous').disabled=!playback.previous;document.querySelector('#next').disabled=!playback.next;fit();
   }
-  document.querySelector('#previous').onclick=()=>show(index-1);document.querySelector('#next').onclick=()=>show(index+1);
+  function navigate(action){playback.navigate(action);show(playback.index,playback.step);}
+  document.querySelector('#previous').onclick=()=>navigate('previous');document.querySelector('#next').onclick=()=>navigate('next');
   document.querySelector('#fullscreen').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>{});
   addEventListener('resize',fit);
   addEventListener('keydown',event=>{
-    if (event.target?.closest?.('video,button') && event.key===' ')return;
     if(closeMedia){if(event.key==='Escape'){event.preventDefault();closeMedia();}return;}
+    if(event.target?.closest?.('video,button,input,textarea,select,a,[contenteditable]'))return;
     if(event.altKey||event.ctrlKey||event.metaKey)return;
-    let next;if(['ArrowRight','ArrowDown','PageDown',' '].includes(event.key))next=index+1;
-    else if(['ArrowLeft','ArrowUp','PageUp'].includes(event.key))next=index-1;
-    else if(event.key==='Home')next=0;else if(event.key==='End')next=slides.length-1;
-    if(next!==undefined){event.preventDefault();show(next);}
+    let action;if(['ArrowRight','ArrowDown','PageDown',' '].includes(event.key))action='next';
+    else if(['ArrowLeft','ArrowUp','PageUp'].includes(event.key))action='previous';
+    else if(event.key==='Home')action='first';else if(event.key==='End')action='last';
+    if(action){event.preventDefault();navigate(action);}
   });
   document.addEventListener('click',event=>{
-    const button=event.target?.closest?.('.play-media');if(!button||window.lecternPDF||closeMedia)return;
+    const button=event.target?.closest?.('.play-media');if(!button||button.closest('[inert], [hidden]')||window.lecternPDF||closeMedia)return;
     const object=button.closest('.video-element'),source=window.lecternMedia[object.dataset.mediaId];if(!source)return;
     const [mime,base64]=source,parts=[];
     for(let offset=0;offset<base64.length;offset+=65536){const chunk=atob(base64.slice(offset,offset+65536));parts.push(Uint8Array.from(chunk,c=>c.charCodeAt(0)));}
@@ -38,7 +48,7 @@
     close.onclick=closeMedia;close.focus();if(player.play)player.play().catch(()=>message.textContent='Press Play to begin.');
   });
   document.addEventListener('click',event=>{
-    const button=event.target.closest?.('.interact-html');if(!button||window.lecternPDF||closeMedia)return;
+    const button=event.target.closest?.('.interact-html');if(!button||button.closest('[inert], [hidden]')||window.lecternPDF||closeMedia)return;
     const source=window.lecternHTML[button.closest('.interactive-element').dataset.htmlId];if(!source)return;
     const overlay=document.createElement('section');overlay.className='media-preview';const nav=document.createElement('nav'),close=document.createElement('button');close.textContent='Close interactive figure (Esc)';nav.append(close);overlay.append(nav);document.body.append(overlay);
     const widget=LecternInteractive.open(source,overlay,()=>closeMedia?.());

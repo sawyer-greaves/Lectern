@@ -171,3 +171,20 @@ Standalone HTML and native audience views reveal upper-edge Play/Interact
 controls on hover or keyboard focus. Activation remains explicit; leaving the
 figure hides an unfocused action. PDF hides these controls and renders the
 frozen still posters/static companions. Notes and editor guides remain excluded.
+
+
+## Version 1.4: ordered object appearances
+
+Edit → Object appearances… provides a numbered whole-object sequence with Add,
+Remove, Earlier/Later and Apply/Cancel. Unassigned objects stay visible; stacking
+is independent. Apply is one undo step; Save retains the order. Deleting objects
+removes references; duplicated slides remap IDs; pasted objects start visible.
+Editor, thumbnails, next preview and PDF show the final state with paper clipping.
+
+Native/HTML forward navigation reveals one object, then advances slides. Backward
+hides reveals first, then enters the previous slide complete. Starting from the
+current slide or Home/End resets to step 0. Native private console reports steps;
+notes remain private. Playback is transient; first forward reveal starts the timer,
+paused navigation stays paused. Hidden media controls cannot receive focus;
+reveals never play media or run HTML. Native Escape ends the whole session.
+PDF remains one final-state page per slide. See [appearances and acceptance](APPEARANCES.md).

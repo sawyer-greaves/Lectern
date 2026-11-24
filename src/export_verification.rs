@@ -53,7 +53,7 @@ pub fn run(controller:&Rc<ProjectWindow>,failed:Rc<Cell<bool>>){
             for name in ["figure.pdf","video.gif","video.webm","video.mp4"]{std::fs::copy(root.join("tests/fixtures").join(name),sources.join(name)).map_err(|e|e.to_string())?;}
             let mut deck=lectern::samples::deck();deck.title="Export fixture".into();deck.template.institution="Frozen University".into();deck.template.department="Offline methods".into();deck.math_macros.insert("\\myExportVector".into(),"\\mathbf{#1}".into());
             for (n,names) in [["figure.png","figure.jpg","figure.svg","figure.pdf"].as_slice(),["video.gif","video.webm","video.mp4"].as_slice()].iter().enumerate(){
-                let mut slide=lectern::model::Slide{notes:String::new(),id:lectern::model::new_id(),title:format!("Frozen assets {}",n+1),section_id:Some(deck.sections[n].id.clone()),elements:Vec::new()};
+                let mut slide=lectern::model::Slide{appearances:Vec::new(),notes:String::new(),id:lectern::model::new_id(),title:format!("Frozen assets {}",n+1),section_id:Some(deck.sections[n].id.clone()),elements:Vec::new()};
                 for (i,name) in names.iter().enumerate(){
                     let video=name.starts_with("video");let asset=if video{lectern::video::asset_for_path(&sources.join(name),None)}else{lectern::figures::asset_for_path(&sources.join(name),None)}?;
                     if *name=="figure.svg" {deck.template.logo_asset_id=Some(asset.id.clone());}

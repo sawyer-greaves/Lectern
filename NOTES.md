@@ -5265,3 +5265,150 @@ no backward-compatibility requirement, and no automatic 1.4 release/install.
 No 1.4 code was implemented. 1.3 implementation, ruler correction, current
 Flatpak installation, verified GitHub publication and handoff request are done.
 Final notes-only checkpoint/push records these observed outcomes.
+
+
+## 2026-11-23 — 1.4 invoked: ordered appearances, ruler gutter, default snapping
+
+Read AGENTS/SPEC/latest notes/handoff and referenced guides; inspected clean main
+at ce231a0. User explicitly authorized narrow 1.4 plus full left-ruler labels and
+snapping initially enabled, normal commits/pushes, then user testing. Installed
+1.3.0/release tags/assets/user SVG remain protected; no install/publish requested.
+Explained intended model/native UI/controller/render/export/stage/tests/metadata/
+documentation files before editing. No dependency or sandbox change.
+
+Implemented schema-9 slide appearance order, atomic validation, undoable edits,
+reference cleanup on delete and ID remapping on duplicate. Paste remains visible;
+stacking is independent. Native order dialog uses a cancellable draft. Native
+presenter and HTML have transient forward/reverse steps; jumps/start-current
+reset at 0, previous-slide entry completes the sequence. Static views/PDF remain
+final-state. Hidden controls are inert/invisible and activation is explicit.
+Private step counter/timer rules and media-key ownership retain notes isolation.
+Widened the viewport gutter, preserving tick/label coordinates and guide masks;
+per-window snapping starts enabled. Added focused model/navigation/JS and native
+1.4 checks; extended 1.3 ruler checks to reject bounds clipped by the viewport.
+
+Initial `bash dev/cargo.sh test --locked` stopped before compilation: sandbox
+could not initialize Podman runtime (read-only /run/user/1000/libpod). Repeated
+through approved require_escalated workflow with unchanged offline image. First
+compile found missing Slide.appearances in demo fixture; corrected. Second found
+the export diagnostic fixture constructor; corrected. Logs v14-first-tests.log
+and v14-second-tests.log retained. Initial 22 JavaScript tests passed in
+.cache/v14-js-tests.log. New full Rust/native checks are pending below; no native
+appearance, final build or acceptance pass claimed at this point.
+
+
+All 108 Rust tests and 22 JS cases passed in v14-tests.log/v14-js-tests.log.
+First build v14-build.log succeeded but reported one unused diagnostic import,
+now removed. Container verifier v14-container-isolation.log passed: project-only
+user-data mount and read-only Git, UID/GID 10001, no capabilities, no-new-privileges,
+loopback only/no route, no host home/runtime/engine mounts; reviewed actual mounts.
+This contains builds, not the parent desktop chat.
+
+First light native run v14-native-first-light.log correctly rejected thumbnails:
+new JS gutter scale no longer matched native paper_bounds; stage fitting also
+still hardcoded the old horizontal offset. Identified only diagnostic PID 1252178 for stopping; it exited before TERM
+(the command returned No such process). No live process was terminated. Corrected Rust crop to the same gutter/offset and
+made stage.js use the geometry helper's actual center. Added viewport gutter
+coverage across stage/window sizes. The run eventually printed its reveal-assertion pass, but thumbnail warnings mean
+its overall appearance result is not accepted. The corrected repeat is required.
+
+
+## 2026-11-24 — 1.4 corrected crop and final native checks
+
+Final offline Rust run v14-final-tests.log passed 108 cases warning-free; build
+v14-final-build.log passed warning-free. Direct JS runs v14-{appearances,geometry,
+inline,math,interactive}-js.log pass 23 cases. The aggregate node --test wrapper
+reports five files rather than individual cases, so direct commands were also
+executed. AppStream --no-net --pedantic passed with the existing uppercase-ID
+suggestion only. Selected SVG SHA256 remains 65aebd94…fa3c6a74. Read-only
+flatpak info confirms installed version 1.3.0 and unchanged 5e8e8edb…c1c9d89d.
+
+Corrected light 1.4 run v14-native-light.log printed all assertions passed without
+crop warnings, but shell observed exit 143 after completion; retained as an
+unclean process result. Separate dark v14-native-dark.log passed all assertions
+AND exit 0. Separate light v14-canvas-light.log passed complete 1.3 ruler/snap/
+pointer/history/cancel/recovery/export suite, exit 0. Reviewed actual ruler and
+pasteboard captures: full 0.25/0.75 labels, ticks aligned, guides excluded.
+Reviewed order dialog and final-thumbnail captures. Rendered/inspected all three
+PDF pages: 3×960x540pt, no JavaScript, final objects/posters/companion present,
+no media actions/private sentinel. Authored fixture overlaps and rich-text box
+clipping are retained; no content geometry is changed for appearance playback.
+
+Review found small dialog guards worth tightening before final repeat: disable
+empty-list remove/move controls; refuse order dialog while an invalid inspector
+draft is pending; hold the existing busy guard around the modal draft. Added
+no-op Apply history check, robust duplicate lookup and real left-panel width
+checks (190/330), in addition to right-panel/window width checks. These changes
+require a fresh final build/tests and native repeat below; no running native
+process was rebuilt. Previous clean dark/light regression results remain evidence
+for the corresponding earlier executable, not automatic passes for this repeat.
+
+
+Control review found the existing console capture handler consumed Space even on
+a focused timer/navigation button. With reveals, that could accidentally advance
+a sequence instead of activating the control. Let focused native buttons receive
+Space normally (audience media/control keys already retain their own actions),
+and add a native propagation/no-advance assertion. This is within the handoff's
+control-interaction requirement. No broader keyboard redesign is introduced.
+
+Final validation after the modal/control changes:
+
+- `bash dev/cargo.sh test --locked`: 108 passed, no warnings/errors, log
+  .cache/v14-complete-tests.log. `bash dev/cargo.sh build --locked`: warning-free
+  success, .cache/v14-complete-build.log. No dependency/version changes beyond
+  Lectern's 1.4.0 package version. Direct JS commands above passed 23 cases.
+- Ran `bash .cache/v14-run-native-checks.sh` through the approved app-only desktop
+  exception. It executes the documented GDK_BACKEND=x11, G_DEBUG=fatal-criticals,
+  LECTERN_VERIFY_RENDER=1 commands sequentially, with each feature flag below.
+  All SEVEN runs exited 0 and printed their success marker; summary retained as
+  .cache/v14-verified-native-summary.log. No native critical/crop warning/failure.
+- LECTERN_VERIFY_1_4=1 in light/dark: full order-dialog controls, Apply/Cancel,
+  no-op Apply history, exact undo/redo, save/load/fresh-process validation,
+  static editor/thumbnail/next preview, forward/back/jump/end/re-entry parity
+  with real standalone HTML, inaccessible hidden controls, no implicit media/
+  HTML activation, explicit muted playback, isolated iframe, media-key ownership,
+  whole-session Escape and focused-console-button Space all passed. Logs
+  v14-verified-appearances-{light,dark}.log. Final fixture directories end in
+  542f0649-2447-4d66-9bde-1d78b9d3192a and
+  d8bfc0e7-34ea-4177-a28f-c04c756a3af9. Reviewed final light/dark native dialog
+  captures and final-state thumbnail; full sequences and actual paper rendered.
+- LECTERN_VERIFY_1_3=1 in light/dark: actual label bounds/alignment/guide masks
+  at left-panel positions 190/330, right-panel widths, window widths 1000/1440,
+  and pasteboard view passed. Default snapping is on; toggle/reference no-op,
+  pointer/reference snap, Alt bypass, release/cancel, one-step history, off-slide
+  selection/recovery, save/restart and HTML/PDF clipping passed. Logs
+  v14-verified-canvas-{light,dark}.log. Reviewed final wide-left-panel, narrower
+  pane and pasteboard captures, including complete 0.25/0.75 numbers and gaps.
+- LECTERN_VERIFY_1_2=1: rich text/native toolbar/source/alignment/Cancel/history/
+  restart/HTML/PDF regression passed, v14-verified-rich-text.log.
+- LECTERN_VERIFY_PRESENTER=1: full private notes/display-setup/windowed navigation,
+  next preview, timer/pause/reset, muted playback, audience/native Escape,
+  editor restoration/history and exported privacy passed, v14-verified-presenter.log.
+- LECTERN_VERIFY_HTML=1: isolated native/portable interaction, security fixture,
+  explicit activation, linked sources, companion refresh, clipboard/history,
+  persistence, presenter cleanup and static PDF passed, v14-verified-html.log.
+  No additional downloaded compatibility inputs or new integration were used.
+- Final generated PDF info/text/renders are .cache/v14-verified-pdf-{info.log,
+  text.txt,page-1.png,page-2.png,page-3.png}. Inspected all pages: exactly three
+  960x540pt final-state pages; no JavaScript, private sentinel, ordering chrome or
+  media controls. Existing fixture geometry/overlaps/clipping are retained.
+- Frozen tested executable SHA256:
+  9a58a5a2bdf5e260d7ee106422accffb009ca78484c58bde273088f8682039d4.
+  Same before/after every final native run; no rebuild during diagnostics.
+  The earlier unexplained exit-143 run is superseded by clean light AND dark
+  repeats; retained rather than hidden. No production shutdown workaround added.
+- `git diff --check`, local guide links and AppStream validation passed; one
+  pre-existing pedantic uppercase-ID suggestion. Exact user SVG and alternatives,
+  Flatpak manifest/sandbox and installed app remain unchanged. Read-only origin
+  check confirmed main ce231a0 and v1.3.0 tag 26659dd before normal checkpoint push.
+
+Development is ready for the user's testing, not declared accepted/released.
+Run `/home/sawyer-greaves/repos/Lectern/target/debug/lectern`; follow
+`docs/APPEARANCES.md`'s six acceptance exercises using disposable project copies.
+Expected: chosen objects reveal one at a time, exact history/persistence, final
+static outputs, complete ruler labels at varied sizes, snapping initially on
+with reference/Alt behavior intact. Physical pointer/keyboard, actual pickers and
+presentation hardware remain user acceptance; synthetic checks do not establish
+those. On failure retain the disposable project/log, report the failed step and
+use existing offline tools to diagnose; no downloads or permission expansion.
+No 1.4 installation, Flatpak build/tag/publication or later-roadmap work occurred.

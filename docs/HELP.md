@@ -32,7 +32,7 @@ it; the object dropdown under Edit selects even fully off-slide objects.
 Bring onto slide recovers the selection in one undo step. Oversized objects
 shrink to fit, subject to a one-unit minimum dimension.
 
-Canvas → Snap to objects and slide optionally aligns the selected reference
+Canvas → Snap to objects and slide starts enabled and aligns the selected reference
 point to slide or other-object edges/centers during dragging. Orange guides show
 matches within six screen pixels. Hold Alt to bypass. Numeric edits, resizing
 and arrow nudges stay exact. Changing these options never moves objects.
@@ -251,3 +251,20 @@ new and existing objects, long labels, media proportions, Undo/Redo, save/reopen
 and HTML/PDF. Revisions need a new ID if their definition differs from a saved
 library entry. Keep original files and backups. Graphical theme/template editing
 and PowerPoint theme/template import are not available.
+
+
+## Version 1.4: ordered object appearances
+
+Edit → Object appearances… provides a numbered whole-object sequence with Add,
+Remove, Earlier/Later and Apply/Cancel. Unassigned objects stay visible; stacking
+is independent. Apply is one undo step; Save retains the order. Deleting objects
+removes references; duplicated slides remap IDs; pasted objects start visible.
+Editor, thumbnails, next preview and PDF show the final state with paper clipping.
+
+Native/HTML forward navigation reveals one object, then advances slides. Backward
+hides reveals first, then enters the previous slide complete. Starting from the
+current slide or Home/End resets to step 0. Native private console reports steps;
+notes remain private. Playback is transient; first forward reveal starts the timer,
+paused navigation stays paused. Hidden media controls cannot receive focus;
+reveals never play media or run HTML. Native Escape ends the whole session.
+PDF remains one final-state page per slide. See [appearances and acceptance](APPEARANCES.md).

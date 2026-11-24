@@ -707,3 +707,20 @@ independent. Output is clipped to the paper. See [checks and recovery](CANVAS.md
 The 1.3 ruler follow-up centers the 0/1 endpoint labels on their ticks and moves
 left-ruler numbers clear of the graduation lines. Text bounds are checked in
 the native app at normal/narrow widths and with the pasteboard visible.
+
+
+## Version 1.4: ordered object appearances
+
+Edit → Object appearances… provides a numbered whole-object sequence with Add,
+Remove, Earlier/Later and Apply/Cancel. Unassigned objects stay visible; stacking
+is independent. Apply is one undo step; Save retains the order. Deleting objects
+removes references; duplicated slides remap IDs; pasted objects start visible.
+Editor, thumbnails, next preview and PDF show the final state with paper clipping.
+
+Native/HTML forward navigation reveals one object, then advances slides. Backward
+hides reveals first, then enters the previous slide complete. Starting from the
+current slide or Home/End resets to step 0. Native private console reports steps;
+notes remain private. Playback is transient; first forward reveal starts the timer,
+paused navigation stays paused. Hidden media controls cannot receive focus;
+reveals never play media or run HTML. Native Escape ends the whole session.
+PDF remains one final-state page per slide. See [appearances and acceptance](APPEARANCES.md).

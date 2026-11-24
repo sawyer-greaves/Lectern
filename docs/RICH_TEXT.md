@@ -1,7 +1,7 @@
 # 1.2 rich text development checkpoint
 
 Create → Add Object → **Rich text** combines prose, mathematics and code.
-The user accepted these 1.2 controls; the current source version is 1.3.0.
+The user accepted these 1.2 controls; the current source version is 1.4.0 development.
 See [canvas controls](CANVAS.md). This remains active development;
 compatibility with presentations made by previous versions is not required.
 Keep original projects when trying development builds. No Flatpak installation
@@ -95,4 +95,4 @@ Manual acceptance in the development app:
 
 Automated events are not a substitute for physical input and user acceptance.
 Consult NOTES.md for the current installed/released version and observed checks. Drag ghosting
-from R02 remains unreproduced; later canvas/animation/portability work is deferred.
+from R02 remains unreproduced; [ordered appearances](APPEARANCES.md) are in 1.4; portability remains deferred.

@@ -35,8 +35,8 @@ an error. Save/reopen retains the geometry; new saves use schema 8.
 
 ## Optional snapping
 
-Enable **Snap to objects and slide** in Canvas. It starts off for a new app
-window. The chosen nine-point reference controls which point of the moving
+**Snap to objects and slide** in Canvas starts enabled for a new app
+window; uncheck it to disable snapping. The chosen nine-point reference controls which point of the moving
 object snaps. Its horizontal and vertical coordinates independently align to:
 
 - the slide's left/center/right and top/middle/bottom guides;
@@ -57,6 +57,7 @@ one validated rectangle and one undo step. No guide positions enter saved data.
 
 ## Ruler label correction
 
+The widened viewport gutter keeps complete 0.25/0.75 labels clear of the left panel.
 All labels, including 0 and 1, center on their graduation coordinates. Left-ruler
 numbers are right-aligned before the ticks, with a gap, and centered vertically
 on their marks. Selection and snapping guides skip the numeric label bands.

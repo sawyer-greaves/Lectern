@@ -36,3 +36,11 @@ test('ruler endpoints share tick coordinates and left labels end before graduati
   assert.equal(y['text-anchor'],'end');assert.ok(y.x<=p.left-15);
  }
 });
+
+test('ruler gutter reserves complete numerical labels at different stage sizes',()=>{
+ for(const width of [250,320,480,640,1000,1400])for(const height of [300,700,1000])for(const overview of [false,true]){
+  const p=G.viewport(width,height,1280,720,overview);
+  const label=G.rulerLabel('y',.75,p);
+  assert.ok(label.x-30>=4);assert.ok(p.left+p.width<=width-4);
+ }
+});

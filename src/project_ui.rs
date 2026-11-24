@@ -265,6 +265,19 @@ impl ProjectWindow {
         workspace.stage.set_handler(move |request| {
             if let Some(this) = weak.upgrade() { this.editor_request(request); }
         });
+        let weak=Rc::downgrade(self);workspace.inspector.appearances.connect_clicked(move |_|{
+            let Some(this)=weak.upgrade()else{return;};this.commit_inspector(false);if !this.can_edit()||this.workspace.borrow().inspector.pending.get(){return;}
+            glib::spawn_future_local(async move {
+                let before=this.deck_snapshot();let index=this.workspace.borrow().stage.index();
+                this.busy.set(true);this.refresh();
+                let operation=crate::appearances_ui::edit(&this.window,&before,index).await;
+                this.busy.set(false);this.refresh();
+                if let Some(op)=operation{
+                    let result=this.history.borrow_mut().apply(&mut this.deck.borrow_mut(),op);
+                    match result{Ok(true)=>this.sync_edited_slides(&before,Some(index)),Err(e)=>this.message("Appearances were not applied",&e).await,_=>()}
+                }
+            });
+        });
         let stage=workspace.stage.clone();let guard=workspace.inspector.syncing.clone();let weak=Rc::downgrade(self);
         workspace.inspector.snapping.connect_toggled(move|button|{if guard.get(){return;}let mut options=stage.canvas.get();options.snapping=button.is_active();stage.configure_canvas(options);if let Some(this)=weak.upgrade(){this.refresh();}});
         let stage=workspace.stage.clone();let guard=workspace.inspector.syncing.clone();
@@ -349,7 +362,7 @@ impl ProjectWindow {
         workspace.inspector.add_slide.connect_clicked(move |_| {
             let Some(this) = weak.upgrade() else { return; };
             if !this.can_edit() { return; }
-            let slide = Slide { notes:String::new(),id: new_id(), title: format!("Slide {}", this.deck.borrow().slides.len() + 1), section_id: None, elements: Vec::new() };
+            let slide = Slide { appearances:Vec::new(), notes:String::new(),id: new_id(), title: format!("Slide {}", this.deck.borrow().slides.len() + 1), section_id: None, elements: Vec::new() };
             let before = this.deck.borrow().clone();
             let result = this.history.borrow_mut().apply(&mut this.deck.borrow_mut(), Operation::AddSlide { slide });
             match result {
@@ -892,6 +905,7 @@ impl ProjectWindow {
 
         self.keys.borrow().set_propagation_phase(if self.busy.get() { gtk::PropagationPhase::None } else { gtk::PropagationPhase::Capture });
         let data = self.deck.borrow();
+        workspace.inspector.appearances.set_sensitive(!editing && workspace.prepared.get() && !self.busy.get());
         let elements = &data.slides[workspace.stage.index()].elements;
         workspace.inspector.sync_objects(elements,workspace.stage.selection.borrow().as_deref(),data.dimensions);
         let position = workspace.stage.selection.borrow().as_ref().and_then(|id| elements.iter().position(|element| &element.id == id));

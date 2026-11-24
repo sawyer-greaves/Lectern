@@ -4,6 +4,7 @@ use lectern::model::{Content, Dimensions, Element, Rect};
 
 #[derive(Clone)]
 pub struct Inspector {
+    pub appearances:gtk::Button,
     pub snapping:gtk::CheckButton,
     pub overview:gtk::ToggleButton,
     pub objects:gtk::DropDown,
@@ -127,6 +128,7 @@ impl Inspector {
         let snapping=gtk::CheckButton::with_label("Snap to objects and slide");snapping.set_tooltip_text(Some("Align the chosen reference point while dragging. Hold Alt to bypass; numeric edits and arrow nudges stay exact."));root.append(&snapping);
         let overview=gtk::ToggleButton::with_label("Show all objects");overview.set_tooltip_text(Some("Show the pasteboard one slide beyond each edge. Turn off to fit the slide. This does not move objects."));root.append(&overview);
         let edit_title = gtk::Label::new(Some("Edit")); edit_title.set_xalign(0.0); edit_title.add_css_class("heading"); root.append(&edit_title);root.append(&section);
+        let appearances=gtk::Button::with_label("Object appearances…");root.append(&appearances);
         let objects=gtk::DropDown::from_strings(&[]);objects.set_tooltip_text(Some("Select any object on this slide, including objects outside the paper"));objects.update_property(&[gtk::accessible::Property::Label("Objects on this slide")]);root.append(&objects);
         let recover=gtk::Button::with_label("Bring onto slide");recover.set_tooltip_text(Some("Move the selected object onto the paper; shrink proportionally only if larger than the slide"));root.append(&recover);
         let selection = gtk::Box::new(gtk::Orientation::Vertical, 0); selection.add_css_class("card");
@@ -235,7 +237,7 @@ impl Inspector {
         let finish_inline=gtk::Button::from_icon_name("object-select-symbolic");finish_inline.set_tooltip_text(Some("Finish editing · Ctrl+Enter"));finish_inline.update_property(&[gtk::accessible::Property::Label("Finish editing")]);finish_inline.set_focus_on_click(false);actions.append(&finish_inline);
         let cancel_inline=gtk::Button::from_icon_name("process-stop-symbolic");cancel_inline.set_tooltip_text(Some("Cancel editing · Escape"));cancel_inline.update_property(&[gtk::accessible::Property::Label("Cancel editing")]);cancel_inline.set_focus_on_click(false);actions.append(&cancel_inline);
         fields.set_visible(false);
-        Self { snapping,overview,objects,object_ids:Rc::new(RefCell::new(Vec::new())),object_labels:Rc::new(RefCell::new(Vec::new())),recover,inline_tools,inline_format,inline_alignment,finish_inline,cancel_inline,rich_panel,code_font, paint, preview_video, position_error,reference:Rc::new(Cell::new(Default::default())),reference_buttons,current_rect:Rc::new(Cell::new(None)),source_details,add_html,interact_html,text_preset,reset_text_preset,reset_style:Rc::new(Cell::new(false)),add_video, video_fields, video_loop, video_muted, video_hint, alignment, dimensions, rect_values: Rc::new(Cell::new([0.0;4])), rect_display: Rc::new(RefCell::new(Default::default())), palette, template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
+        Self { appearances,snapping,overview,objects,object_ids:Rc::new(RefCell::new(Vec::new())),object_labels:Rc::new(RefCell::new(Vec::new())),recover,inline_tools,inline_format,inline_alignment,finish_inline,cancel_inline,rich_panel,code_font, paint, preview_video, position_error,reference:Rc::new(Cell::new(Default::default())),reference_buttons,current_rect:Rc::new(Cell::new(None)),source_details,add_html,interact_html,text_preset,reset_text_preset,reset_style:Rc::new(Cell::new(false)),add_video, video_fields, video_loop, video_muted, video_hint, alignment, dimensions, rect_values: Rc::new(Cell::new([0.0;4])), rect_display: Rc::new(RefCell::new(Default::default())), palette, template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
     }
     pub fn connect_commits(&self, commit: impl Fn() + 'static) {
         let commit: Rc<dyn Fn()> = Rc::new(commit);
