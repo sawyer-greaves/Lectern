@@ -38,3 +38,11 @@ html:not([data-pdf]) .element[data-appearance]:not(.appearance-visible) { visibi
 .reveal-play-status { position:absolute; bottom:0; left:0; right:0; margin:0; color:white; background:#181818e8; font:14px sans-serif; }
 .reveal-play-status:empty { display:none; }
 @media print { .reveal-player,.reveal-play-status { display:none !important; } }
+
+/* Opt-in HTML reveal uses the same opaque, offline iframe in its object frame. */
+.reveal-interactive { position:absolute; inset:0; background:var(--paper,#fffefb); }
+.reveal-interactive .interactive-frame { position:absolute; inset:0; width:100%; height:100%; border:0; }
+.reveal-interacting .interact-html { display:none; }
+.reveal-interact-close { position:absolute; top:4px; right:4px; opacity:0; pointer-events:none; }
+.reveal-interactive:hover .reveal-interact-close,.reveal-interactive:focus-within .reveal-interact-close { opacity:1; pointer-events:auto; }
+@media print { .reveal-interactive { display:none !important; } }

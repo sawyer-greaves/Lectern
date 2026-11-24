@@ -147,10 +147,10 @@ pub fn slide_body(deck: &Deck, index: usize, figures: &crate::figures::Views) ->
             body.push_str("</nav>");
         }
     }
-    let appearances:std::collections::BTreeMap<_,_>=slide.appearances.iter().enumerate().flat_map(|(n,step)|step.objects.iter().map(move |r|(&r.object_id,(n+1,r.play)))).collect();
+    let appearances:std::collections::BTreeMap<_,_>=slide.appearances.iter().enumerate().flat_map(|(n,step)|step.objects.iter().map(move |r|(&r.object_id,(n+1,r.play,r.interact)))).collect();
     for element in &slide.elements {
         let r = element.rect;
-        let appearance=appearances.get(&element.id).map(|(n,play)|format!(" data-appearance=\"{n}\" data-reveal-play=\"{play}\"")).unwrap_or_default();
+        let appearance=appearances.get(&element.id).map(|(n,play,interact)|format!(" data-appearance=\"{n}\" data-reveal-play=\"{play}\" data-reveal-interact=\"{interact}\"")).unwrap_or_default();
         write!(body, "<div class=\"element\"{appearance} data-id=\"{}\" data-rect=\"{},{},{},{}\" style=\"left:{}px;top:{}px;width:{}px;height:{}px\">",
             escape(&element.id), r.x, r.y, r.width, r.height, r.x, r.y, r.width, r.height).ok()?;
         match &element.content {

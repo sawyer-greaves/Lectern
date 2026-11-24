@@ -1,4 +1,4 @@
-# Lectern project format, schema 11
+# Lectern project format, schema 12
 
 A project is a named ordinary folder, for example `Gaussian integral/`, with
 `deck.json` inside. First Save and Save As ask for a name and a parent location,
@@ -18,7 +18,7 @@ is a small, persistent hidden advisory lock file, not evidence of a stale
 session; never remove it to bypass a busy-project warning. Opening a project
 does not modify it. Where their structure is supported, older schemas decode
 in memory without rewriting files. Compatibility is optional for all 1.x versions;
-keep originals. The file stays unchanged until Save. New saves use schema 11;
+keep originals. The file stays unchanged until Save. New saves use schema 12;
 older Lectern builds that only support schema 1 cannot open those new saves.
 
 Rename stages a new title and folder name, marked as unsaved. Save shows the
@@ -34,7 +34,7 @@ folders for editing, with standard editable-project ZIP sharing added in 1.5.
 
 `deck.json` contains UTF-8 structured JSON, independent of rendered HTML:
 
-- `schema_version`: currently `11`; earlier schemas have limited in-memory decoding where their structure is supported. Other versions
+- `schema_version`: currently `12`; earlier schemas have limited in-memory decoding where their structure is supported. Other versions
   and unknown fields are rejected without rewriting the project.
 - `default_font`: the presentation font family, initially `Adwaita Sans`.
   Text styles use optional `font_family`: null inherits the default, and a named
@@ -328,3 +328,14 @@ ZIP shares a frozen current deck and referenced sources as owned files, excludin
 unused metadata, history and unrelated files. Includes private notes; font files
 are not bundled. Extract externally, then Open the resulting ordinary folder.
 See [ownership, archive limits and acceptance checks](PORTABLE_PROJECTS.md).
+
+
+## 1.5 refinements: HTML reveal interaction (schema 12)
+
+Reveal references add `interact` (boolean, defaultfalse), valid only for HTML
+objects. Existing video `play` is video-only, so both flags cannot be true on any
+one object. These flags request activation only on the configured forward reveal;
+runtime iframe/player instances are transient, never saved. See [appearances](APPEARANCES.md).
+ZIP members now start at deck.json/assets rather than inside a wrapper folder;
+extract into a named directory and Open that directory. All 1.x compatibility is
+optional; preserve originals on invalid/unsupported Open.

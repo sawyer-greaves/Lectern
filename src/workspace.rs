@@ -34,7 +34,7 @@ fn slide_list(deck: &Deck) -> (gtk::Box, gtk::ListBox, Vec<gtk::Picture>, gtk::B
     let actions = gtk::Box::new(gtk::Orientation::Horizontal, 2);
     actions.set_valign(gtk::Align::Center);
     for button in [&up, &down] { button.add_css_class("flat"); button.set_valign(gtk::Align::Center); actions.append(button); }
-    header.append(&actions); panel.append(&header);
+    header.append(&actions);
     let list = gtk::ListBox::new();
     list.add_css_class("slide-list");
     list.set_selection_mode(gtk::SelectionMode::Single);
@@ -47,6 +47,7 @@ fn slide_list(deck: &Deck) -> (gtk::Box, gtk::ListBox, Vec<gtk::Picture>, gtk::B
     let scroll = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never)
         .vexpand(true).child(&list).build();
     panel.append(&scroll);
+    panel.append(&header);
     (panel, list, pictures, up, down, controls)
 }
 

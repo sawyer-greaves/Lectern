@@ -17,10 +17,11 @@ pub fn prepare(root:&Path)->Result<Deck,String>{
         Err(e)=>return Err(format!("Cannot prepare demo: {e}")),
     }}let deck=deck(root);deck.validate()?;Ok(deck)
 }
-pub fn source_directory()->PathBuf{
+pub fn source_directory()->PathBuf{source_directory_at(crate::design_library::path().parent().unwrap())}
+pub fn source_directory_at(root:&Path)->PathBuf{
     let bytes:Vec<u8>=MEDIA.iter().flat_map(|(name,bytes)|name.as_bytes().iter().chain(bytes.iter()).copied()).collect();
     let hash=adw::glib::compute_checksum_for_data(adw::glib::ChecksumType::Sha256,&bytes).unwrap();
-    crate::design_library::path().parent().unwrap().join(format!("demo-{}",&hash[..16]))
+    root.join(format!("demo-{}",&hash[..16]))
 }
 fn text(id:&str,source:&str,r:Rect,kind:TextKind)->Element{
     Element{id:id.into(),rect:r,content:Content::Text{text:source.into(),style:TextStyle{preset:Some(kind),font_size:match kind{TextKind::Title=>48.0,TextKind::Heading=>32.0,TextKind::Body=>24.0,TextKind::Caption=>16.0},color:if kind==TextKind::Caption{"role:muted"}else{"role:ink"}.into(),weight:if matches!(kind,TextKind::Title|TextKind::Heading){650}else{400},..Default::default()}}}
@@ -39,7 +40,7 @@ pub fn deck(root:&Path)->Deck{
         ("Shared design, one source",1,"- Template & branding changes shared layout and logo.\n- Blank hides decorations; Academic brings them back.\n- Sections names and orders the roadmap above the footer.\n- Slide section chooses which step is highlighted.\n- Duplicate/reorder slides: numbering stays derived.\n\nExisting object boxes stay in place when designs change."),
         ("Figures that stay linked",2,"SVG and single-page PDF examples below are real linked figures.\nSource changes refresh the image without moving its box.\nTry independent Width/Height, then Fit box to image.\nRelink repairs a missing source; PNG and JPEG work too."),
         ("Media, when you choose",2,"Select a poster, then Preview. These tiny color-test clips start muted.\nClose or Escape stops preview and returns to editing.\nMP4/WebM offer playback controls; GIF uses its own timing."),
-        ("Save, reopen, export",3,"- Save stores editable data in a named project folder.\n- Keep linked sources available; Save As retains their links.\n- HTML export freezes fonts, math and playable media.\n- PDF export freezes still 16:9 pages with video posters.\n- Neither exported format needs this project folder.\n\nUse the presentation menu to export this demo."),
+        ("Save, reopen, export",3,"- Save stores editable data in a named project folder.\n- Make project copy keeps media with your project.\n- Project ZIP shares an editable copy, including private notes.\n- HTML export embeds fonts, math and playable media.\n- PDF export freezes still pages with media posters.\n- HTML/PDF exclude your private presenter notes.\n\nUse the presentation menu to export this demo."),
         ("Make the next deck your own",3,"- Help → Help & authoring guide offers a saveable authoring kit.\n- Edit copies yourself, or send all three files to an AI.\n- Import themes/templates, then Apply to remember them.\n- They remain available in new presentations after restart.\n- Save embeds the current project's definitions as well.\n\nTry your own content next. You can always reopen this tour."),
     ];
     let cues=[

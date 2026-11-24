@@ -1,7 +1,7 @@
 # 1.4 ordered whole-object appearances
 
-This is the native 1.4.0 development checkpoint. Installed/published 1.3.0 stays
-unchanged. Use copies of projects: compatibility with old versions is optional.
+These reveal features were developed in 1.4 and are included in 1.5.0.
+The user's installed1.3.0 remains unchanged by release publication. Use copies of projects: compatibility with old versions is optional.
 No fades, motion, disappearance effects, transitions, timers or timeline are added.
 
 ## Assign reveal order
@@ -44,9 +44,21 @@ play-only step for an already visible object.
 Video controls retain their own keys; the console can always advance. Standalone
 browsers may block playback, particularly unmuted video; a visible message asks
 the viewer to press Play on the in-frame controls. Native checks use muted
-fixtures and do not test sound output. Imported HTML still needs explicit Interact:
-a reveal never runs it. Native Escape ends the whole presentation, including
-video/HTML. Standalone Escape closes an explicit overlay; navigation stops video.
+fixtures and do not test sound output. Native Escape ends the whole presentation,
+including video/HTML. Navigation disposes all active in-frame media.
+
+## Reveal and interact with HTML
+
+HTML objects offer **Reveal** (static companion) or **Reveal and interact**.
+The latter starts the existing isolated offline iframe inside that object's frame
+on its configured forward reveal. It retains the opaque allow-scripts sandbox,
+CSP and denied host/storage/network/device capabilities. A Close interaction button
+appears at the upper edge on hover/focus; Escape in the child also closes it.
+Native Escape ends the whole presentation. Backward steps, explicit jumps,
+re-entry, next advances and leaving dispose the iframe and show static companions;
+none of those entries execute HTML. Several HTML objects/video may share a step.
+Plain Reveal and unassigned HTML still require the usual explicit Interact action.
+Editor/thumbnails/PDF/next preview remain static and never run imported HTML.
 
 ## Navigation and static output
 
@@ -67,7 +79,7 @@ or activate playback. Shared components remain outside the reveal sequence.
 PDF remains one final-state page per slide, with static posters/companions and
 ordinary paper clipping; printing HTML also shows the final state. No reveal
 pages, controls, imported HTML execution, notes, transitions or motion effects.
-Schema 10 stores grouped data-only references and the video play choice; see
+Schema 12 stores grouped data-only references and video play/HTML interact choices; see
 [project format](PROJECT_FORMAT.md). Compatibility with prior presentations is
 optional; retain originals. Open never rewrites them.
 
@@ -112,7 +124,7 @@ Use a disposable project and keep originals.
    whole-session Escape from both windows, including active media/HTML.
 3. Tab across the audience: hidden media actions must be skipped. Reveal muted
    media/HTML: Reveal and play starts video only on its configured forward reveal;
-   HTML still needs Interact. Player/plot controls must not advance the sequence. Compare native behavior with exported offline HTML.
+   Reveal and interact starts HTML only on its configured forward reveal; plain Reveal still needs Interact. Player/plot controls must not advance the sequence. Compare native behavior with exported offline HTML.
 4. Export PDF: exactly one complete final-state page per slide with static
    companions/posters, no controls or notes. Compare thumbnails/next preview.
    Include partial/fully off-slide objects in the sequence; they stay clipped.
@@ -131,5 +143,6 @@ Use a disposable project and keep originals.
    all reference points and Alt-drag. Toggling/referencing must not move objects
    or add history; typed coordinates, resizing and nudges stay exact.
 
-Automated events supplement physical input/display acceptance. No 1.4 Flatpak
-installation, tag, release publication or 1.5 work is authorized here.
+Automated events supplement physical input/display acceptance. These features are
+included in the user-authorized1.5.0 GitHub release. Installation and 1.6 work
+require a separate request.

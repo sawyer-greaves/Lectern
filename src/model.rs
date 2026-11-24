@@ -2,7 +2,7 @@
 use std::{collections::{BTreeMap, HashSet}, path::{Component, Path}};
 use serde::{Deserialize, Serialize};
 
-pub const SCHEMA_VERSION: u32 = 11;
+pub const SCHEMA_VERSION: u32 = 12;
 pub const MAX_SLIDES: usize = 256;
 pub const MAX_SLIDE_NOTES_BYTES:usize=32_768;
 pub const MAX_NOTES_BYTES:usize=1_048_576;
@@ -61,15 +61,15 @@ pub struct Slide {
     pub elements: Vec<Element>,
 }
 
-/// One instant reveal step; playback is opt-in only for video objects in this step.
+/// One instant reveal step; video playback and HTML interaction are opt-in in this step.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RevealStep { pub objects: Vec<RevealObject> }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct RevealObject {pub object_id:String, #[serde(default)] pub play:bool}
+pub struct RevealObject {pub object_id:String, #[serde(default)] pub play:bool, #[serde(default)] pub interact:bool}
 impl RevealStep {
-    pub fn objects(ids:impl IntoIterator<Item=String>)->Self{Self{objects:ids.into_iter().map(|object_id|RevealObject{object_id,play:false}).collect()}}
+    pub fn objects(ids:impl IntoIterator<Item=String>)->Self{Self{objects:ids.into_iter().map(|object_id|RevealObject{object_id,play:false,interact:false}).collect()}}
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -337,6 +337,7 @@ impl Deck {
                 for reveal in &step.objects {
                     let element=object_ids.get(reveal.object_id.as_str()).ok_or("Reveal order references an unknown object.")?;
                     if !appearances.insert(&reveal.object_id){return Err("An object can only belong to one reveal step.".into());}
+                    if reveal.interact&&!matches!(element.content,Content::InteractiveHtml{..}){return Err("Reveal and interact requires an HTML object.".into());}
                     if reveal.play&&!matches!(element.content,Content::Video{..}){return Err("Reveal and play requires a video object.".into());}
                 }
             }

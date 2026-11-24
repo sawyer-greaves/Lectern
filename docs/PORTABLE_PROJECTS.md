@@ -2,8 +2,8 @@
 
 The user accepted 1.4 and authorized this 1.5 development work. Installed/published
 1.3.0 remains separate. Backward compatibility is optional for all 1.x versions;
-keep originals and use disposable projects for testing. No installation or release
-publication is included in this checkpoint.
+keep originals and use disposable projects for testing. The user subsequently authorized the GitHub1.5.0 release; installed1.3.0 remains
+unchanged. Publishing does not install or update the app.
 
 ## Links and project copies
 
@@ -50,16 +50,17 @@ notes, sections, styles, geometry and reveal groups. It includes **private prese
 notes**, stated in the picker and archive README. ZIP files use owner-only file
 permissions when written by Lectern.
 
-The ZIP contains one ordinary `Lectern project/` folder with `deck.json`,
-`README.txt` and `assets/owned/…`. It excludes undo history, unreferenced asset
+The ZIP is named after the presentation by default. Its root contains
+`deck.json`, `README.txt` and `assets/owned/…`, with no extra wrapper folder. It excludes undo history, unreferenced asset
 metadata, unrelated project files, lock files and old exports. Names are generated,
 so identical original basenames do not collide. Existing source paths/portal grants
 are replaced by relative owned references. The current project and its live links
 are unchanged; ZIP export adds no document history and does not Save pending edits.
 A never-saved deck can export a ZIP if all referenced sources are accessible.
 
-Extract the ENTIRE ZIP using your archive manager, then Open the extracted
-**Lectern project** folder (or its deck.json). Direct ZIP import/editing is not
+Extract the ENTIRE ZIP into a folder named after the presentation, then Open
+that folder (or its deck.json). For example, `Presentation Name.zip` extracts
+into `Presentation Name/deck.json` and `Presentation Name/assets/…`. Direct ZIP import/editing is not
 implemented. Assets no longer depend on the originals; the extracted folder uses
 the normal selected-directory grant. Font files are not bundled or installed:
 matching font families may need to be present on the recipient machine. HTML
@@ -108,7 +109,8 @@ installation, sound test or extra filesystem permission is needed.
 
 ## Manual acceptance
 
-Launch `/home/sawyer-greaves/repos/Lectern/target/debug/lectern` freshly. Use copies.
+For a development checkout, launch `./target/debug/lectern` freshly from its root.
+An installed recipient can use `flatpak run io.github.sawyer_greaves.Lectern`. Use copies.
 
 1. In an unsaved presentation link a figure, muted video and self-contained HTML
    with a preview. Try cancelling Make project copy; then confirm and use the
@@ -128,5 +130,5 @@ Launch `/home/sawyer-greaves/repos/Lectern/target/debug/lectern` freshly. Use co
    fixtures/logs, choose fresh destinations for recovery and never use personal
    originals as disposable data.
 
-Physical file-picker/portal/drag acceptance is the user's check. Stop for testing;
-no 1.5 installation, release, tag or 1.6 work is authorized by these instructions.
+Physical file-picker/portal/drag acceptance remains the recipient's check. GitHub
+1.5.0 publication is authorized; installation and 1.6 work require a new request.

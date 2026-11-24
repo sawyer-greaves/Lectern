@@ -5,7 +5,7 @@ use lectern::{object_clipboard::{self, ObjectCopy}, editor::{History, Request}, 
 use crate::workspace::Workspace;
 use webkit6::prelude::WebViewExt;
 
-enum Command { Own(bool), ExportZip, Interact(String), About, Present(bool), Notes, Help, Demo, New, Open, Save, SaveAs, Rename, Close, OpenPath(PathBuf), Export(bool) }
+enum Command { Startup(PathBuf), Own(bool), ExportZip, Interact(String), About, Present(bool), Notes, Help, Demo, New, Open, Save, SaveAs, Rename, Close, OpenPath(PathBuf), Export(bool) }
 
 pub struct ProjectWindow {
     pub window: adw::ApplicationWindow,
@@ -37,11 +37,17 @@ async fn io<T: Send + 'static>(task: impl FnOnce() -> Result<T, String> + Send +
 }
 
 impl ProjectWindow {
+    pub(crate) fn initialize_startup(self:&Rc<Self>,root:PathBuf,opening_file:bool){
+        if opening_file{
+            // Do not set the document's busy state: the requested Open must run.
+            glib::spawn_future_local(async move{if let Err(e)=io(move||lectern::startup::prepare(&root,true)).await{eprintln!("First-launch preference: {e}");}});
+        }else{self.start(Command::Startup(root));}
+    }
     pub fn new(app: &adw::Application, initial: Option<Loaded>) -> Rc<Self> {
         let (data, location) = match initial {
             Some(loaded) => (loaded.deck, Some(loaded.location)),
             // Explicit diagnostics retain their fixtures; ordinary launches start blank.
-            None => (if std::env::var_os("LECTERN_VERIFY_RENDER").is_some() && std::env::var_os("LECTERN_VERIFY_STARTUP").is_none() {
+            None => (if std::env::var_os("LECTERN_VERIFY_RENDER").is_some() && std::env::var_os("LECTERN_VERIFY_STARTUP").is_none() && std::env::var_os("LECTERN_VERIFY_FIRST_LAUNCH").is_none() {
                 if std::env::var_os("LECTERN_VERIFY_MANY").is_some() { crate::verification::many_deck() } else { lectern::samples::deck() }
             } else { Deck::blank() }, None),
         };
@@ -1219,6 +1225,7 @@ impl ProjectWindow {
     }
     async fn execute(self: &Rc<Self>, command: Command) -> Result<(), String> {
         match command {
+            Command::Startup(root)=>{if let Some(deck)=io(move||lectern::startup::prepare(&root,false)).await?{self.replace(deck,None);}},
             Command::Own(all)=>self.own_choose(all).await?,
             Command::ExportZip=>self.zip_choose().await?,
             Command::Interact(id)=>self.interact_html(&id).await?,

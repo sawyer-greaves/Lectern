@@ -11,7 +11,7 @@ pub fn fixture()->project::Loaded{
     deck.slides[0].elements.push(Element{id:new_id(),rect:Rect{x:60.,y:410.,width:180.,height:100.},content:Content::Figure{asset_id:poster}});
     let saved=project::create_named(&root,&deck).unwrap();project::load(&saved.location.directory).unwrap()
 }
-async fn wait(c:&ProjectWindow)->Result<(),String>{
+pub(crate) async fn wait(c:&ProjectWindow)->Result<(),String>{
     // Preview readiness precedes the delayed selection-restoration callback.
     // Wait through a stable frame before emitting native control signals.
     for _ in 0..100{base_wait(c).await?;glib::timeout_future(Duration::from_millis(200)).await;
@@ -80,7 +80,7 @@ pub fn run(controller:&Rc<ProjectWindow>,failed:Rc<Cell<bool>>){let c=controller
     let script=crate::verification::directory().unwrap().join("dev/test-portable-zip.py");let file=zip.clone();
     let output=adw::gio::spawn_blocking(move||std::process::Command::new("python3").arg(script).arg(file).output()).await.map_err(|_|"ZIP verifier stopped")?.map_err(|e|e.to_string())?;
     std::fs::write(root.join("zip-verify.log"),[output.stdout,output.stderr].concat()).map_err(|e|e.to_string())?;if !output.status.success(){return Err("Independent ZIP verification failed".into());}
-    let extracted=root.join("extracted-portable/Lectern project");let frozen=project::load(&extracted)?.deck;if frozen.slides!=owned.slides||frozen.template!=owned.template{return Err("ZIP lost authoring state".into());}
+    let extracted=root.join("extracted-portable");let frozen=project::load(&extracted)?.deck;if frozen.slides!=owned.slides||frozen.template!=owned.template{return Err("ZIP lost authoring state".into());}
     let exe=std::env::current_exe().map_err(|e|e.to_string())?;let path=extracted.clone();
     let child=adw::gio::spawn_blocking(move||std::process::Command::new(exe).env("LECTERN_VERIFY_PROJECT",path).env("LECTERN_VERIFY_1_5_REOPEN","1").output()).await.map_err(|_|"Fresh native process stopped")?.map_err(|e|e.to_string())?;
     std::fs::write(root.join("fresh-reopen.log"),[child.stdout,child.stderr].concat()).map_err(|e|e.to_string())?;if !child.status.success(){return Err("Fresh-process extracted project failed".into());}

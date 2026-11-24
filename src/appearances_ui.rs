@@ -23,7 +23,7 @@ fn chooser(list:&gtk::Box,draft:&Draft,slide:&Rc<Slide>,step:Option<usize>)->Opt
     let weak=list.downgrade();let draft=draft.clone();let slide=slide.clone();
     add.connect_clicked(move |_|{
         let Some(id)=ids.get(choice.selected() as usize)else{return;};
-        {let mut data=draft.borrow_mut();let object=RevealObject{object_id:id.clone(),play:false};
+        {let mut data=draft.borrow_mut();let object=RevealObject{object_id:id.clone(),play:false,interact:false};
         if let Some(index)=step{data[index].objects.push(object);}else{data.push(RevealStep{objects:vec![object]});}}
         if let Some(list)=weak.upgrade(){rows(&list,draft.clone(),slide.clone());}
     });Some(row)
@@ -52,6 +52,11 @@ fn rows(list:&gtk::Box,draft:Draft,slide:Rc<Slide>){
                 play.update_property(&[gtk::accessible::Property::Label("Video reveal action")]);let draft=draft.clone();
                 play.connect_selected_notify(move |c|{draft.borrow_mut()[index].objects[object_index].play=c.selected()==1;});row.append(&play);
             }
+            if slide.elements.iter().any(|e|e.id==reveal.object_id&&matches!(e.content,Content::InteractiveHtml{..})){
+                let action=gtk::DropDown::from_strings(&["Reveal","Reveal and interact"]);action.set_selected(u32::from(reveal.interact));
+                action.update_property(&[gtk::accessible::Property::Label("HTML reveal action")]);let draft=draft.clone();
+                action.connect_selected_notify(move |c|{draft.borrow_mut()[index].objects[object_index].interact=c.selected()==1;});row.append(&action);
+            }
             let remove=gtk::Button::with_label("−");remove.set_tooltip_text(Some("Remove object from this step; it becomes always visible"));
             let draft=draft.clone();let weak=list.downgrade();let slide=slide.clone();
             remove.connect_clicked(move |_|{
@@ -67,7 +72,7 @@ fn rows(list:&gtk::Box,draft:Draft,slide:Rc<Slide>){
 }
 pub async fn edit(window:&adw::ApplicationWindow,deck:&Deck,index:usize)->Option<Operation>{
     let slide=Rc::new(deck.slides.get(index)?.clone());
-    let dialog=adw::AlertDialog::new(Some("Assign reveal order"),Some("Objects in the same step appear together. Unassigned objects stay visible. Video can reveal and play in its frame. Apply is one undo step; Cancel discards the draft."));
+    let dialog=adw::AlertDialog::new(Some("Assign reveal order"),Some("Objects in the same step appear together. Unassigned objects stay visible. Video can reveal and play; HTML can reveal and interact in its frame. Apply is one undo step; Cancel discards the draft."));
     let list=gtk::Box::new(gtk::Orientation::Vertical,10);let draft=Rc::new(RefCell::new(slide.appearances.clone()));rows(&list,draft.clone(),slide.clone());
     let scroll=gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).min_content_height(200).max_content_height(400).min_content_width(440).child(&list).build();
     dialog.set_extra_child(Some(&scroll));dialog.add_responses(&[("cancel","Cancel"),("apply","Apply")]);dialog.set_default_response(Some("cancel"));dialog.set_close_response("cancel");

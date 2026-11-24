@@ -28,7 +28,7 @@ fn row_button(d:&adw::AlertDialog,hint:&str,last:bool)->Result<gtk::Button,Strin
  let matches:Vec<_>=buttons.into_iter().filter(|b|b.tooltip_text().as_deref()==Some(hint)&&b.is_sensitive()).collect();
  (if last{matches.last()}else{matches.first()}).cloned().ok_or_else(||format!("Row action missing: {hint}"))
 }
-fn choose_object(d:&adw::AlertDialog,object:usize,step:Option<usize>)->Result<(),String>{
+pub(crate) fn choose_object(d:&adw::AlertDialog,object:usize,step:Option<usize>)->Result<(),String>{
  let mut choices=vec![];collect::<gtk::DropDown>(&d.extra_child().ok_or("Missing draft")?,&mut choices);
  let mut candidates=vec![];
  for choice in choices{let Some(parent)=choice.parent()else{continue;};let Some(button)=parent.last_child().and_then(|w|w.downcast::<gtk::Button>().ok())else{continue;};
@@ -54,7 +54,7 @@ pub fn run(controller:&Rc<ProjectWindow>,failed:Rc<Cell<bool>>){let c=controller
   row_button(&d,"Move reveal step up",true)?.emit_clicked();row_button(&d,"Move reveal step down",true)?.emit_clicked();
   row_button(&d,"Remove step; its objects become always visible",true)?.emit_clicked();choose_object(&d,8,None)?;
   let mut choices=vec![];collect::<gtk::DropDown>(&d.extra_child().unwrap(),&mut choices);
-  choices.iter().find(|c|c.model().and_then(|m|m.item(0)).and_then(|o|o.downcast::<gtk::StringObject>().ok()).is_some_and(|s|s.string()=="Reveal")).ok_or("Video action missing")?.set_selected(1);
+  choices.iter().find(|c|c.model().and_then(|m|m.item(1)).and_then(|o|o.downcast::<gtk::StringObject>().ok()).is_some_and(|s|s.string()=="Reveal and play")).ok_or("Video action missing")?.set_selected(1);
   let mut labels=vec![];collect::<gtk::Label>(&d.extra_child().unwrap(),&mut labels);if !labels.iter().any(|l|l.text()=="Step 4"){return Err("Native reveal step numbers missing".into());}
   settled().await;
   let scroll=d.extra_child().ok_or("Missing reveal viewport")?;let mut actions=vec![];collect::<gtk::Button>(&scroll,&mut actions);
@@ -64,7 +64,7 @@ pub fn run(controller:&Rc<ProjectWindow>,failed:Rc<Cell<bool>>){let c=controller
   crate::verification::snapshot_to_path(&c.window,&root.join("appearance-order.png")).await?;
   d.emit_by_name::<()>("response",&[&"apply"]);d.close();wait(&c).await?;
   let edited=c.deck_snapshot();let ids:Vec<_>=before.slides[0].elements.iter().map(|e|e.id.clone()).collect();
-  let expected=vec![RevealStep::objects([ids[1].clone(),ids[0].clone()]),RevealStep{objects:vec![RevealObject{object_id:ids[5].clone(),play:true}]},RevealStep::objects([ids[6].clone()]),RevealStep::objects([ids[7].clone()])];
+  let expected=vec![RevealStep::objects([ids[1].clone(),ids[0].clone()]),RevealStep{objects:vec![RevealObject{object_id:ids[5].clone(),play:true,interact:false}]},RevealStep::objects([ids[6].clone()]),RevealStep::objects([ids[7].clone()])];
   if edited.slides[0].appearances!=expected||edited.slides[0].elements!=before.slides[0].elements{return Err("Grouped order editor changed wrong data".into());}
   i.appearances.emit_clicked();let d=dialog(&c).await?;
   for object in [3,4,5]{choose_object(&d,object,None)?;}

@@ -7,7 +7,7 @@ demo can always be opened again from Help.
 
 ## Make your first presentation
 
-1. Lectern opens with one blank slide. Menu → New Presentation (Ctrl+N) starts a new deck. Add Slide creates another page.
+1. The very first launch of a new Lectern profile opens the editable demo. Later launches are blank; opening a project always takes precedence. Menu → New Presentation (Ctrl+N) starts a blank deck. Add Slide creates another page.
 2. Under Create > Add Object, choose Rich text, Figure, Video / animated GIF or Interactive HTML.
 3. Select an object to edit its properties. Double-click text to type directly.
 4. Save (Ctrl+S) creates a named project folder containing deck.json. Reopen that
@@ -258,8 +258,9 @@ and PowerPoint theme/template import are not available.
 Edit → Assign reveal order uses the Sections-style ↑/↓/− row controls. Choose an
 object to add a step, or add objects to an existing step to reveal them together.
 Video objects offer Reveal or Reveal and play in the object's frame. Playback
-stops on the next advance; backward/jump entry never starts it. HTML still needs
-explicit Interact. Apply is one history step; Cancel discards the whole draft.
+stops on the next advance; backward/jump entry never starts it. HTML offers
+Reveal or Reveal and interact, opening its isolated iframe in the object frame
+only on that forward reveal. Navigation stops interaction; other entries stay static. Apply is one history step; Cancel discards the whole draft.
 Assign reveal order is disabled without objects; Assign section is disabled
 without sections. Hover either for an explanation. Stacking stays independent.
 
@@ -294,7 +295,7 @@ still creates links; use Make project copy to own those sources in the destinati
 
 Presentation menu → Export project ZIP makes an editable copy with referenced
 assets, embedded designs, reveal groups and PRIVATE PRESENTER NOTES. Extract the
-whole ZIP, then Open its Lectern project folder. It does not save/change the
+whole ZIP into a folder named for the presentation, then Open that folder. deck.json and assets/ are at ZIP root; there is no extra wrapper directory. It does not save/change the
 current project or detach its live links. Fonts are named, not bundled; the
 recipient may need matching installed fonts. HTML sources need to be self-contained
 under the existing offline interaction rules. Nothing is downloaded or activated
@@ -307,3 +308,10 @@ Export HTML continues to embed assets in one standalone file using its existing
 button, without presenter notes. Export PDF remains static. No separate HTML ZIP
 option or direct ZIP editing/import is needed. This development version does not
 guarantee compatibility with previous 1.x projects. Keep originals.
+
+
+Slide reorder arrows are fixed at the bottom of the thumbnail panel. Snap guides
+choose a blue/orange hue contrasting with the current GNOME accent, with thicker
+dashes and a light outline. These preferences never move objects or add history.
+First-launch state is remembered per profile across version updates; existing
+Lectern data counts as prior use. Help can reopen the demo whenever you want.

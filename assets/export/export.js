@@ -18,7 +18,10 @@
     });
     count.textContent=`${index+1} / ${slides.length} · Step ${playback.step} / ${playback.steps[index]}`;
     document.querySelector('#previous').disabled=!playback.previous;document.querySelector('#next').disabled=!playback.next;fit();
-    if(play&&!window.lecternPDF)for(const object of slides[index].querySelectorAll(`[data-appearance="${playback.step}"][data-reveal-play="true"]`))playInline(object);
+    if(play&&!window.lecternPDF)for(const object of slides[index].querySelectorAll(`[data-appearance="${playback.step}"]`)){
+      if(object.dataset.revealPlay==='true')playInline(object);
+      if(object.dataset.revealInteract==='true')interactInline(object);
+    }
   }
   function navigate(action){const before=[playback.index,playback.step];playback.navigate(action);if(playback.index===before[0]&&playback.step===before[1])return;show(playback.index,playback.step,action==='next'&&playback.index===before[0]&&playback.step>before[1]);}
   document.querySelector('#previous').onclick=()=>navigate('previous');document.querySelector('#next').onclick=()=>navigate('next');
@@ -26,6 +29,7 @@
   addEventListener('resize',fit);
   addEventListener('keydown',event=>{
     if(closeMedia){if(event.key==='Escape'){event.preventDefault();closeMedia();}return;}
+    if(event.key==='Escape'&&inlineMedia.size){event.preventDefault();stopInlineMedia();return;}
     if(event.target?.closest?.('video,button,input,textarea,select,a,[contenteditable]'))return;
     if(event.altKey||event.ctrlKey||event.metaKey)return;
     let action;if(['ArrowRight','ArrowDown','PageDown',' '].includes(event.key))action='next';
@@ -51,6 +55,15 @@
     object.classList.add('reveal-playing');object.append(player,status);
     inlineMedia.add(()=>{player.pause?.();player.removeAttribute('src');player.load?.();player.remove();status.remove();object.classList.remove('reveal-playing');URL.revokeObjectURL(url);});
     player.play?.().catch(()=>{if(player.isConnected)status.textContent='Press Play on the video to begin.';});
+  }
+  function interactInline(element){
+    const object=element.querySelector('.interactive-element'),source=window.lecternHTML[object?.dataset.htmlId];
+    if(!source||element.inert||element.closest('[hidden]'))return;
+    const mount=document.createElement('div');mount.className='reveal-interactive';
+    const close=document.createElement('button');close.className='reveal-interact-close';close.textContent='Close interaction';
+    object.classList.add('reveal-interacting');object.append(mount);
+    let widget;const dispose=()=>{widget?.dispose();mount.remove();object.classList.remove('reveal-interacting');inlineMedia.delete(dispose);};
+    widget=LecternInteractive.open(source,mount,dispose);mount.append(close);close.onclick=dispose;inlineMedia.add(dispose);
   }
   document.addEventListener('click',event=>{
     const button=event.target?.closest?.('.play-media');if(!button||button.closest('[inert], [hidden]')||window.lecternPDF||closeMedia)return;

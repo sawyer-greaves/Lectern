@@ -17,15 +17,16 @@ with zipfile.ZipFile(archive) as z:
     assert len(names) == len(set(names)), 'Duplicate members'
     for item in z.infolist():
         path = pathlib.PurePosixPath(item.filename)
-        assert path.parts[0] == 'Lectern project' and '..' not in path.parts
+        assert '..' not in path.parts
+        assert item.filename in ('deck.json', 'README.txt') or path.parts[:2] == ('assets', 'owned')
         assert not path.is_absolute() and '\\' not in item.filename
         assert item.compress_type == zipfile.ZIP_STORED and item.file_size <= 256 * 1024**2
         assert item.external_attr >> 28 != 0xA, 'Unexpected symlink'
     assert z.testzip() is None, 'ZIP CRC check failed'
-    deck = json.loads(z.read('Lectern project/deck.json'))
+    deck = json.loads(z.read('deck.json'))
     for asset in deck['assets']:
         assert asset['source']['kind'] == 'owned'
-        assert 'Lectern project/' + asset['source']['path'] in names
+        assert asset['source']['path'] in names
     expected = archive.parent / 'expected-deck.json'
     if expected.exists():
         original = json.loads(expected.read_text())
@@ -46,6 +47,6 @@ with zipfile.ZipFile(archive) as z:
                     path = path.parent.with_name(path.parent.name + '-unavailable') / path.name
             else:
                 path = archive.parent / original['title'] / source['path']
-            assert hashlib.sha256(z.read('Lectern project/' + a['source']['path'])).digest() == hashlib.sha256(path.read_bytes()).digest(), a['id']
+            assert hashlib.sha256(z.read(a['source']['path'])).digest() == hashlib.sha256(path.read_bytes()).digest(), a['id']
     z.extractall(target)
-print('PORTABLE ZIP CRC/STRUCTURE/EXTRACTION PASSED: ' + str(target / 'Lectern project'))
+print('PORTABLE ZIP CRC/STRUCTURE/EXTRACTION PASSED: ' + str(target))

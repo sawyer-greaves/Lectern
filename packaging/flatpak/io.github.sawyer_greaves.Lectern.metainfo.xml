@@ -23,8 +23,8 @@
   <url type="bugtracker">https://github.com/sawyer-greaves/Lectern/issues</url>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="1.4.0" date="2026-11-23" type="development">
-      <description><p>Grouped whole-object reveals with optional in-frame video playback, shared default text/code fonts, compact rulers, clearer assignment controls and stable slide-creation status. Native development checkpoint awaiting user testing; no distribution installation or publication.</p></description>
+    <release version="1.5.0" date="2026-11-24" type="stable">
+      <description><p>Grouped object reveals with optional video playback and isolated HTML interaction, project-owned media and editable ZIP sharing, shared text/code defaults, accent-aware guides, bottom thumbnail reorder controls and a first-launch demo. Preserve originals: 1.x presentation compatibility is not guaranteed.</p></description>
     </release>
     <release version="1.3.0" date="2026-11-23" type="stable">
       <description><p>Unified rich text with multiline mathematics and code, optional reference-aware snapping, bounded off-slide editing and recovery, clearer rulers and Save controls. Presentation format compatibility is not guaranteed during active development.</p></description>

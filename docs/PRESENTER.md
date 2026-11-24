@@ -190,8 +190,9 @@ See [interactive HTML](INTERACTIVE_HTML.md).
 Edit → Assign reveal order uses the Sections-style ↑/↓/− row controls. Choose an
 object to add a step, or add objects to an existing step to reveal them together.
 Video objects offer Reveal or Reveal and play in the object's frame. Playback
-stops on the next advance; backward/jump entry never starts it. HTML still needs
-explicit Interact. Apply is one history step; Cancel discards the whole draft.
+stops on the next advance; backward/jump entry never starts it. HTML offers
+Reveal or Reveal and interact, opening its isolated iframe in the object frame
+only on that forward reveal. Navigation stops interaction; other entries stay static. Apply is one history step; Cancel discards the whole draft.
 Assign reveal order is disabled without objects; Assign section is disabled
 without sections. Hover either for an explanation. Stacking stays independent.
 

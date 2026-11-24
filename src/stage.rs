@@ -150,8 +150,9 @@ pub(crate) fn sync_appearance(view: &webkit6::WebView) {
     #[allow(deprecated)]
     let accent=if manager.find_property("accent-color-rgba").is_some(){Some(manager.property::<gdk::RGBA>("accent-color-rgba"))}else{view.style_context().lookup_color("accent_bg_color")}.unwrap_or_else(||gdk::RGBA::parse("#3584e4").unwrap());
     let color=serde_json::to_string(&accent.to_string()).unwrap();
+    let rgb=serde_json::to_string(&[accent.red()*255.,accent.green()*255.,accent.blue()*255.]).unwrap();
     let mode = if manager.is_dark() { "dark" } else { "light" };
-    view.evaluate_javascript(&format!("document.documentElement.dataset.editorAppearance = '{mode}';document.documentElement.style.setProperty('--editor-accent',{color})"),None,None,gio::Cancellable::NONE, |_| {});
+    view.evaluate_javascript(&format!("document.documentElement.dataset.editorAppearance = '{mode}';window.setEditorAccent?.({color},{rgb})"),None,None,gio::Cancellable::NONE, |_| {});
 }
 
 impl Stage {

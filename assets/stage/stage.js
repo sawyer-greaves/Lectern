@@ -95,6 +95,10 @@ const aidNode = (tag, attributes, text) => {
   if (text !== undefined) node.textContent = text;
   return node;
 };
+window.setEditorAccent = (color,rgb) => {
+  document.documentElement.style.setProperty('--editor-accent',color);
+  document.documentElement.style.setProperty('--editor-snap',LecternGeometry.snapColor(rgb));
+};
 window.updateLayoutAids = () => {
   const paper = slide.getBoundingClientRect();
   const rulers = aidNode('g', {class: 'rulers'});
@@ -126,7 +130,8 @@ window.updateLayoutAids = () => {
   const snaps=aidNode('g',{class:'snap-guides'});
   const scale=paper.width/slide.offsetWidth;
   for(const {axis,value} of snapGuides){const coordinate=(axis?paper.top:paper.left)+value*scale;
-    snaps.append(aidNode('line',axis?{x1:0,x2:innerWidth,y1:coordinate,y2:coordinate}:{y1:0,y2:innerHeight,x1:coordinate,x2:coordinate}));}
+    const points=axis?{x1:0,x2:innerWidth,y1:coordinate,y2:coordinate}:{y1:0,y2:innerHeight,x1:coordinate,x2:coordinate};
+    snaps.append(aidNode('line',{class:'snap-halo',...points}),aidNode('line',{class:'snap-line',...points}));}
   // Keep off-slide selection and snap projections out of both label bands.
   const defs=aidNode('defs',{}),mask=aidNode('mask',{id:'ruler-label-clearance',maskUnits:'userSpaceOnUse',x:0,y:0,width:innerWidth,height:innerHeight});
   mask.append(aidNode('rect',{x:0,y:0,width:innerWidth,height:innerHeight,fill:'white'}),

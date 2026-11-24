@@ -119,6 +119,18 @@ no new downloads, dependencies, sandbox permissions or 1.6 work.
 | R07 | GUI theme/palette editor and maker | Author named colors and text defaults using the validated theme model and explicit inheritance. |
 | R06 | GUI template editor and maker | Author reusable layouts, default object sizes and derived branding components visually. |
 
+User preferences recorded 2026-11-24 (planning only; **do not start 1.6 yet**):
+
+- Custom themes and templates need import, export, edit, create and delete controls. Bundled themes and templates should have an edit option, where the user can base their custom theme or template off a default one.
+- Prefer a visual template canvas with a library of built-in components: logo,
+  department, institution, roadmap, section indicator and slide number. Every
+  component is optional, including an all-off template. Sensible additional
+  built-ins can be chosen when work starts; no custom component system is needed.
+- The template editor/preview reflects the currently selected theme.
+- The theme editor/preview should show a representative slide from the current template with each type of text/color.
+- No backward compatibility is required for any 1.x version. Finalize library
+  deletion versus embedded deck definitions without changing originals silently.
+
 Build the theme editor first: it can reuse the named-color picker and is a
 smaller authoring surface. Follow with layout/branding previews for templates.
 Retain JSON import/export and portable embedded definitions. Themes, templates

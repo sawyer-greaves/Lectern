@@ -159,4 +159,5 @@ body.capturing .interact-html { visibility:hidden; }
 body.canvas-workspace:not(.capturing) .slide { overflow:visible; }
 body.canvas-workspace .slide { outline:1px solid var(--ruler-line,#77767b); }
 body.capturing .slide { outline:none; }
-.layout-aids .snap-guides line { stroke:#e66100; stroke-width:3; stroke-dasharray:7 4; }
+.layout-aids .snap-guides line { stroke:var(--editor-snap,#e66100); stroke-width:3; stroke-dasharray:7 4; }
+.layout-aids .snap-guides .snap-halo { stroke:#fff; stroke-width:5; }

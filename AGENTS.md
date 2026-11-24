@@ -4,6 +4,23 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 
 ## Current authorization
 
+- On 2026-11-24 the user explicitly requested publishing the finished 1.5 work
+  as a GitHub release. This supersedes the 1.5 stop-before-publication gate after
+  validation. Build/package using existing offline inputs, normal commit/push,
+  publish matching 1.5.0 source/bundle/notices/checksums to the existing GitHub
+  repository. NO installation or replacement of installed1.3.0 is requested.
+  Preserve previous releases/tags/assets, sandbox and user data; no downloads,
+  new integrations or 1.6 implementation. See SPEC 58 and RELEASE_1_5.md.
+
+- On 2026-11-24 the user requested 1.5 testing refinements: flat ZIP root with
+  presentation-named ZIP; slide reorder controls at the thumbnail panel bottom;
+  opt-in HTML reveal-and-interact; snap colors contrasting with the GNOME accent;
+  and the demo on a genuinely new profile's first launch. See SPEC 56. Implement,
+  check, document and normal commit/push, then stop for testing. Preserve releases,
+  installed app, source assets and existing offline/native/muted boundaries.
+  Record ONLY the 1.6 design-management/visual component-editor preferences in
+  SPEC 57 and ROADMAP; do not implement 1.6. All 1.x compatibility is optional.
+
 - On 2026-11-24 the user accepted the 1.4 refinements and authorized 1.5 (R05/R04).
   ZIP means an editable Lectern project with assets; existing HTML export must
   continue including assets through its existing button. Backward compatibility

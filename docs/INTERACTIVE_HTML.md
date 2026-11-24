@@ -196,3 +196,13 @@ label; isolation and explicit activation are unchanged.
 For explicit project-owned source copies and editable ZIP sharing, see
 [portable projects](PORTABLE_PROJECTS.md). Existing standalone HTML continues to
 include its assets through Export HTML; ZIP is for editable Lectern projects.
+
+
+### Opt-in reveal interaction in 1.5
+
+Assign reveal order offers Reveal and interact for an HTML object. Only its forward
+reveal starts an iframe, inside the object's box with the existing opaque offline
+sandbox. Close interaction, child Escape, navigation and exit dispose it. Ordinary
+Reveal, backward/jumps, editor, thumbnails, initial export rendering, PDF and next
+preview stay static. Native Escape still ends the whole presentation. This opt-in
+does not grant additional capabilities or download dependencies.

@@ -1156,3 +1156,83 @@ file using its current control, media isolation, fonts, privacy and reveal rules
 PDF remains static. No new dependency, installation, publication, sandbox expansion
 or later-roadmap implementation. Native checks remain generated, app-only, muted
 and offline. Update guides/notes, validate/commit/push main, then stop for testing.
+
+
+## 56. 1.5 testing refinements — 2026-11-24
+
+The user requested these refinements after testing 1.5:
+- ZIP has deck.json, README.txt and assets/ directly at archive root. Suggest
+  <presentation title>.zip; extracting into a same-named folder produces
+  Presentation Name/deck.json, without the confusing Lectern project wrapper.
+  Open the extracted folder/deck.json; direct ZIP editing/import remains outside
+  scope. Preserve data/asset limits, private notes disclosure and atomic output.
+- Put slide reorder arrows in a fixed footer below the thumbnail scroll area,
+  retaining sensitivity, keyboard/menu/drag alternatives, selection and undo.
+- Add an HTML-only Reveal and interact choice alongside ordinary Reveal. Schema12
+  adds interact:boolean (defaultfalse) per RevealObject, valid only for HTML.
+  Video-only play remains separate. Forward reveal opens the existing opaque,
+  offline iframe INSIDE that object's frame. Plain Reveal shows its companion.
+  Close interaction, child Escape protocol, navigation/re-entry/jumps/exit dispose
+  the frame; backward/jump entry and static companions never execute HTML. Native
+  Escape still ends the complete session even with iframe focus. Grouped HTML
+  activation can coexist with video play. Keep existing sandbox/CSP/source checks,
+  no downloads/host bridge/storage/camera/mic/popups or auto/timed advancement.
+- Snap dashes choose orange or blue whichever is further from the current GNOME
+  accent RGB. Keep 3px dashed strokes distinct from 2px solid selection/projection
+  strokes, with a 5px white outline for dark/busy backgrounds and existing label
+  masks. Palette changes update chrome only, no object movement/history.
+- Open the editable offline demo once on a new app profile. Persist a
+  version-independent first-launch marker privately under Lectern's data folder.
+  Existing Lectern data is evidence of prior use; those profiles stay blank.
+  Explicit file opening wins, recording use without preparing a demo. New stays
+  blank and Help can still reopen a fresh demo. No OS/desktop integration change.
+  Preparation errors retain existing data and are reported. An old installation
+  with no persistent Lectern data is indistinguishable from a genuinely new one;
+  its first launch under this tracking scheme may show the demo once. No prior
+  personal-data/history scanning is introduced to infer that missing state.
+
+Retain the current 1.5 implementation/check/documentation/normal commit/push scope,
+no install/publication/tag or 1.6 code. Native checks remain generated, isolated
+profile roots under .cache, app-only and muted; never reset the user's profile.
+All 1.x backward compatibility remains optional; no migration requirement.
+
+## 57. Recorded 1.6 preferences ONLY — 2026-11-24
+
+Do NOT begin 1.6 until a new request. The user wants custom themes AND templates
+to support import, export, create and delete (not import alone). Built-in designs
+remain distinct from custom designs; resolve how deletion affects the library
+versus embedded deck definitions during 1.6 design. Backward compatibility is
+unnecessary, consistent with the user's waiver for all 1.x versions.
+
+Prefer a visual template editor: place/arrange built-in components from a library
+on a representative template slide. Requested components: logo, department,
+institution, roadmap, section indicator and slide number. Every component must be
+optional; an all-off layout is valid. Reasonable additional built-in components
+may include presentation title, footer text/date and dividers, to be finalized
+when implementation is invoked. No custom/user-defined component mechanism is
+needed. Template previews/editor should reflect the currently selected theme.
+Keep themes, templates and authored slide content separate; future template
+editing must not silently move existing authored objects. These are recorded
+preferences, not implementation/dependency/download/integration authorization.
+
+
+## 58. 1.5 GitHub release authorization — 2026-11-24
+
+After requesting the 1.5 refinements, the user said: "Please continue. Make this
+a release on github once finished". Finish validated 1.5 and publish GitHub
+v1.5.0 with the matching Flatpak, prepared build source, notices/build identities
+and checksums. Normal commits/pushes and creating this new release/tag are now
+explicitly authorized; no force-push or alteration of previous releases/tags.
+This overrides the prior 1.5 stop-before-publication gate. It does NOT request
+installation, replacement of installed1.3.0, Flathub publication, new downloads,
+new host integrations, signing-key setup, sandbox changes or 1.6 implementation.
+
+Use existing pinned offline SDK/runtime/crates/Poppler inputs and the unchanged
+finish-args. Export into a NEW unregistered local Flatpak repository rather than
+retargeting the installed app's existing local origin. Verify native 1.5 behavior,
+first-launch profiles under .cache, package/runtime ABI/data, identities, resources,
+permissions and source/license/checksum matching. Uninstalled runtime checks are
+appropriate; do not claim installed1.5 or real portal/hardware acceptance. Draft
+upload/digest review then public release publication are within this request.
+Preserve installed commit5e8e8edb…c1c9d89d and selected SVG65aebd94…c6a74.
+Record results and any remaining recipient/manual checks in release docs/NOTES.

@@ -5935,3 +5935,105 @@ not. Retain originals because ALL1.x backward compatibility is optional. On
 failure preserve the exact fixture/log, fix source/storage or choose a fresh
 destination and retry with existing offline tools; no installation/download or
 expanded filesystem permission is required. Stop for testing here.
+
+
+## 2026-11-24 — 1.5 testing refinements and GitHub publication request
+
+Starting main19e4eaa was clean. User requested flat ZIP extraction layout, bottom
+thumbnail reorder arrows, HTML reveal-and-interact, snap colors contrasting with
+GNOME accents, a first-ever launch demo, and planning-only1.6 preferences.
+Explained intended files before editing. User later explicitly said to continue
+and make this a GitHub release once finished. Updated AGENTS/SPEC58/packaging docs:
+1.5.0 publication is authorized after checks; NO installed-app replacement or
+1.6 code. All 1.x compatibility remains optional. Preserve prior tags/releases,
+selected icon/source assets, sandbox and offline/native/muted limits.
+
+ZIP now has deck.json/README.txt/assets directly at archive root; the picker
+retains the presentation title as its suggested filename. Extract into a same-named
+folder and Open it; no extra Lectern project wrapper and no direct ZIP editing.
+Python verifier and fresh-process archive diagnostics now load the extracted root.
+Reorder arrows are fixed after the thumbnail viewport, with existing sensitivity,
+ordering, selected-slide handling and exact Undo retained.
+
+Schema12 adds HTML-only interact:boolean to reveal references. Assign reveal order
+shows Reveal or Reveal and interact for HTML, keeping video play separate. On a
+configured forward reveal, the existing opaque offline iframe opens inside its
+object frame. No new capabilities/network/downloads. Close interaction, child
+Escape, navigation/re-entry/jumps and exit dispose it. Ordinary Reveal, static
+editor/thumb/next/PDF and backward/jump entry never execute HTML. Native Escape
+still exits the whole session with iframe focus. New frames do not steal console
+focus. A hover/focus edge Close action remains keyboard accessible.
+
+Snap dashes now choose orange/blue by RGB separation from the active GNOME accent,
+retaining3px dashes versus2px solid boxes/projections, plus5px white outline for
+background contrast and the existing ruler-label mask. Native accent notifications
+update both variables; no document operation/history or geometry changes.
+
+startup::prepare opens the editable demo once for a new profile and writes a
+version-independent private marker. Existing Lectern data counts as prior use;
+normal returning startup and New remain blank. Cold explicit-file Open wins and
+records use without preparing a demo. Normal profile data uses existing app-data
+root; all agent first-launch tests use isolated .cache roots. Older use without
+any persisted Lectern data cannot be inferred, as documented; it may show the demo
+once. No history/personal-file scanning. Demo sharing-page prose now covers owned
+assets and ZIP/private notes. Sources remain preserved, content-addressed files.
+
+1.6 preferences recorded ONLY in SPEC57/ROADMAP: import/export/create/delete custom
+themes AND templates; visual template canvas placing optional built-in components
+(logo, department, institution, roadmap, section indicator, slide number, and
+reasonable additional built-ins), no custom-component system, preview using the
+current theme, and no compatibility requirement. No1.6 implementation/dependency.
+
+Observed source checks:
+- bash dev/cargo.sh test --locked passed128 Rust cases warning-free in
+  .cache/v15-refinements-final-tests.log; five exact node dev/tests/{geometry,
+  appearances,inline-editor,math,interactive}.test.cjs passed25 cases, logs
+  .cache/v15-refined-js-*.log. New startup tests cover demo-once, file priority,
+  existing profile preservation and invalid profile paths; reveal tests cover
+  HTML-only validation, persistence, duplicate IDs/flags and exact Undo/Redo.
+- Offline native build passed warning-free. Final diagnostic build log
+  .cache/v15r-handshake-build.log. No dependency/library install or download.
+- Independent Python zipfile CRC/member/byte/extraction check passed with root
+  deck.json in .cache/v15-package-test-01792e83-7d3f-4dcc-8ca6-eef5f468c4dc.
+  Native portable suite also passed root extraction/fresh-process Open and embedded
+  HTML after generated originals became unavailable.
+- Initial native refinement run failed Unexpected HTML activation, application
+  exit1 recorded in .cache/v15r-native-results.json (not a pass). Added stage
+  diagnostics and waited for the iframe's actual loaded/security handshake before
+  sending synthetic child Escape to a re-created iframe. No production cleanup
+  code changed. Light/dark repeats then passed all frame/security/cleanup checks.
+
+Final functional batch: .cache/v15r-{html-light-retry,html-dark,portable,canvas-light,
+canvas-dark,reveal}.log all have passing markers and application exit0 recorded
+in .cache/v15r-final-native-results.json. Frozen executable SHA256
+58f4e031e7e1673e278c319d8746382b96fa0207e8150deac43d56d2af8a80dc unchanged across
+all6 runs. A later collector poll returned Unknown process id after the process
+had completed; individual recorded exits/markers/hashes are the evidence, not an
+inferred wrapper exit. Native HTML checks cover real action draft/history/save,
+frame bounds, opaque sandbox, denied parent/bridge/storage/network/file/popup
+access, child Close/Escape, backward/jump/next cleanup, static next preview,
+whole-session native Escape, standalone HTML parity, static PDF and unchanged
+editor state. Footer reorder/undo passed. Canvas checks retain label clearance at
+multiple window/panel widths, reference/default/Alt snapping, cancellation/history
+and stable creation status; simulated orange accent produces blue snap lines with
+white outline, then actual GNOME accent is restored without changing OS settings.
+Existing grouped-video/reveal/export regression passed. Native checks are synthetic
+and muted, not claims of physical hardware or actual recipient portal acceptance.
+
+First-launch native suite passed first demo, second blank and cold CLI file-open
+priority (real GApplication Open handler), each application exit0. Results/logs in
+.cache/v15-first-launch-21d77a9e82c3. New inside first demo stayed blank. Profiles
+were isolated under that folder; user profile was not reset/touched. Hash above
+unchanged. Reviewed actual first-launch demo capture, dark reveal-action draft
+and native in-frame HTML capture. All controls fit; bottom reorder footer remains
+visible with a scrolling10-slide demo. Reviewed orange/blue guide coverage in
+native test output; color/window screenshots remain under .cache/v13-canvas-*.
+
+AppStream updated to stable1.5.0 dated2026-11-24, preserving existing published
+1.3.0/1.0.1 entries. appstreamcli validate --no-net --pedantic passed, only the
+existing uppercase-ID suggestion. README/release guide/current authorizations
+now describe release publication without installation. Tools/SDK inventory and
+gh release list read succeeded: existing latest1.3.0, no1.5.0 release; existing
+GNOME Platform/SDK51 and Rust26.08 commits exactly match prior release inputs.
+Package preparation/build/source/bundle/API-digest checks and publication follow.
+Use a fresh unregistered export repository so the installed origin cannot move.

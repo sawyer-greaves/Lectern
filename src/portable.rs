@@ -87,8 +87,8 @@ pub fn archive(deck:&Deck,directory:Option<&Path>)->Result<Vec<u8>,String>{
     }
     frozen.validate()?;let mut json=serde_json::to_vec_pretty(&frozen).map_err(|e|e.to_string())?;json.push(b'\n');
     if json.len()>crate::project::MAX_DECK_BYTES{return Err("Packaged deck exceeds 8 MiB.".into());}
-    let mut entries=vec![("Lectern project/deck.json".to_string(),json),("Lectern project/README.txt".to_string(),b"Lectern editable project\nExtract the entire folder, then open it in Lectern 1.5 or newer.\nIncludes presenter notes. Font families are saved; install matching fonts separately if needed.\nHTML objects retain their existing offline isolation and require explicit interaction.\n".to_vec())];
-    entries.extend(files.entries.into_iter().map(|(name,data)|(format!("Lectern project/{name}"),data)));
+    let mut entries=vec![("deck.json".to_string(),json),("README.txt".to_string(),b"Lectern editable project\nExtract into a folder named for your presentation, then open that folder in Lectern 1.5 or newer.\nIncludes presenter notes. Font families are saved; install matching fonts separately if needed.\nHTML objects retain their existing offline isolation and require explicit interaction.\n".to_vec())];
+    entries.extend(files.entries);
     zip(entries)
 }
 fn crc32(bytes:&[u8])->u32{

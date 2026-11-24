@@ -27,3 +27,5 @@ pub mod portal;
 pub mod canvas;
 
 pub mod portable;
+
+pub mod startup;

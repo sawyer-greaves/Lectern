@@ -43,3 +43,15 @@ test('ruler gutter reserves complete numerical labels at different stage sizes',
   assert.ok(label.x-22>=4);assert.ok(p.left+p.width<=width-4);
  }
 });
+
+test('snap guides choose orange for blue accents and blue for orange accents',()=>{
+ assert.equal(G.snapColor([53,132,228]),'#e66100');
+ assert.equal(G.snapColor([230,97,0]),'#1c71d8');
+ assert.equal(G.snapColor([255,120,0]),'#1c71d8');
+});
+test('snap hues stay separated from GNOME accents and neutral/custom colors',()=>{
+ for(const rgb of [[53,132,228],[33,144,164],[58,148,74],[200,136,0],[255,120,0],[230,45,66],[213,97,153],[145,65,172],[111,131,150],[0,0,0],[255,255,255],[120,105,108]]){
+  const hex=G.snapColor(rgb),color=hex.slice(1).match(/../g).map(v=>parseInt(v,16));
+  assert.ok(Math.hypot(...color.map((n,i)=>n-rgb[i]))>140,`${rgb} is too similar to ${hex}`);
+ }
+});

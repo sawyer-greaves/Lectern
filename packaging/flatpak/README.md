@@ -232,3 +232,17 @@ in the installed app, retain matching source/notices/checksums and preserve prio
 releases/data/development app. See NOTES.md for observed results. The new 1.4
 handoff is ordered object appearances only; it does not authorize automatic
 1.4 publication or replacement installation.
+
+
+## Current 1.5 release authorization — 2026-11-24
+
+User explicitly requested the finished 1.5 work as a GitHub release. Publish a
+matching 1.5.0 bundle/prepared source/notices/checksums after validation. No
+installation was requested: preserve the installed1.3.0 and its origin. This
+supersedes the older per-version publication gate above, without inheriting 1.3's
+installation request. Native + uninstalled Platform-runtime checks are release
+evidence; do not claim new installed/real-picker/hardware acceptance.
+Use existing offline inputs and identical finish-args. Export into a fresh,
+unregistered .cache/flatpak/repo-v150-<id> so building does not update the installed
+app's local origin. Preserve existing repos/builds/releases, and do not add a
+remote or install/update a runtime/app. No Flathub or 1.6 work.

@@ -34,5 +34,12 @@
     return axis==='x'?{x:paper.left+fraction*paper.width,y:paper.top-15,'text-anchor':'middle'}
       :{x:paper.left-15,y:paper.top+fraction*paper.height,'text-anchor':'end','dominant-baseline':'central'};
   }
-  globalThis.LecternGeometry={move,resize,snap,viewport,rulerLabel};
+  // Pick a visibly different hue from the accent, keeping both choices legible
+  // on paper. A white outline around snap dashes also separates dark backgrounds.
+  function snapColor(rgb){
+    const choices=[['#e66100',[230,97,0]],['#1c71d8',[28,113,216]]];
+    const distance=target=>target.reduce((sum,n,i)=>sum+(n-rgb[i])**2,0);
+    return distance(choices[0][1])>=distance(choices[1][1])?choices[0][0]:choices[1][0];
+  }
+  globalThis.LecternGeometry={move,resize,snap,viewport,rulerLabel,snapColor};
 })();
