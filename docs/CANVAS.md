@@ -1,6 +1,7 @@
-# 1.3 canvas placement and snapping
+# Canvas placement and snapping
 
-The user accepted 1.2 and authorized this 1.3 development work. Compatibility
+Version 1.3 introduced bounded off-slide geometry; current 1.4 refinements use
+compact rulers and fixed zoom without overview/recovery buttons. Compatibility
 with older presentations is optional. Keep original projects before trying a
 development build. The user subsequently requested the 1.3.0 GitHub release
 and current Flatpak installation after checks; see NOTES.md for observed results.
@@ -15,23 +16,16 @@ Width/Height are independent, at least one unit, and at most twice the slide's
 width/height. Nonfinite values and geometry beyond those limits fail atomically;
 the warning appears beside the position controls.
 
-**Show all objects** fits this whole pasteboard into the stage. Turn it off to
-fit the paper. A numeric edit or native selection of an off-slide object reveals
-the pasteboard automatically. This view choice never changes saved geometry.
-
-The **Objects on this slide** dropdown under Edit includes a Select an object
-entry for clearing selection and lists every object, including
-fully off-slide ones, in stacking order. Choose an object to inspect/edit it.
-**Bring onto slide** moves it inside the paper in one undoable edit, preserving
-its size unless it is larger than the slide. Oversized objects shrink to fit,
-keeping proportions subject to the one-unit minimum dimension. Source links,
-content and style are retained. Undo returns the exact original geometry.
+The stage keeps the same paper-fit zoom when an object moves outside the slide
+or is selected. There is no Show all objects or Bring onto slide control.
+Use **Objects on this slide** under Edit to select any object, including fully
+off-slide ones, then adjust X/Y or size numerically. Selection never moves it.
 
 Arrow nudges still move one slide unit, including across paper edges. They stop
 at pasteboard limits and leave text/field caret movement alone. Clipboard paste
 retains off-slide geometry and size, adds a small bounded offset, and constrains
 the result to the target pasteboard. A target too small for the object reports
-an error. Save/reopen retains the geometry; new saves use schema 8.
+an error. Save/reopen retains the geometry; new saves use schema 10.
 
 ## Optional snapping
 
@@ -57,12 +51,12 @@ one validated rectangle and one undo step. No guide positions enter saved data.
 
 ## Ruler label correction
 
-The widened viewport gutter keeps complete 0.25/0.75 labels clear of the left panel.
+The compact viewport gutter keeps complete 0.25/0.75 labels clear of the left panel.
 All labels, including 0 and 1, center on their graduation coordinates. Left-ruler
 numbers are right-aligned before the ticks, with a gap, and centered vertically
 on their marks. Selection and snapping guides skip the numeric label bands.
 The native diagnostic checks actual text bounds at normal and
-narrower pane widths and in the pasteboard view.
+narrower pane widths with off-slide selections without zoom changes.
 
 ## Output boundary
 
@@ -91,7 +85,7 @@ Expected: all Rust/JavaScript tests pass, the build is warning-free, and the
 native diagnostic prints `1.3 CANVAS CHECK PASSED` with a disposable
 `.cache/v13-canvas-*` directory. Native checks exercise the real pointer handlers
 with synthetic coordinates: ruler text bounds, reference snapping, guides, release/cancel, Alt
-bypass, one-step history, native selection/recovery, save/reopen/fresh-process
+bypass, one-step history, native off-slide selection/fixed zoom, save/reopen/fresh-process
 validation and HTML/PDF clipping. Exact app-window captures and exported files
 stay in that directory. They contain generated test content only.
 
@@ -101,9 +95,9 @@ installation, expanded desktop access or physical printer tests are needed.
 
 Manual acceptance in the development app:
 
-1. Drag/resize objects partly and fully off each edge. Check Show all objects at
-   narrow/wide pane sizes, select off-slide objects from the dropdown, and bring
-   them back. Undo/redo should restore exact geometry and source links.
+1. Drag/resize objects partly and fully off each edge at narrow/wide pane sizes.
+   Zoom must stay fixed. Select them from the dropdown and adjust X/Y to bring
+   them back. Undo/redo restores exact geometry and source links.
 2. Try all nine reference points with Snap on/off, Alt-drag, targets near each
    slide/other-object edge, and several window widths. Check feedback and no jump
    when changing options. Try Shift-resize and proportional media resizing.

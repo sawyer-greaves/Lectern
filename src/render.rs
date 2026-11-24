@@ -107,8 +107,9 @@ pub fn document_with_figures(deck: &Deck, index: usize, figures: &crate::figures
 pub fn slide_body(deck: &Deck, index: usize, figures: &crate::figures::Views) -> Option<String> {
     deck.validate().ok()?;
     let slide = deck.slides.get(index)?;
+    let reveal_steps=slide.appearances.len();
     let macros = escape(&serde_json::to_string(&deck.math_macros).ok()?);
-    let mut body = format!("<article class=\"slide\" aria-label=\"{}\" data-macros=\"{macros}\" data-width=\"{}\" data-height=\"{}\" style=\"width:{}px;height:{}px;font-family:&quot;{}&quot;,sans-serif\">",
+    let mut body = format!("<article class=\"slide\" data-reveal-steps=\"{reveal_steps}\" aria-label=\"{}\" data-macros=\"{macros}\" data-width=\"{}\" data-height=\"{}\" style=\"width:{}px;height:{}px;font-family:&quot;{}&quot;,sans-serif\">",
         escape(&slide.title), deck.dimensions.width, deck.dimensions.height, deck.dimensions.width, deck.dimensions.height, escape(&deck.default_font));
     // Values enter CSS only after model validation (fixed role names and hex colors).
     let mut vars=crate::customization::ROLES.iter().map(|r|format!("--{}:{};",r.replace('_',"-"),crate::customization::color(deck,r))).collect::<String>();
@@ -146,10 +147,10 @@ pub fn slide_body(deck: &Deck, index: usize, figures: &crate::figures::Views) ->
             body.push_str("</nav>");
         }
     }
-    let appearances:std::collections::BTreeMap<_,_>=slide.appearances.iter().enumerate().map(|(n,id)|(id,n+1)).collect();
+    let appearances:std::collections::BTreeMap<_,_>=slide.appearances.iter().enumerate().flat_map(|(n,step)|step.objects.iter().map(move |r|(&r.object_id,(n+1,r.play)))).collect();
     for element in &slide.elements {
         let r = element.rect;
-        let appearance=appearances.get(&element.id).map(|n|format!(" data-appearance=\"{n}\"")).unwrap_or_default();
+        let appearance=appearances.get(&element.id).map(|(n,play)|format!(" data-appearance=\"{n}\" data-reveal-play=\"{play}\"")).unwrap_or_default();
         write!(body, "<div class=\"element\"{appearance} data-id=\"{}\" data-rect=\"{},{},{},{}\" style=\"left:{}px;top:{}px;width:{}px;height:{}px\">",
             escape(&element.id), r.x, r.y, r.width, r.height, r.x, r.y, r.width, r.height).ok()?;
         match &element.content {
@@ -157,7 +158,7 @@ pub fn slide_body(deck: &Deck, index: usize, figures: &crate::figures::Views) ->
                 let style=crate::customization::resolved_text_style(deck,style);
                 let align = alignment(style.align);
                 write!(body, "<div class=\"text-element rich-text\" data-source=\"{}\" style=\"--code-font:&quot;{}&quot;,monospace;{}font-family:&quot;{}&quot;,sans-serif;font-size:{}px;font-weight:{};color:{};line-height:{};letter-spacing:{}px;text-align:{align};font-style:{}\">{}</div>",
-                    escape(text), escape(&style.code_font_family), if style.panel {format!("padding:16px;border:1px solid var(--surface-border);border-radius:14px;background:{};",if crate::model::valid_color(&style.background_role){&style.background_role}else{crate::customization::color(deck,&style.background_role)})}else{String::new()}, escape(style.font_family.as_deref().unwrap_or(&deck.default_font)), style.font_size, style.weight, crate::customization::paint(deck,&style.color), style.line_height, style.letter_spacing,
+                    escape(text), escape(style.code_font_family.as_deref().unwrap_or(&deck.default_code_font)), if style.panel {format!("padding:16px;border:1px solid var(--surface-border);border-radius:14px;background:{};",if crate::model::valid_color(&style.background_role){&style.background_role}else{crate::customization::color(deck,&style.background_role)})}else{String::new()}, escape(style.font_family.as_deref().unwrap_or(&deck.default_font)), style.font_size, style.weight, crate::customization::paint(deck,&style.color), style.line_height, style.letter_spacing,
                     if style.italic { "italic" } else { "normal" }, markdown(text)).ok()?;
             }
             Content::Math { latex, caption, style } => {

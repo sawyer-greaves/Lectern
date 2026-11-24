@@ -173,18 +173,27 @@ figure hides an unfocused action. PDF hides these controls and renders the
 frozen still posters/static companions. Notes and editor guides remain excluded.
 
 
-## Version 1.4: ordered object appearances
+## Version 1.4: reveal steps and fonts
 
-Edit → Object appearances… provides a numbered whole-object sequence with Add,
-Remove, Earlier/Later and Apply/Cancel. Unassigned objects stay visible; stacking
-is independent. Apply is one undo step; Save retains the order. Deleting objects
-removes references; duplicated slides remap IDs; pasted objects start visible.
-Editor, thumbnails, next preview and PDF show the final state with paper clipping.
+Edit → Assign reveal order uses the Sections-style ↑/↓/− row controls. Choose an
+object to add a step, or add objects to an existing step to reveal them together.
+Video objects offer Reveal or Reveal and play in the object's frame. Playback
+stops on the next advance; backward/jump entry never starts it. HTML still needs
+explicit Interact. Apply is one history step; Cancel discards the whole draft.
+Assign reveal order is disabled without objects; Assign section is disabled
+without sections. Hover either for an explanation. Stacking stays independent.
 
-Native/HTML forward navigation reveals one object, then advances slides. Backward
-hides reveals first, then enters the previous slide complete. Starting from the
-current slide or Home/End resets to step 0. Native private console reports steps;
-notes remain private. Playback is transient; first forward reveal starts the timer,
-paused navigation stays paused. Hidden media controls cannot receive focus;
-reveals never play media or run HTML. Native Escape ends the whole session.
-PDF remains one final-state page per slide. See [appearances and acceptance](APPEARANCES.md).
+Forward reveals a complete step, then changes slides. Backward reverses steps,
+then enters the previous slide complete. First/current/Home/End start at 0.
+The private console reports steps and keeps notes private. Its next preview,
+thumbnails and PDF remain final-state stills; PDF has one page per slide. Native
+Escape ends the entire session. See [reveal behavior and checks](APPEARANCES.md).
+
+Defaults groups Text font and Monospace font. Under Edit, both object pickers are
+together under one Use default fonts toggle. On inherits text defaults (including
+named theme text styles) and the presentation's monospace default; off enables
+independent text/code overrides. Font changes are undoable and persist. Copying
+between presentations preserves the source's appearance. No fonts are installed.
+Theme, Template, Math macros and Sections buttons have no ellipses. The selected
+object-type indicator is flat. The two pasteboard/recovery buttons and automatic
+zoom-out are removed; use the object dropdown and X/Y for off-slide objects.

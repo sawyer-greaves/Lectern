@@ -2,7 +2,7 @@
 use std::{collections::{BTreeMap, HashSet}, path::{Component, Path}};
 use serde::{Deserialize, Serialize};
 
-pub const SCHEMA_VERSION: u32 = 9;
+pub const SCHEMA_VERSION: u32 = 10;
 pub const MAX_SLIDES: usize = 256;
 pub const MAX_SLIDE_NOTES_BYTES:usize=32_768;
 pub const MAX_NOTES_BYTES:usize=1_048_576;
@@ -18,6 +18,8 @@ pub struct Deck {
     pub title: String,
     #[serde(default = "default_font")]
     pub default_font: String,
+    #[serde(default = "default_code_font")]
+    pub default_code_font:String,
     pub dimensions: Dimensions,
     pub theme_id: String,
     #[serde(default)]
@@ -50,13 +52,24 @@ pub struct Section { pub id: String, pub title: String }
 #[serde(deny_unknown_fields)]
 pub struct Slide {
     #[serde(default)]
-    pub appearances: Vec<String>,
+    pub appearances: Vec<RevealStep>,
     #[serde(default,skip_serializing_if="String::is_empty")]
     pub notes:String,
     pub id: String,
     pub title: String,
     pub section_id: Option<String>,
     pub elements: Vec<Element>,
+}
+
+/// One instant reveal step; playback is opt-in only for video objects in this step.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RevealStep { pub objects: Vec<RevealObject> }
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RevealObject {pub object_id:String, #[serde(default)] pub play:bool}
+impl RevealStep {
+    pub fn objects(ids:impl IntoIterator<Item=String>)->Self{Self{objects:ids.into_iter().map(|object_id|RevealObject{object_id,play:false}).collect()}}
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -105,7 +118,7 @@ fn no_overrides(v:&TextOverrides)->bool{*v==TextOverrides::default()}
 pub struct TextStyle {
     #[serde(default)] pub panel: bool,
     #[serde(default = "surface_role")] pub background_role: String,
-    #[serde(default = "default_code_font")] pub code_font_family: String,
+    #[serde(default)] pub code_font_family: Option<String>,
     #[serde(default,skip_serializing_if="Option::is_none")] pub preset:Option<TextKind>,
     #[serde(default,skip_serializing_if="no_overrides")] pub preset_overrides:TextOverrides,
     #[serde(default)]
@@ -121,7 +134,7 @@ pub struct TextStyle {
 
 impl Default for TextStyle {
     fn default() -> Self {
-        Self { panel:false,background_role:surface_role(),code_font_family:default_code_font(),preset:None,preset_overrides:Default::default(),font_family: None, font_size: 24.0, weight: 400, color: "#223a3c".into(), line_height: 1.4,
+        Self { panel:false,background_role:surface_role(),code_font_family:None,preset:None,preset_overrides:Default::default(),font_family: None, font_size: 24.0, weight: 400, color: "#223a3c".into(), line_height: 1.4,
             letter_spacing: 0.0, align: Alignment::Left, italic: false }
     }
 }
@@ -168,7 +181,7 @@ pub enum AssetSource { Project { path: String }, External { path: String } }
 
 #[derive(Clone, Debug)]
 pub enum Operation {
-    SetAppearances { slide_id: String, order: Vec<String> },
+    SetAppearances { slide_id: String, order: Vec<RevealStep> },
     SetInteractiveSources {slide_id:String,element_id:String,asset:LinkedAsset,poster:LinkedAsset},
     SetSlideNotes {slide_id:String,notes:String},
     SetCustomization { designs: crate::customization::Designs, theme_id: String, template: Template, logo: Option<LinkedAsset> },
@@ -185,6 +198,7 @@ pub enum Operation {
     RelinkFigure { slide_id: String, element_id: String, asset: LinkedAsset },
     SetMathMacros { macros: BTreeMap<String, String> },
     SetDefaultFont { family: String },
+    SetDefaultCodeFont {family:String},
     Paste { slide_id: String, element: Element, assets: Vec<LinkedAsset>, macros: BTreeMap<String,String> },
     Replace { slide_id: String, element: Element },
     Add { slide_id: String, element: Element },
@@ -245,7 +259,7 @@ pub fn safe_project_path(value: &str) -> bool {
 
 impl Deck {
     pub fn blank() -> Self {
-        Self { schema_version: SCHEMA_VERSION, id: new_id(), title: "Untitled presentation".into(), default_font: default_font(),
+        Self { schema_version: SCHEMA_VERSION, id: new_id(), title: "Untitled presentation".into(), default_font: default_font(), default_code_font:default_code_font(),
             dimensions: Dimensions { width: 1280, height: 720 }, designs: Default::default(), theme_id: "lectern-default".into(),
             template: Template { id: "blank".into(), institution: String::new(), department: String::new(), logo_asset_id: None },
             sections: Vec::new(), assets: Vec::new(), math_macros: BTreeMap::new(),
@@ -258,7 +272,7 @@ impl Deck {
         }
         if !identifier(&self.id) { return Err("The presentation ID is invalid.".into()); }
         text(&self.title, 512, "Presentation title")?;
-        if !valid_font(&self.default_font) { return Err("Invalid presentation font.".into()); }
+        if !valid_font(&self.default_font)||!valid_font(&self.default_code_font) { return Err("Invalid presentation font.".into()); }
         let size = self.dimensions;
         if size.width < 320 || size.width > 16384 || size.height < 180 || size.height > 9216
             || u64::from(size.width) * 9 != u64::from(size.height) * 16 {
@@ -311,11 +325,16 @@ impl Deck {
             if slide.section_id.as_deref().is_some_and(|id| !self.sections.iter().any(|section| section.id == id)) {
                 return Err(format!("Slide {} references an unknown section.", slide.title));
             }
-            let object_ids: std::collections::BTreeSet<_> = slide.elements.iter().map(|e|e.id.as_str()).collect();
-            let mut appearances = std::collections::BTreeSet::new();
-            if slide.appearances.len() > slide.elements.len() || slide.appearances.iter().any(|id|
-                !appearances.insert(id) || !object_ids.contains(id.as_str())) {
-                return Err("Appearance order contains duplicate or unknown objects.".into());
+            let object_ids:BTreeMap<_,_>=slide.elements.iter().map(|e|(e.id.as_str(),e)).collect();
+            let mut appearances=HashSet::new();
+            if slide.appearances.len()>slide.elements.len(){return Err("Too many reveal steps.".into());}
+            for step in &slide.appearances {
+                if step.objects.is_empty()||step.objects.len()>slide.elements.len(){return Err("Reveal steps must contain objects.".into());}
+                for reveal in &step.objects {
+                    let element=object_ids.get(reveal.object_id.as_str()).ok_or("Reveal order references an unknown object.")?;
+                    if !appearances.insert(&reveal.object_id){return Err("An object can only belong to one reveal step.".into());}
+                    if reveal.play&&!matches!(element.content,Content::Video{..}){return Err("Reveal and play requires a video object.".into());}
+                }
             }
             elements += slide.elements.len();
             if elements > MAX_ELEMENTS { return Err("The presentation has too many elements.".into()); }
@@ -328,7 +347,7 @@ impl Deck {
                 match &element.content {
                     Content::Text { text: content, style } => {
                         text(content, 100_000, "Text element")?;
-                        if !valid_font(&style.code_font_family) || !(crate::customization::ROLES.contains(&style.background_role.as_str()) || valid_color(&style.background_role)) || style.font_family.as_ref().is_some_and(|font| !valid_font(font)) { return Err("Invalid text font.".into()); }
+                        if style.code_font_family.as_ref().is_some_and(|f|!valid_font(f)) || !(crate::customization::ROLES.contains(&style.background_role.as_str()) || valid_color(&style.background_role)) || style.font_family.as_ref().is_some_and(|font| !valid_font(font)) { return Err("Invalid text font.".into()); }
                         if !between(style.font_size, 4.0, 512.0) || !(100..=900).contains(&style.weight)
                             || !between(style.line_height, 0.8, 3.0) || !between(style.letter_spacing, -5.0, 20.0) || !crate::customization::valid_paint(&style.color) {
                             return Err(format!("Element {} has invalid text styling.", element.id));
@@ -373,7 +392,7 @@ impl Deck {
                 for element in &mut slide.elements {
                     let id = new_id();remapped.insert(element.id.clone(),id.clone());element.id=id;
                 }
-                for reference in &mut slide.appearances { *reference=remapped.get(reference).cloned().ok_or("Appearance order references an unknown object.")?; }
+                for step in &mut slide.appearances {for reveal in &mut step.objects {reveal.object_id=remapped.get(&reveal.object_id).cloned().ok_or("Reveal order references an unknown object.")?;}}
                 candidate.slides.insert(index + 1, slide);
             }
             Operation::SetAlignment { slide_id, element_id, align } => {
@@ -441,6 +460,7 @@ impl Deck {
             }
             Operation::SetMathMacros { macros } => candidate.math_macros = macros,
             Operation::SetDefaultFont { family } => candidate.default_font = family,
+            Operation::SetDefaultCodeFont {family} => candidate.default_code_font=family,
             Operation::Paste { slide_id, element, assets, macros } => {
                 for (name,value) in macros {
                     if candidate.math_macros.get(&name).is_some_and(|existing| existing != &value) { return Err("Equation macros conflict with the destination presentation.".into()); }
@@ -499,7 +519,7 @@ impl Deck {
                         Content::Text { style: value, .. } => *value = style,
                         _ => return Err("Select a text object to edit its style.".into()),
                     },
-                    Operation::Remove { .. } => { let removed=slide.elements.remove(index); slide.appearances.retain(|id| *id != removed.id); }
+                    Operation::Remove { .. } => { let removed=slide.elements.remove(index); for step in &mut slide.appearances {step.objects.retain(|r|r.object_id!=removed.id);}slide.appearances.retain(|s|!s.objects.is_empty()); }
                     _ => unreachable!(),
                 }
             }

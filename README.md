@@ -19,7 +19,10 @@ Presentation-format compatibility across development versions is not guaranteed.
 
 These actual app captures show the **1.1.0-dev** checkout with a disposable sample
 presentation from the accepted 1.1 work, before the 1.3 canvas changes.
-The current source version is **1.3.0**; see the [canvas guide](docs/CANVAS.md) and
+Version 1.4 adds [grouped reveal steps and optional video playback](docs/APPEARANCES.md),
+shared text/monospace defaults, compact rulers and clearer assignment controls.
+
+The current source version is **1.4.0 development**; see the [canvas guide](docs/CANVAS.md) and
 [rich text guide](docs/RICH_TEXT.md).
 
 ![Lectern editor with academic slides and positioning controls](docs/screenshots/editor-1.1-light.png)

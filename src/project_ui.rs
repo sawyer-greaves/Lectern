@@ -280,8 +280,6 @@ impl ProjectWindow {
         });
         let stage=workspace.stage.clone();let guard=workspace.inspector.syncing.clone();let weak=Rc::downgrade(self);
         workspace.inspector.snapping.connect_toggled(move|button|{if guard.get(){return;}let mut options=stage.canvas.get();options.snapping=button.is_active();stage.configure_canvas(options);if let Some(this)=weak.upgrade(){this.refresh();}});
-        let stage=workspace.stage.clone();let guard=workspace.inspector.syncing.clone();
-        workspace.inspector.overview.connect_toggled(move|button|{if guard.get(){return;}let mut options=stage.canvas.get();options.overview=button.is_active();stage.configure_canvas(options);});
         let weak=Rc::downgrade(self);let guard=workspace.inspector.syncing.clone();let ids=workspace.inspector.object_ids.clone();
         workspace.inspector.objects.connect_selected_notify(move|choice|{
             if guard.get(){return;}let Some(this)=weak.upgrade()else{return;};
@@ -289,11 +287,7 @@ impl ProjectWindow {
             this.commit_inspector(false);if this.workspace.borrow().inspector.pending.get(){this.refresh();return;}
             this.editor_request(lectern::editor::Request::Select{id:id.clone()});
             let stage=this.workspace.borrow().stage.clone();stage.select_object(id);
-            if let Some((_,e))=this.selected(){stage.reveal_off_slide(e.rect);}this.refresh();
-        });
-        let weak=Rc::downgrade(self);workspace.inspector.recover.connect_clicked(move|_|{
-            let Some(this)=weak.upgrade()else{return;};this.commit_inspector(false);if this.workspace.borrow().inspector.pending.get(){return;}
-            if let Some((slide_id,e))=this.selected(){let rect=lectern::canvas::bring_onto_slide(e.rect,this.deck.borrow().dimensions);this.apply_edit(Operation::SetRect{slide_id,element_id:e.id,rect});}
+            this.refresh();
         });
         for(button,marker)in &workspace.inspector.inline_format {
             let stage=workspace.stage.clone();let marker=marker.clone();button.connect_clicked(move |_|{stage.view.grab_focus();let marker=serde_json::to_string(&marker).unwrap();stage.view.evaluate_javascript(&format!("window.activeTextEditor?.format({marker})"),None,None,gio::Cancellable::NONE, |_|{});});
@@ -369,6 +363,7 @@ impl ProjectWindow {
                 Ok(true) => {
                     this.dirty.set(*this.deck.borrow() != *this.saved.borrow());
                     let last = this.deck.borrow().slides.len() - 1;
+                    this.hold_slide_creation_status();
                     this.sync_edited_slides(&before, Some(last));
                 }
                 Err(error) => this.workspace.borrow().stage.status().set_label(&error), _ => (),
@@ -386,6 +381,13 @@ impl ProjectWindow {
             let before = this.deck.borrow().clone();
             let result = this.history.borrow_mut().apply(&mut this.deck.borrow_mut(), Operation::SetDefaultFont { family });
             match result { Ok(true) => this.sync_edited_slides(&before, None), Err(error) => this.workspace.borrow().inspector.error.set_label(&error), _ => () }
+        });
+        let weak=Rc::downgrade(self);let guard=workspace.inspector.syncing.clone();
+        workspace.inspector.default_code_font.connect_font_desc_notify(move |button|{
+            if guard.get(){return;}let Some(this)=weak.upgrade()else{return;};let Some(family)=button.font_desc().and_then(|d|d.family()).map(|f|f.to_string())else{return;};
+            if !this.can_edit()||this.deck.borrow().default_code_font==family{return;}
+            let before=this.deck_snapshot();let result=this.history.borrow_mut().apply(&mut this.deck.borrow_mut(),Operation::SetDefaultCodeFont{family});
+            match result{Ok(true)=>this.sync_edited_slides(&before,None),Err(error)=>this.workspace.borrow().inspector.error.set_label(&error),_=>()}
         });
         for (button, forward) in [(workspace.move_up.clone(), false), (workspace.move_down.clone(), true)] {
             let weak = Rc::downgrade(self);
@@ -803,7 +805,6 @@ impl ProjectWindow {
         self.dirty.set(*self.deck.borrow() != *self.saved.borrow());
         let selected = self.selected();
         let workspace = self.workspace.borrow();
-        if let Some((_,e))=&selected{workspace.stage.reveal_off_slide(e.rect);}
         if sync_inspector { workspace.inspector.show_design(selected.as_ref().map(|(_, element)| element),&self.deck.borrow()); }
         if selected.is_none() { workspace.stage.selection.borrow_mut().take(); }
         workspace.prepared.set(false);
@@ -836,7 +837,7 @@ impl ProjectWindow {
     fn sync_edited_slides_inner(self: &Rc<Self>, before: &Deck, target: Option<usize>, force_previews: bool) {
         let after = self.deck.borrow().clone();
         let current = self.workspace.borrow().stage.index();
-        let structural = force_previews || before.designs != after.designs || before.theme_id != after.theme_id || before.template != after.template || before.sections != after.sections || before.math_macros != after.math_macros || before.default_font != after.default_font || before.slides.iter().map(|slide| &slide.id).ne(after.slides.iter().map(|slide| &slide.id));
+        let structural = force_previews || before.designs != after.designs || before.theme_id != after.theme_id || before.template != after.template || before.sections != after.sections || before.math_macros != after.math_macros || before.default_font != after.default_font || before.default_code_font!=after.default_code_font || before.slides.iter().map(|slide| &slide.id).ne(after.slides.iter().map(|slide| &slide.id));
         let changed = after.slides.iter().enumerate().find(|(_, slide)| before.slides.iter()
             .find(|old| old.id == slide.id).is_none_or(|old| old != *slide)).map(|(index, _)| index);
         let retained = before.slides.get(current).and_then(|slide| after.slides.iter().position(|item| item.id == slide.id));
@@ -887,6 +888,19 @@ impl ProjectWindow {
 
     pub fn open_path(self: &Rc<Self>, path: PathBuf) { self.start(Command::OpenPath(path)); }
 
+    fn hold_slide_creation_status(self:&Rc<Self>){
+        let stage=self.workspace.borrow().stage.clone();let status=stage.status();let epoch=stage.epoch();status.begin_activity("Creating slide…");let weak=Rc::downgrade(self);
+        glib::timeout_add_local(std::time::Duration::from_millis(50),move ||{
+            let Some(this)=weak.upgrade()else{return glib::ControlFlow::Break;};
+            if !status.activity_active(){return glib::ControlFlow::Break;}
+            let workspace=this.workspace.borrow();
+            if stage.epoch()!=epoch||stage.view.root().is_none(){status.finish_activity();return glib::ControlFlow::Break;}
+            if stage.has_failed(){status.set_label("Slide could not be created");return glib::ControlFlow::Break;}
+            if workspace.prepared.get()&&stage.is_ready(){status.finish_activity();return glib::ControlFlow::Break;}
+            glib::ControlFlow::Continue
+        });
+    }
+
     fn refresh(&self) {
         self.refresh_figure_inspector();
         let workspace = self.workspace.borrow();
@@ -900,12 +914,18 @@ impl ProjectWindow {
         workspace.move_down.set_sensitive(!editing && !self.busy.get() && workspace.prepared.get() && workspace.stage.index()+1 < self.deck.borrow().slides.len());
         workspace.stage.set_editing_enabled(!self.busy.get() && workspace.prepared.get());
         let mut options=workspace.stage.canvas.get();options.active=true;options.reference=workspace.inspector.reference.get().index();workspace.stage.configure_canvas(options);
-        let old=workspace.inspector.syncing.replace(true);workspace.inspector.snapping.set_active(options.snapping);workspace.inspector.overview.set_active(options.overview);workspace.inspector.syncing.set(old);
+        let old=workspace.inspector.syncing.replace(true);workspace.inspector.snapping.set_active(options.snapping);workspace.inspector.syncing.set(old);
 
 
         self.keys.borrow().set_propagation_phase(if self.busy.get() { gtk::PropagationPhase::None } else { gtk::PropagationPhase::Capture });
         let data = self.deck.borrow();
-        workspace.inspector.appearances.set_sensitive(!editing && workspace.prepared.get() && !self.busy.get());
+        let can_assign=!editing && workspace.prepared.get() && !self.busy.get();
+        let has_objects=!data.slides[workspace.stage.index()].elements.is_empty();
+        workspace.inspector.appearances.set_sensitive(can_assign && has_objects);
+        workspace.inspector.appearances.set_tooltip_text(Some(if has_objects{"Choose which objects appear at each presentation step"}else{"Add an object to this slide before assigning a reveal order"}));
+        let has_sections=!data.sections.is_empty();
+        workspace.inspector.section.set_sensitive(can_assign && has_sections);
+        workspace.inspector.section.set_tooltip_text(Some(if has_sections{"Assign this slide to a presentation section"}else{"Create a section using Create → Sections before assigning this slide"}));
         let elements = &data.slides[workspace.stage.index()].elements;
         workspace.inspector.sync_objects(elements,workspace.stage.selection.borrow().as_deref(),data.dimensions);
         let position = workspace.stage.selection.borrow().as_ref().and_then(|id| elements.iter().position(|element| &element.id == id));
@@ -914,6 +934,7 @@ impl ProjectWindow {
             button.set_sensitive(!editing && workspace.prepared.get() && workspace.stage.is_ready() && movable);
         }
         workspace.inspector.set_presentation_font(&data.default_font);
+        let old=workspace.inspector.syncing.replace(true);workspace.inspector.default_code_font.set_font_desc(&gtk::pango::FontDescription::from_string(&data.default_code_font));workspace.inspector.syncing.set(old);
         workspace.inspector.resolve_color(&data);
         let mark = if self.dirty.get() { " •" } else { "" };
         self.title.set_title(&format!("{}{mark}", data.title));

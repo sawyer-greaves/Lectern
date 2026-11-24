@@ -20,11 +20,10 @@ test('all nine selected reference points snap independently to paper and object 
  // A candidate that would place the box beyond the pasteboard is ignored.
  assert.ok(G.snap([2490,0,70,40],[[2600,0,20,20]],1280,720,0,300).rect[0]<=2490);
 });
-test('snap threshold is screen based and overview keeps crop centered on the paper',()=>{
+test('snap threshold is screen based and the normal paper crop stays bounded',()=>{
  assert.equal(G.snap([630,100,20,20],[],1280,720,0,6).rect[0],630);
  assert.equal(G.snap([630,100,20,20],[],1280,720,0,12).rect[0],640);
- const a=G.viewport(1000,700,1280,720,false),b=G.viewport(1000,700,1280,720,true);
- assert.ok(Math.abs(a.width/b.width-3)<1e-12);assert.equal(a.left+a.width/2,b.left+b.width/2);
+ const a=G.viewport(1000,700,1280,720);assert.ok(a.left>=42);assert.ok(1000-a.left-a.width>=6);
 });
 
 test('ruler endpoints share tick coordinates and left labels end before graduations',()=>{
@@ -38,9 +37,9 @@ test('ruler endpoints share tick coordinates and left labels end before graduati
 });
 
 test('ruler gutter reserves complete numerical labels at different stage sizes',()=>{
- for(const width of [250,320,480,640,1000,1400])for(const height of [300,700,1000])for(const overview of [false,true]){
-  const p=G.viewport(width,height,1280,720,overview);
+ for(const width of [250,320,480,640,1000,1400])for(const height of [300,700,1000]){
+  const p=G.viewport(width,height,1280,720);
   const label=G.rulerLabel('y',.75,p);
-  assert.ok(label.x-30>=4);assert.ok(p.left+p.width<=width-4);
+  assert.ok(label.x-22>=4);assert.ok(p.left+p.width<=width-4);
  }
 });

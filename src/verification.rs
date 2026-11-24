@@ -93,7 +93,7 @@ pub fn run_startup(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc
             }
             let notes=buttons.iter().find(|b|b.action_name().as_deref()==Some("win.notes")).ok_or("Notes button missing")?;
             if notes.ancestor(adw::HeaderBar::static_type()).is_none(){return Err("Notes button is not in the header".into());}
-            for label in ["Add Slide","Assign Section"] {if !buttons.iter().any(|b|b.label().as_deref()==Some(label)){return Err(format!("Missing {label}"));}}
+            for label in ["Add Slide","Assign section"] {if !buttons.iter().any(|b|b.label().as_deref()==Some(label)){return Err(format!("Missing {label}"));}}
             let menu=menus.iter().find_map(|m|m.menu_model().filter(|model|(0..model.n_items()).any(|i|model.item_attribute_value(i,"action",None).and_then(|v|v.get::<String>()).as_deref()==Some("win.new")))).ok_or("New menu action missing")?;
             if !(0..menu.n_items()).any(|i|menu.item_attribute_value(i,"action",None).and_then(|v|v.get::<String>()).as_deref()==Some("win.open")){return Err("Open menu action missing".into());}
             fn find_save(widget:&gtk::Widget)->Option<adw::SplitButton>{
@@ -107,7 +107,7 @@ pub fn run_startup(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc
             if (0..menu.n_items()).any(|i|menu.item_attribute_value(i,"action",None).and_then(|v|v.get::<String>()).as_deref()==Some("win.save-as")){return Err("Save As duplicated in presentation menu".into());}
             if controller.window.application().is_none_or(|app| app.accels_for_action("win.save").is_empty() || app.accels_for_action("win.save-as").is_empty()){return Err("Save shortcuts missing".into());}
             snapshot_after_frame(&controller.window,"v1-startup").await?;
-            eprintln!("STARTUP CHECK PASSED: one rendered blank slide, New/Open menu, Open icon, Undo/Redo icons, header notes, Add Slide/Assign Section");Ok(())
+            eprintln!("STARTUP CHECK PASSED: one rendered blank slide, New/Open menu, Open icon, Undo/Redo icons, header notes, Add Slide/Assign section");Ok(())
         }.await;
         match result {Ok(())=>failed.set(false),Err(error)=>eprintln!("STARTUP CHECK FAILED: {error}")}
         controller.finish_diagnostic();

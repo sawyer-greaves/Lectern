@@ -77,9 +77,25 @@ fn respond(request: &webkit6::URISchemeRequest, deck: &Deck, session: &str, figu
     }
 }
 
+/// Background preview loads cannot replace an active operation's status.
+#[derive(Clone)]
+pub struct StageStatus {label:gtk::Label,activity:Rc<Cell<bool>>}
+impl StageStatus {
+    fn new(label:&gtk::Label)->Self{Self{label:label.clone(),activity:Rc::new(Cell::new(false))}}
+    pub fn text(&self)->glib::GString{self.label.text()}
+    fn display(&self,text:&str){if self.label.text()!=text{self.label.set_label(text);}}
+    pub fn set_label(&self,text:&str){
+        if self.activity.get()&&matches!(text,"Ready"|"Loading slide…"){return;}
+        self.activity.set(false);self.display(text);
+    }
+    pub fn begin_activity(&self,text:&str){self.activity.set(true);self.display(text);}
+    pub fn finish_activity(&self){if self.activity.replace(false){self.display("Ready");}}
+    pub fn activity_active(&self)->bool{self.activity.get()}
+}
+
 #[derive(Clone,Copy,PartialEq,serde::Serialize)]
-pub struct CanvasOptions {pub active:bool,pub overview:bool,pub snapping:bool,pub reference:usize}
-impl Default for CanvasOptions {fn default()->Self{Self{active:false,overview:false,snapping:true,reference:4}}}
+pub struct CanvasOptions {pub active:bool,pub snapping:bool,pub reference:usize}
+impl Default for CanvasOptions {fn default()->Self{Self{active:false,snapping:true,reference:4}}}
 
 #[derive(Clone)]
 pub struct Stage {
@@ -99,7 +115,7 @@ pub struct Stage {
     failed: Rc<Cell<bool>>,
     epoch: Rc<Cell<u64>>,
     requests: Rc<RefCell<BTreeSet<String>>>,
-    status: gtk::Label,
+    status: StageStatus,
     deck: Rc<RefCell<Deck>>,
 }
 
@@ -201,7 +217,7 @@ impl Stage {
             if let Some(uri) = request.uri() { observed.borrow_mut().insert(uri.to_string()); }
         });
         let stage = Self { canvas:Rc::new(Cell::new(CanvasOptions::default())),figures, media_sources, previewing:Rc::new(Cell::new(false)), view, editing: Rc::new(Cell::new(false)), selection: Rc::new(RefCell::new(None)),
-            enabled: Rc::new(Cell::new(false)), session, handler: Rc::new(RefCell::new(None)), selected, ready, navigating: Rc::new(Cell::new(false)), failed, epoch: Rc::new(Cell::new(0)), requests, status: status.clone(), deck };
+            enabled: Rc::new(Cell::new(false)), session, handler: Rc::new(RefCell::new(None)), selected, ready, navigating: Rc::new(Cell::new(false)), failed, epoch: Rc::new(Cell::new(0)), requests, status: StageStatus::new(status), deck };
         let weak_view = stage.view.downgrade();
         let session = stage.session.clone();
         let handler = stage.handler.clone();
@@ -285,9 +301,7 @@ impl Stage {
         let options=serde_json::to_string(&options).unwrap();
         self.view.evaluate_javascript(&format!("window.setCanvasOptions?.({options})"),None,None,gio::Cancellable::NONE,|_|{});
     }
-    pub fn reveal_off_slide(&self,rect:lectern::model::Rect){
-        if !lectern::canvas::on_slide(rect,self.deck.borrow().dimensions){let mut options=self.canvas.get();options.overview=true;self.configure_canvas(options);}
-    }
+
     pub fn nudge_selection(&self, direction: lectern::editor::NudgeDirection) {
         if !self.enabled.get() || !self.is_ready() || self.selection.borrow().is_none() { return; }
         let callback = self.handler.borrow().clone();
@@ -342,7 +356,8 @@ impl Stage {
     }
     pub fn reload(&self) { self.show(self.index()); }
 
-    pub fn status(&self) -> gtk::Label { self.status.clone() }
+    pub fn status(&self) -> StageStatus { self.status.clone() }
+    pub fn status_widget(&self)->gtk::Label{self.status.label.clone()}
     pub fn session_id(&self) -> String { self.session.borrow().clone() }
     pub fn epoch(&self) -> u64 { self.epoch.get() }
 
@@ -434,11 +449,10 @@ impl Stage {
         let height = self.view.height() as f32;
         let dimensions = self.deck.borrow().dimensions;
         // Keep this crop identical to fitSlide in assets/stage/stage.js.
-        let factor=if self.canvas.get().overview {3.0}else{1.0};
-        let scale = ((width - 96.0) / (dimensions.width as f32*factor)).min((height - 64.0) / (dimensions.height as f32*factor)).max(0.01);
+        let scale = ((width - 48.0) / dimensions.width as f32).min((height - 64.0) / dimensions.height as f32).max(0.01);
         let paper_width = dimensions.width as f32 * scale;
         let paper_height = dimensions.height as f32 * scale;
-        gtk::graphene::Rect::new((width + 48.0 - paper_width) / 2.0,
+        gtk::graphene::Rect::new((width + 36.0 - paper_width) / 2.0,
             (height - paper_height) / 2.0, paper_width, paper_height)
     }
     fn crop_snapshot(&self, snapshot: gtk::Snapshot) -> Result<gdk::Texture, String> {

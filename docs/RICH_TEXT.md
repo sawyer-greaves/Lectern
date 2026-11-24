@@ -33,8 +33,10 @@ Use `- Parent` and indent `- Child` by two spaces for each nested level (up to
 eight). Tasks use `- [ ]` or `- [x]`; edit the marker to change their state.
 
 The inspector's **Background** adds a theme surface/border to the whole object.
-**Code font** chooses a monospace family for that object's inline and fenced code,
-independently of its prose font and KaTeX fonts. Font and color role inheritance
+**Fonts** groups Text font and Monospace font under **Use default fonts**.
+When on, text uses its presentation/theme defaults and code uses the presentation
+Monospace font in Defaults. Turn it off to choose each object font independently.
+KaTeX retains its bundled mathematics fonts. Font and color role inheritance
 otherwise follows existing text styles. Export embeds the resolved code family;
 an unavailable or unembeddable font produces an actionable error.
 

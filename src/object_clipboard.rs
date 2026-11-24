@@ -65,6 +65,8 @@ pub struct ObjectCopy {
     source_directory: Option<String>,
     dimensions: Dimensions,
     default_font: String,
+    #[serde(default="crate::model::default_code_font")]
+    default_code_font:String,
     element: Element,
     assets: Vec<LinkedAsset>,
     macros: BTreeMap<String,String>,
@@ -77,7 +79,7 @@ impl ObjectCopy {
         let assets=element.content.asset_ids().into_iter().map(|id|deck.assets.iter().find(|a|a.id==id).cloned().ok_or("Object link is missing.")).collect::<Result<Vec<_>,_>>()?;
         let mut element=element.clone();if let Content::Text{style,..}=&mut element.content{*style=crate::customization::resolved_text_style(deck,style);}
         let copy = Self { version:match element.content{Content::Text{..}=>3,Content::InteractiveHtml{..}=>2,_=>1},source_deck:deck.id.clone(),source_directory:directory.map(|path| path.to_string_lossy().into_owned()),
-            palette:crate::customization::palette_snapshot(deck),dimensions:deck.dimensions,default_font:deck.default_font.clone(),element:element.clone(),assets,macros:macro_dependencies(&element.content,&deck.math_macros) };
+            palette:crate::customization::palette_snapshot(deck),dimensions:deck.dimensions,default_font:deck.default_font.clone(),default_code_font:deck.default_code_font.clone(),element:element.clone(),assets,macros:macro_dependencies(&element.content,&deck.math_macros) };
         copy.validate()?; Ok(copy)
     }
     fn validate(&self) -> Result<(),String> {
@@ -87,7 +89,7 @@ impl ObjectCopy {
         if self.source_directory.as_ref().is_some_and(|path| path.len()>4096 || path.contains('\0') || !Path::new(path).is_absolute()) {
             return Err("Invalid clipboard project location.".into());
         }
-        let mut check = Deck::blank(); check.dimensions = self.dimensions; check.default_font = self.default_font.clone();
+        let mut check = Deck::blank(); check.dimensions = self.dimensions; check.default_font = self.default_font.clone();check.default_code_font=self.default_code_font.clone();
         if let Some(p)=&self.palette {p.validate()?;}
         check.math_macros = self.macros.clone(); check.assets = self.assets.clone(); check.slides[0].elements.push(self.element.clone()); check.validate()
     }
@@ -128,6 +130,7 @@ impl ObjectCopy {
         element.rect=crate::canvas::clamp_position(element.rect,size);
         let mut assets = Vec::new();
         if let Content::Text { style, .. } = &mut element.content {
+            if style.code_font_family.is_none()&&self.default_code_font!=deck.default_code_font{style.code_font_family=Some(self.default_code_font.clone());}
             if style.font_family.is_none() && self.default_font != deck.default_font { style.font_family = Some(self.default_font.clone()); }
         }
         let ids:Vec<&mut String>=match &mut element.content{Content::Figure{asset_id}|Content::Video{asset_id,..}=>vec![asset_id],Content::InteractiveHtml{asset_id,poster_asset_id}=>vec![asset_id,poster_asset_id],_=>vec![]};

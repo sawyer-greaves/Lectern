@@ -1034,3 +1034,51 @@ at multiple window/panel widths and light/dark appearance. Snapping now starts
 on per-window, retaining its control, reference-aware rules and Alt bypass.
 Preference/reference changes never move objects, dirty data or add history.
 See docs/APPEARANCES.md and NOTES.md for checks and observed evidence.
+
+
+## 53. 1.4 testing refinements — 2026-11-24
+
+The user requested before finishing: reduce the OUTER ruler gaps (roughly 1/6
+previous left and 1/4 right), rename to Assign reveal order, disable Assign section
+without sections and Assign reveal order without slide objects with explanatory
+hover tooltips, mirror Sections' ↑/↓/− controls, reveal multiple objects together,
+and support video reveal-and-play. Clarified that grouped-step UI is our choice
+and video playback must ONLY be tied to its reveal, not a separate play-only step.
+User additionally requested a flat selected-object type indicator; concise Theme,
+Template, Math macros, Sections labels; grouped Edit text/code font pickers with
+one Use default fonts toggle; a Defaults monospace picker; and removal of Show
+all objects, Bring onto slide, and auto zoom-out on off-slide movement/selection.
+
+Implement nonempty numbered steps of chosen objects, with step reordering/removal
+and adding/removing individual objects. Each authored object belongs to at most
+one step. Reveal/play flags are validated video-only. Forward reveals a group
+and optionally plays its videos IN THEIR OBJECT FRAMES, honoring mute/loop. Any
+next/back/jump/exit stops playback; backward and jumps show posters without
+starting media. A blocked browser play request shows manual Play recovery.
+No timed advance, motion, transitions, standalone play-only actions or automatic
+HTML activation. Existing native/HTML parity, privacy, explicit HTML isolation,
+static final-state PDF/thumbnail/next preview, and undo/persistence rules persist.
+
+Schema 10 stores grouped reveal references, optional code-font overrides and a
+presentation default_code_font. Both object font pickers inherit via one native
+toggle, or allow independent custom families. Theme text-style inheritance is
+retained; default/font edits are undoable and clipboard preserves source fonts.
+No new font installation. Compact horizontal fitting reserves enough label space
+plus about six pixels of outer blank margin; height-constrained 16:9 fitting may
+retain additional space. Keep complete slide and uncut/tick-aligned labels.
+Off-slide geometry stays bounded/editable through object selection and X/Y, with
+no overview/recovery button or automatic zoom changes.
+
+Current implementation/testing/normal commit/push authorization continues. Stop
+for user testing; installed/published 1.3.0, icon bytes, tags/releases and sandbox
+remain untouched. No install, publication, download, integration or later roadmap.
+Compatibility is optional; original files must remain safe on failed Open.
+
+
+Further 2026-11-24 testing feedback: right ruler gap accepted; left text-to-panel
+gap should shrink to about 2/3 of the preceding refinement. Reserve 42px left,
+6px right, yielding roughly 4–5px outside the longest numeric labels. Keep crop
+and tick alignment consistent. The user also reported rapid Ready/Loading status
+flicker during Add Slide. Hold one Creating slide… status until its selected slide
+and previews settle, then show Ready; expose failures promptly. This adds only
+status coordination, not a delay, timed presentation effect or new integration.

@@ -100,15 +100,21 @@ impl Session {
         if let Err(e)=install{if !session.closed.get(){session.end();return Err(format!("Could not initialize presentation keys: {e}"));}}
         Ok(session)
     }
-    fn issue(self:&Rc<Self>,view:&webkit6::WebView,index:usize,step:usize){let weak=Rc::downgrade(self);view.evaluate_javascript(&format!("window.lecternShow({index},{step})"),None,None,gio::Cancellable::NONE,move |result|{if let Err(e)=result{if let Some(s)=weak.upgrade(){if !s.closed.get(){*s.error.borrow_mut()=Some(format!("Presentation rendering failed: {e}"));s.end();}}}});}
-    pub fn navigate(self:&Rc<Self>,action:Navigation){if self.closed.get(){return;}let changed=self.state.borrow_mut().navigate(action,self.anchor.elapsed());if std::env::var_os("LECTERN_VERIFY_PRESENTER").is_some(){eprintln!("PRESENTER NAV: {action:?} {:?}",self.state.borrow());}if changed{self.sync();}}
-    fn sync(self:&Rc<Self>){let state=self.state.borrow();let slide=&self.deck.slides[state.index];self.current.set_text(&format!("Slide {} · {}",state.index+1,slide.title));self.count.set_text(&format!("{} / {} · Step {} / {}",state.index+1,state.count,state.step,state.total_steps()));self.previous.set_sensitive(state.can_previous());self.next_button.set_sensitive(state.can_next());self.notes.buffer().set_text(if slide.notes.is_empty(){"No presenter notes for this slide."}else{&slide.notes});self.issue(&self.audience_view,state.index,state.step);
-        if let Some(next)=state.upcoming(){self.next_stack.set_visible_child_name("slide");self.next_title.set_text(&format!("Next · {}",self.deck.slides[next].title));self.issue(&self.next,next,0);}else{self.next_stack.set_visible_child_name("end");self.next_title.set_text("Next · End of presentation");}drop(state);self.sync_timer();}
+    fn issue(self:&Rc<Self>,view:&webkit6::WebView,index:usize,step:usize,play:bool){let weak=Rc::downgrade(self);view.evaluate_javascript(&format!("window.lecternShow({index},{step},{play})"),None,None,gio::Cancellable::NONE,move |result|{if let Err(e)=result{if let Some(s)=weak.upgrade(){if !s.closed.get(){*s.error.borrow_mut()=Some(format!("Presentation rendering failed: {e}"));s.end();}}}});}
+    pub fn navigate(self:&Rc<Self>,action:Navigation){
+        if self.closed.get(){return;}
+        let mut state=self.state.borrow_mut();let before=(state.index,state.step);
+        let changed=state.navigate(action,self.anchor.elapsed());
+        let play=action==Navigation::Next&&state.index==before.0&&state.step>before.1;
+        drop(state);if changed{self.sync(play);}
+    }
+    fn sync(self:&Rc<Self>,play:bool){let state=self.state.borrow();let slide=&self.deck.slides[state.index];self.current.set_text(&format!("Slide {} · {}",state.index+1,slide.title));self.count.set_text(&format!("{} / {} · Step {} / {}",state.index+1,state.count,state.step,state.total_steps()));self.previous.set_sensitive(state.can_previous());self.next_button.set_sensitive(state.can_next());self.notes.buffer().set_text(if slide.notes.is_empty(){"No presenter notes for this slide."}else{&slide.notes});self.issue(&self.audience_view,state.index,state.step,play);
+        if let Some(next)=state.upcoming(){self.next_stack.set_visible_child_name("slide");self.next_title.set_text(&format!("Next · {}",self.deck.slides[next].title));self.issue(&self.next,next,0,false);}else{self.next_stack.set_visible_child_name("end");self.next_title.set_text("Next · End of presentation");}drop(state);self.sync_timer();}
     fn fit_views(self:&Rc<Self>){
         let size=(self.audience_view.width(),self.audience_view.height(),self.next.width(),self.next.height());
         if self.viewport.replace(size)!=size {
             self.audience_view.evaluate_javascript("window.dispatchEvent(new Event('resize'))",None,None,gio::Cancellable::NONE,|_|{});
-            if let Some(i)=self.state.borrow().upcoming(){self.issue(&self.next,i,0);self.next.evaluate_javascript("window.dispatchEvent(new Event('resize'))",None,None,gio::Cancellable::NONE,|_|{});}
+            if let Some(i)=self.state.borrow().upcoming(){self.issue(&self.next,i,0,false);self.next.evaluate_javascript("window.dispatchEvent(new Event('resize'))",None,None,gio::Cancellable::NONE,|_|{});}
         }
     }
     fn sync_timer(&self){let state=self.state.borrow();self.timer.set_text(&lectern::presenter::format_time(state.clock.elapsed(self.anchor.elapsed())));self.timer_button.set_label(if state.clock.running(){"Pause timer"}else if state.clock.started(){"Resume timer"}else{"Start timer"});}
@@ -119,7 +125,7 @@ impl Session {
         if self.closed.get(){return Ok(());}
         if self.target.iter().chain(self.console_target.iter()).any(|m|!m.is_valid()){self.end();return Err("The chosen audience display was disconnected. Choose your screens again.".into());}
         if self.target.is_some() && (self.console_target.is_none() || self.target.as_ref().zip(self.console_target.as_ref()).is_some_and(|(a,c)|area(a)==area(c))){self.end();return Err("Choose different private and audience displays, or use windowed rehearsal.".into());}
-        self.active.set(true);self.window.set_content(Some(&self.console));self.window.set_title(Some("Lectern · Presenter view"));if let Some(m)=&self.console_target{self.placed_console.set(true);self.window.fullscreen_on_monitor(m);}self.audience.present();if let Some(m)=&self.target{self.audience.fullscreen_on_monitor(m);}self.sync();self.window.present();self.watch_displays();
+        self.active.set(true);self.window.set_content(Some(&self.console));self.window.set_title(Some("Lectern · Presenter view"));if let Some(m)=&self.console_target{self.placed_console.set(true);self.window.fullscreen_on_monitor(m);}self.audience.present();if let Some(m)=&self.target{self.audience.fullscreen_on_monitor(m);}self.sync(false);self.window.present();self.watch_displays();
         let weak=Rc::downgrade(self);glib::timeout_add_local(Duration::from_millis(200),move ||{let Some(s)=weak.upgrade()else{return glib::ControlFlow::Break;};if s.closed.get(){return glib::ControlFlow::Break;}s.sync_timer();s.fit_views();glib::ControlFlow::Continue});
         std::future::poll_fn(|cx|{if self.closed.get(){Poll::Ready(())}else{*self.wake.borrow_mut()=Some(cx.waker().clone());Poll::Pending}}).await;
         match self.error.borrow_mut().take(){Some(e)=>Err(e),None=>Ok(())}

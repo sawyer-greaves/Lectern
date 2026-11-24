@@ -1,50 +1,73 @@
-//! A cancellable native draft; Apply emits one validated history operation.
+//! Native reveal-step drafts, using the same row controls as Sections.
 use std::{cell::RefCell,rc::Rc};
 use adw::{gtk,prelude::*};
-use lectern::model::{Deck,Operation,Slide,Content};
+use lectern::model::{Deck,Operation,Slide,Content,RevealStep,RevealObject};
+type Draft=Rc<RefCell<Vec<RevealStep>>>;
 fn name(slide:&Slide,id:&str)->String{
     let Some((i,e))=slide.elements.iter().enumerate().find(|(_,e)|e.id==id)else{return String::new();};
     let kind=match &e.content{Content::Text{text,..}=>text.lines().find(|s|!s.is_empty()).unwrap_or("Rich text"),Content::Math{..}=>"Equation",Content::Diagram{..}=>"Diagram",Content::Figure{..}=>"Figure",Content::Video{..}=>"Video / GIF",Content::InteractiveHtml{..}=>"Interactive HTML"};
     format!("Object {} · {}",i+1,kind.chars().take(48).collect::<String>())
 }
-pub async fn edit(window:&adw::ApplicationWindow,deck:&Deck,index:usize)->Option<Operation>{
-    let slide=deck.slides.get(index)?.clone();
-    let dialog=adw::AlertDialog::new(Some("Object appearances"),Some("Unassigned objects are always visible. Each advance reveals one whole object. Order is independent of stacking. Apply is one undo step; Cancel discards this draft."));
-    let fields=gtk::Box::new(gtk::Orientation::Vertical,8);
-    let list=gtk::ListBox::new();list.set_selection_mode(gtk::SelectionMode::Single);
-    let scroll=gtk::ScrolledWindow::builder().min_content_height(150).max_content_height(260).min_content_width(320).has_frame(true).child(&list).build();fields.append(&scroll);
-    let available=gtk::DropDown::from_strings(&[]);available.update_property(&[gtk::accessible::Property::Label("Always visible objects")]);fields.append(&available);
-    let buttons=gtk::Box::new(gtk::Orientation::Horizontal,6);
-    let add=gtk::Button::with_label("Add");let remove=gtk::Button::with_label("Remove");let earlier=gtk::Button::with_label("Earlier");let later=gtk::Button::with_label("Later");
-    for b in [&remove,&earlier,&later]{b.set_sensitive(false);}
-    for b in [&add,&remove,&earlier,&later]{buttons.append(b);}fields.append(&buttons);
-    let order=Rc::new(RefCell::new(slide.appearances.clone()));let ids=Rc::new(RefCell::new(Vec::<String>::new()));
-    let refresh=Rc::new({let list=list.clone();let available=available.clone();let add=add.clone();let ids=ids.clone();let order=order.clone();let slide=slide.clone();move |selected:usize|{
-        while let Some(child)=list.first_child(){list.remove(&child);}
-        for (n,id) in order.borrow().iter().enumerate(){let label=gtk::Label::new(Some(&format!("{}. {}",n+1,name(&slide,id))));label.set_xalign(0.0);label.set_ellipsize(gtk::pango::EllipsizeMode::End);label.set_margin_top(6);label.set_margin_bottom(6);list.append(&label);}
-        list.select_row(list.row_at_index(selected as i32).as_ref());
-        let remaining:Vec<String>=slide.elements.iter().filter(|e|!order.borrow().contains(&e.id)).map(|e|e.id.clone()).collect();
-        let labels:Vec<String>=remaining.iter().map(|id|name(&slide,id)).collect();
-        available.set_model(Some(&gtk::StringList::new(&labels.iter().map(String::as_str).collect::<Vec<_>>())));available.set_selected(0);add.set_sensitive(!remaining.is_empty());available.set_sensitive(!remaining.is_empty());*ids.borrow_mut()=remaining;
-    }});
-    let update={let order=order.clone();let remove=remove.clone();let earlier=earlier.clone();let later=later.clone();move |list:&gtk::ListBox|{let n=list.selected_row().map(|r|r.index() as usize);remove.set_sensitive(n.is_some());earlier.set_sensitive(n.is_some_and(|n|n>0));later.set_sensitive(n.is_some_and(|n|n+1<order.borrow().len()));}};
-    list.connect_row_selected(move |list,_|update(list));
-    let mut handlers=Vec::new();
-    for (button,action) in [(&add,0),(&remove,1),(&earlier,2),(&later,3)]{
-        let order=order.clone();let ids=ids.clone();let list=list.clone();let available=available.clone();let refresh=refresh.clone();
-        let handler=button.connect_clicked(move |_|{
-            let mut n=list.selected_row().map_or(0,|r|r.index() as usize);
-            {let mut draft=order.borrow_mut();match action{
-                0=>{if let Some(id)=ids.borrow().get(available.selected() as usize){draft.push(id.clone());n=draft.len()-1;}},
-                1 if n<draft.len()=>{draft.remove(n);n=n.saturating_sub(1);},
-                2 if n>0=>{draft.swap(n,n-1);n-=1;},
-                3 if n+1<draft.len()=>{draft.swap(n,n+1);n+=1;},_=>(),
-            }}refresh(n);
-        });handlers.push((button.clone(),handler));
+fn chooser(list:&gtk::Box,draft:&Draft,slide:&Rc<Slide>,step:Option<usize>)->gtk::Box{
+    let row=gtk::Box::new(gtk::Orientation::Horizontal,6);
+    let ids:Vec<_>=slide.elements.iter().filter(|e|!draft.borrow().iter().any(|s|s.objects.iter().any(|r|r.object_id==e.id))).map(|e|e.id.clone()).collect();
+    let labels:Vec<_>=ids.iter().map(|id|name(slide,id)).collect();
+    let choice=gtk::DropDown::from_strings(&labels.iter().map(String::as_str).collect::<Vec<_>>());choice.set_hexpand(true);
+    let factory=gtk::SignalListItemFactory::new();
+    factory.connect_setup(|_,object|{if let Some(item)=object.downcast_ref::<gtk::ListItem>(){let label=gtk::Label::new(None);label.set_xalign(0.0);label.set_ellipsize(gtk::pango::EllipsizeMode::End);label.set_max_width_chars(24);item.set_child(Some(&label));}});
+    factory.connect_bind(|_,object|{if let Some(item)=object.downcast_ref::<gtk::ListItem>(){if let(Some(label),Some(value))=(item.child().and_then(|o|o.downcast::<gtk::Label>().ok()),item.item().and_then(|o|o.downcast::<gtk::StringObject>().ok())){label.set_label(&value.string());label.set_tooltip_text(Some(&value.string()));}}});
+    choice.set_factory(Some(&factory));choice.set_sensitive(!ids.is_empty());
+    choice.update_property(&[gtk::accessible::Property::Label("Choose an always-visible object")]);
+    let add=gtk::Button::with_label(if step.is_some(){"Add to step"}else{"Add reveal step"});add.set_sensitive(!ids.is_empty());row.append(&choice);row.append(&add);
+    let weak=list.downgrade();let draft=draft.clone();let slide=slide.clone();
+    add.connect_clicked(move |_|{
+        let Some(id)=ids.get(choice.selected() as usize)else{return;};
+        {let mut data=draft.borrow_mut();let object=RevealObject{object_id:id.clone(),play:false};
+        if let Some(index)=step{data[index].objects.push(object);}else{data.push(RevealStep{objects:vec![object]});}}
+        if let Some(list)=weak.upgrade(){rows(&list,draft.clone(),slide.clone());}
+    });row
+}
+fn rows(list:&gtk::Box,draft:Draft,slide:Rc<Slide>){
+    while let Some(child)=list.first_child(){list.remove(&child);}
+    let steps=draft.borrow().clone();
+    for(index,step)in steps.iter().enumerate(){
+        let group=gtk::Box::new(gtk::Orientation::Vertical,6);
+        let row=gtk::Box::new(gtk::Orientation::Horizontal,4);
+        let title=gtk::Label::new(Some(&format!("Step {}",index+1)));title.set_xalign(0.0);title.set_hexpand(true);title.add_css_class("heading");row.append(&title);
+        for(label,action)in [("↑",0),("↓",1),("−",2)]{
+            let button=gtk::Button::with_label(label);button.set_tooltip_text(Some(["Move reveal step up","Move reveal step down","Remove step; its objects become always visible"][action]));
+            button.set_sensitive(match action{0=>index>0,1=>index+1<steps.len(),_=>true});
+            let draft=draft.clone();let weak=list.downgrade();let slide=slide.clone();
+            button.connect_clicked(move |_|{
+                {let mut data=draft.borrow_mut();match action{0=>data.swap(index,index-1),1=>data.swap(index,index+1),_=>{data.remove(index);}}}
+                if let Some(list)=weak.upgrade(){rows(&list,draft.clone(),slide.clone());}
+            });row.append(&button);
+        }group.append(&row);
+        for(object_index,reveal)in step.objects.iter().enumerate(){
+            let row=gtk::Box::new(gtk::Orientation::Horizontal,6);row.set_margin_start(12);
+            let label=gtk::Label::new(Some(&name(&slide,&reveal.object_id)));label.set_xalign(0.0);label.set_hexpand(true);label.set_ellipsize(gtk::pango::EllipsizeMode::End);row.append(&label);
+            if slide.elements.iter().any(|e|e.id==reveal.object_id&&matches!(e.content,Content::Video{..})){
+                let play=gtk::DropDown::from_strings(&["Reveal","Reveal and play"]);play.set_selected(u32::from(reveal.play));
+                play.update_property(&[gtk::accessible::Property::Label("Video reveal action")]);let draft=draft.clone();
+                play.connect_selected_notify(move |c|{draft.borrow_mut()[index].objects[object_index].play=c.selected()==1;});row.append(&play);
+            }
+            let remove=gtk::Button::with_label("−");remove.set_tooltip_text(Some("Remove object from this step; it becomes always visible"));
+            let draft=draft.clone();let weak=list.downgrade();let slide=slide.clone();
+            remove.connect_clicked(move |_|{
+                {let mut data=draft.borrow_mut();data[index].objects.remove(object_index);if data[index].objects.is_empty(){data.remove(index);}}
+                if let Some(list)=weak.upgrade(){rows(&list,draft.clone(),slide.clone());}
+            });row.append(&remove);group.append(&row);
+        }
+        group.append(&chooser(list,&draft,&slide,Some(index)));list.append(&group);list.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
     }
-    refresh(0);dialog.set_extra_child(Some(&fields));dialog.add_responses(&[("cancel","Cancel"),("apply","Apply")]);dialog.set_default_response(Some("cancel"));dialog.set_close_response("cancel");
-    let response=dialog.choose_future(Some(window)).await;
-    for (button,handler) in handlers {button.disconnect(handler);}
-    if response!="apply"{return None;}
-    let result=order.borrow().clone();Some(Operation::SetAppearances{slide_id:slide.id,order:result})
+    list.append(&chooser(list,&draft,&slide,None));
+}
+pub async fn edit(window:&adw::ApplicationWindow,deck:&Deck,index:usize)->Option<Operation>{
+    let slide=Rc::new(deck.slides.get(index)?.clone());
+    let dialog=adw::AlertDialog::new(Some("Assign reveal order"),Some("Objects in the same step appear together. Unassigned objects stay visible. Video can reveal and play in its frame. Apply is one undo step; Cancel discards the draft."));
+    let list=gtk::Box::new(gtk::Orientation::Vertical,10);let draft=Rc::new(RefCell::new(slide.appearances.clone()));rows(&list,draft.clone(),slide.clone());
+    let scroll=gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).min_content_height(200).max_content_height(400).min_content_width(440).child(&list).build();
+    dialog.set_extra_child(Some(&scroll));dialog.add_responses(&[("cancel","Cancel"),("apply","Apply")]);dialog.set_default_response(Some("cancel"));dialog.set_close_response("cancel");
+    if dialog.choose_future(Some(window)).await!="apply"{return None;}
+    let order=draft.borrow().clone();Some(Operation::SetAppearances{slide_id:slide.id.clone(),order})
 }

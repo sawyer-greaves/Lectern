@@ -5421,3 +5421,229 @@ wrapper result distinct from the observed per-application statuses; do not call
 the wrapper itself an exit-0 run. Earlier standalone dark-appearance and light-
 canvas wrappers also returned 0. No native assertion failure is reported or
 suppressed; no shutdown workaround, install or permission change was introduced.
+
+
+## 2026-11-24 — User requested 1.4 refinements before acceptance
+
+User requests much smaller horizontal ruler padding (roughly 1/6 current left,
+1/4 right), “Assign reveal order” label, disabled assignment buttons with hover
+explanations when sections/objects are absent, a Sections-like reveal dialog,
+multiple objects per reveal, and video playback within the sequence. Asked about
+outer versus inner ruler gaps, grouped-step UI, and precise video-step behavior;
+continue unambiguous UI work while answers are pending. Explained intended
+files before editing. Started renaming and empty-state sensitivity/tooltips.
+No install/publication authorization; installed/published 1.3 remains preserved.
+
+
+User clarified outer gaps, left group UI design to us, and selected ONLY reveal-
+and-play together. Explained numbered groups with Sections-like controls and
+in-frame video playback; first/current/back/jumps remain static, forward plays
+only authored video flags, next stops playback. Compact fitting changes the
+fixed label-side outer gap from about 34 to 6 pixels and right gap 24 to 6, while
+retaining complete 16:9 fitting. No compatibility work required; schema 10 is
+explicit and invalid/old nonempty structures fail without rewriting originals.
+
+Additional user instructions incorporated: flat selected-object type indicator;
+Theme/Template/Math macros/Sections labels without ellipses; Edit text/code font
+pickers under one Use default fonts toggle; a Defaults monospace picker; removal
+of Show all objects, Bring onto slide and automatic zoom-out. Off-slide numeric
+editing and selection stay available without zoom changes. Expanded intended
+files include src/object_clipboard.rs, src/export_fonts.rs, tests/rich_text.rs,
+README and current Help/format/canvas/feature guides. All remain local reversible
+work under existing authorization. No new dependencies, font install, sandbox or
+release change.
+
+Interim offline builds v14-refine-ui-build.log and v14-refinements-build.log passed
+warning-free. Intermediate grouped model suite v14-groups-first-tests.log and
+font/default suite v14-refinements-tests.log passed, but subsequent UI/canvas
+removals/native assertions require a new complete suite and frozen build. These
+intermediate results are not claimed as final native acceptance. JS source checks
+and direct geometry/inline/math/interactive/appearance state tests pass so far.
+
+
+Latest user spacing feedback: right gap is perfect; reduce left text-to-panel
+padding by about one third. Changed left reserved width 44→42px while retaining
+right 6px (shared JS/native crop), with label clipping checks still required.
+First native grouped-reveal run v14-refine-native-reveals-light.log failed its
+in-frame playback assertion after passing authoring/history/static output checks;
+no successful playback claimed. Added detailed diagnostic state (pause/readiness,
+error, ended/time, viewport and whether audience/standalone) before investigating.
+No workaround or expanded permissions. Fonts/canvas run was not reached in that
+stop-on-failure batch; native evidence for those changes remains pending.
+
+
+Detailed repeat v14-refine-playback-state.log identified the failing context:
+standalone diagnostic WebView viewport [0,0], muted=true, paused=false, ready=0,
+time=0, no decoder error. Native audience playback assertion passed before that.
+Fix the diagnostic by attaching standalone HTML to a real disposable viewer
+window; retain the playback assertion instead of weakening it. No production
+media workaround inferred. Extend final checks to keep that window realized.
+
+User reported Add Slide Ready/Loading flicker. Traced it to repeated stage loads
+while generating all thumbnails. Intended additional files: src/workspace.rs,
+stage/controller and the native canvas diagnostic. Added a StageStatus wrapper
+that holds Creating slide… against background Ready/Loading writes, releases once
+prepared + selected stage ready, and immediately surfaces other/error messages.
+The native test records the actual GTK label notifications and expects exactly
+Creating slide… → Ready for Add Slide, then undoes that generated slide.
+
+
+Realized-viewer repeat v14-refine-verified-reveals-light.log reached native video
+readyState=4, currentTime=2, ended=true, paused=true, muted=true, viewport960x540,
+without error. The tiny fixture is exactly two seconds and had finished normally
+while the two viewer checks were coordinated. Keep playback verification but
+accept either currently playing OR ended with a nonempty played range and time>0;
+never accept paused-before-start, undecoded or headless video. Both contexts still
+must match object bounds. This is a diagnostic timing correction, not a product
+playback workaround. Run font/canvas/status suites separately on the same frozen
+executable before rebuilding that diagnostic change.
+
+Independent native font/default run v14-refine-fonts-check.log PASSED all rich-
+text and new default/custom font inheritance/history checks (its subprocess
+reported exit 0). The new Add Slide status diagnostic then exposed a diagnostic
+RefCell borrow: emitting the button while holding workspace.borrow() re-entered
+structural row synchronization, causing a BorrowMutError before the status
+assertion. Actual UI clicks hold no such borrow. Clone the button before emitting,
+as other native checks do; retain the abort log and repeat after rebuilding.
+
+
+Corrected light run v14-refine-fixed-summary.log: grouped reveal/video, combined
+font/default, and canvas/status checks ALL exited 0. Playback verifies native and
+realized standalone views, including normally ended short clips; groups, saved
+flags, exact history and explicit HTML remain intact. Canvas verifies compact
+left/right bounds, no overview/recovery controls, unchanged zoom on off-slide
+edit/select, empty assignment states/tooltips, flat selected type and exactly
+Creating slide…→Ready notification sequence. A nonfatal GtkText synthetic-focus
+warning occurred in the font run; assertions passed, no critical. Preserve it,
+without adding a speculative focus workaround; physical font dialogs remain user
+acceptance. Reviewed native font-group capture: one shared checkbox and adjacent
+text/monospace pickers are correctly laid out.
+
+Visual review of the grouped order dialog exposed clipped right-side actions:
+long native dropdown labels made the scrolled content wider than the dialog.
+Functional callback assertions had passed, but visual result was not accepted.
+Constrain chooser labels with native ellipsis/full-name hover details, prohibit
+horizontal scrolling, and add actual GTK horizontal-bounds assertions for row
+icons/add buttons. Rebuild/repeat and visually review before committing. The
+previous two-second-ended diagnostic observation is retained separately as
+.cache/v14-refine-ended-state-observation.log after the working log was reused.
+
+
+Dialog clipping fix passed the new GTK horizontal-bounds checks and dark native
+run, and its actual capture now shows the full ↑/↓/− and Add-to-step controls.
+Allow the grouped list to use its natural height up to the existing 400px cap,
+so more than one multi-object step is visible when window space permits.
+
+Final-batch light reveal comparison v14-polish-reveals-light.log reported a
+visibility/focus mismatch; the same binary's dark run passed. The diagnostic used
+a fixed 250ms delay after asynchronous audience updates. Add current rendered
+step and object-state details plus a bounded wait for the requested rendered
+step/visibility instead of assuming a fixed IPC/decoder timing. Do not change
+production reveal behavior without evidence of a persistent failure. Keep the
+failed log and repeat focused light/dark checks after the current native batch
+ends; unchanged canvas/font/privacy checks can finish first.
+
+
+Broader batch: canvas/status light AND dark passed; startup and presenter privacy/
+timer/Escape passed. Light font suite passed; dark font suite hit an existing
+synthetic-input timing assumption: activeTextEditor was null immediately after a
+double-click dispatch. Add bounded entry synchronization on both real JS
+editorEnabled/activeTextEditor and native editing state before issuing subsequent
+caret operations, retaining every text/history assertion. As with reveal state,
+this must not be treated as a production fix without persistent-failure evidence.
+Repeat affected light/dark font and reveal checks with the final diagnostic build.
+Nonfatal GtkText focus-out and one startup snapshot-allocation warning are retained
+in logs; no critical/assertion failure is silently relabelled as a pass.
+
+
+Final code review found a real font-toggle edge case with named theme text styles:
+turning Use default fonts off while keeping the displayed family could leave the
+theme's family-override flag false, so later theme changes would still affect it.
+Make the combined toggle explicitly control that override flag. Add native
+named-theme off/on and exact three-step undo coverage; this is a production
+correction within the requested default/custom-font behavior, unlike the timing
+adjustments above. Rebuild and verify it before the final checkpoint.
+
+## 2026-11-24 — 1.4 refinement checkpoint validated
+
+All requested refinements are implemented, without installing/publishing 1.4:
+numbered multi-object reveal groups and per-step/per-object Sections-style row
+controls; optional video reveal-and-play within object frames; concise assignment
+and Theme/Template/Math macros/Sections labels; disabled empty assignment buttons
+with explanatory tooltips; flat selected-type text; adjacent object text/code font
+pickers under one default-font toggle; a presentation monospace default; compact
+rulers (42px paper-left reserve, 6px right, uncut labels); removed overview/recovery
+buttons and automatic zoom; stable Creating slide…→Ready status during Add Slide.
+Existing bounded off-slide selection/numeric editing, snapping/reference/Alt,
+source isolation, private notes and static PDF/next preview remain available.
+
+Observed final checks:
+
+- `bash dev/cargo.sh test --locked` passed all 112 cases warning-free, log
+  .cache/v14-refinement-accepted-tests.log. `bash dev/cargo.sh build --locked`
+  passed warning-free, .cache/v14-refinement-accepted-build.log.
+- The five exact direct `node dev/tests/{geometry,appearances,inline-editor,math,
+  interactive}.test.cjs` commands passed 23 cases; separate complete logs are
+  .cache/v14-checkpoint-*-js.log. JS syntax checks passed for export/reveal code.
+- Final affected native repeat `.cache/v14-final-focused-native.sh` used
+  GDK_BACKEND=x11 G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 and each of
+  LECTERN_VERIFY_1_4=1 / LECTERN_VERIFY_1_2=1 in light AND dark. All four individual
+  app runs exited 0, with success markers and zero failed focused runs in
+  v14-final-focused-summary.log. Reveal checks cover real dialog row bounds,
+  grouped display/order/history/Cancel/no-op/save/fresh process, native/realized
+  HTML parity, hidden controls, in-frame muted video/completed playback/cleanup,
+  backward and jump poster behavior, explicit HTML and whole-session Escape.
+  Font checks include actual default/custom render changes, both pickers/toggle,
+  independent fonts, named-theme override/inheritance, exact undo and restart.
+- Final focused executable SHA256 before AND after all four runs:
+  c5d5d0deec2fed415bf3f7c70c2aa466d05d195016b2cca6b8fdd2c9470d3723.
+  No rebuild occurred during those checks. The long-running tool-session
+  collector returned 143 after the script had printed all four child exit-0
+  results, unchanged hash and Failed focused runs:0. As previously, preserve
+  that wrapper result separately; it is not itself claimed as exit 0.
+- The preceding unchanged canvas/status implementation passed light AND dark
+  LECTERN_VERIFY_1_3 suites, v14-polish-canvas-{light,dark}.log: actual label bounds
+  at window widths1000/1440, left panes190/330 and different right widths; snapping
+  default/toggle/reference/Alt/cancel/history; no removed controls; off-slide
+  edit/select with unchanged paper scale; assignment sensitivity/tooltips; flat
+  indicator; and actual status notifications exactly Creating slide…→Ready.
+  New-step undo returned the exact starting deck. Native creation status was not
+  inferred from screenshots alone.
+- Broader v14-polish-{startup,presenter,html}.log runs all exited 0: blank startup,
+  concise labels, notes privacy, timer/pause/reset, native/audience Escape, editor
+  restoration/history, muted playback, isolated imported HTML/security fixture,
+  linked companions, clipboard and static exports. The two failures in that
+  broader batch were the readiness assumptions documented above; final focused
+  repeats now pass their full assertions. No failure was relabelled as a pass.
+- Nonfatal GtkText focus-out warnings during synthetic font operations and one
+  startup snapshot-allocation warning remain in logs. No GTK critical or failed
+  assertion remains in the final focused runs; no speculative focus workaround
+  was added. Real physical picker/focus acceptance remains for the user.
+- Reviewed final light/dark reveal-dialog captures: ↑/↓/−, add controls and video
+  action choice remain inside the viewport; multiple steps now fit vertically.
+  Reviewed actual light/dark font groups and final ruler/flat-indicator capture.
+  One dark font diagnostic thumbnail shows cached selection guides in the small
+  preview; the actual capture path is unchanged by these refinements. Record this
+  observed preview artifact alongside the previously deferred rendering/ghosting
+  work, rather than claiming every cached thumbnail is flawless or expanding
+  scope with a speculative renderer change. Saved/frozen output remains clean.
+- Final grouped fixture exported PDF was rendered and all 3 pages inspected.
+  v14-refinement-pdf-{info.log,text.txt,page-1.png,page-2.png,page-3.png} confirm
+  3×960x540pt final-state pages, no JavaScript/private sentinel/media or authoring
+  controls, with posters/companions and original authored geometry/clipping.
+- AppStream --no-net --pedantic passed (only the existing uppercase-ID suggestion),
+  guide links and git diff --check passed. Selected user SVG remains exact
+  65aebd9455236f0f3cfed1f9635ca12522fdb06f3a875a0ccfb1c008fa3c6a74; alternate
+  icons and Flatpak manifest unchanged. Read-only remote check confirmed main
+  cbf89d4 and published v1.3.0 tag26659dd before normal checkpoint/push.
+
+Ready for user testing, not declared accepted or released. Close/reopen the
+native development app so the existing process does not retain its older build:
+`/home/sawyer-greaves/repos/Lectern/target/debug/lectern`. Use disposable copies
+and docs/APPEARANCES.md's eight manual exercises, including real hover tooltips,
+font pickers/focus, grouped video, different pane sizes and the Add Slide status.
+Keep originals because schema10 compatibility with old nonempty orders is not
+promised. On failure retain the test project/log and report the exact step; use
+existing offline tools, without downloads, installation or sandbox expansion.
+Installed/published 1.3.0 and user data remain preserved. Normal commit/push is
+next; no 1.4 Flatpak installation, tag, publication or later-roadmap work.

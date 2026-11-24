@@ -105,7 +105,7 @@ impl Workspace {
             .child(&inspector.root).width_request(250).build();
         right.add_css_class("inspector-panel");right.set_vexpand(true);
         let right_content=gtk::Box::new(gtk::Orientation::Vertical,0);right_content.append(&inspector.inline_tools);right_content.append(&right);
-        let status = existing.as_ref().map(Stage::status).unwrap_or_else(|| gtk::Label::new(Some("Loading slide…")));
+        let status = existing.as_ref().map(Stage::status_widget).unwrap_or_else(|| gtk::Label::new(Some("Loading slide…")));
         if let Some(parent) = status.parent().and_then(|parent| parent.downcast::<gtk::Box>().ok()) {
             parent.remove(&status);
         }

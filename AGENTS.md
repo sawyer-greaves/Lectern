@@ -4,6 +4,16 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 
 ## Current authorization
 
+- On 2026-11-24 user testing expanded the current 1.4 refinement scope: grouped
+  reveal steps with Sections-style controls, video reveal-and-play only (in frame,
+  no standalone play step), compact outer ruler gaps, concise assignment/menu
+  labels, explained disabled assignment states, flat selected-type indicator,
+  grouped object fonts/one default toggle plus a default monospace font, and
+  removal of overview/recovery controls and off-slide auto zoom. See SPEC 53.
+  Retain existing offline/native/muted/Git permissions, preserve installed and
+  published 1.3.0, stop for testing without install/publication or later work.
+
+
 - On 2026-11-23 the user invoked docs/HANDOFF_1_4.md and authorized 1.4 ordered
   whole-object appearances only, plus unclipped left ruler numbers and snapping
   enabled by default. Implement/test/document/commit/push current main, then stop

@@ -32,3 +32,9 @@ html[data-pdf] .interact-html { display:none; }
 /* Instant whole-object appearances; layout and stacking remain unchanged. */
 html:not([data-pdf]) .element[data-appearance]:not(.appearance-visible) { visibility:hidden; pointer-events:none; }
 @media print { html .element[data-appearance] { visibility:visible !important; } }
+
+.reveal-player { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:transparent; }
+.reveal-playing .play-media { display:none; }
+.reveal-play-status { position:absolute; bottom:0; left:0; right:0; margin:0; color:white; background:#181818e8; font:14px sans-serif; }
+.reveal-play-status:empty { display:none; }
+@media print { .reveal-player,.reveal-play-status { display:none !important; } }

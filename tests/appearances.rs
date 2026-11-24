@@ -1,6 +1,7 @@
 use lectern::{model::*,editor::History,presenter::{Talk,Navigation},project,object_clipboard::ObjectCopy};
 use std::time::Duration;
-fn order(d:&Deck,ids:Vec<String>)->Operation{Operation::SetAppearances{slide_id:d.slides[0].id.clone(),order:ids}}
+fn steps(ids:Vec<String>)->Vec<RevealStep>{ids.into_iter().map(|id|RevealStep::objects([id])).collect()}
+fn order(d:&Deck,ids:Vec<String>)->Operation{Operation::SetAppearances{slide_id:d.slides[0].id.clone(),order:steps(ids)}}
 #[test]
 fn validated_orders_are_atomic_undoable_and_survive_disk(){
  let mut d=lectern::samples::deck();let original=d.clone();let ids:Vec<_>=d.slides[0].elements.iter().rev().take(3).map(|e|e.id.clone()).collect();let mut h=History::default();
@@ -13,12 +14,12 @@ fn validated_orders_are_atomic_undoable_and_survive_disk(){
 #[test]
 fn delete_duplicate_paste_and_stacking_keep_identity_rules(){
  let mut d=lectern::samples::deck();let ids:Vec<_>=d.slides[0].elements.iter().take(3).map(|e|e.id.clone()).collect();d.apply(order(&d,ids.clone())).unwrap();let slide=d.slides[0].id.clone();
- d.apply(Operation::ReorderElement{slide_id:slide.clone(),element_id:ids[0].clone(),index:4}).unwrap();assert_eq!(d.slides[0].appearances,ids);
- d.apply(Operation::DuplicateSlide{slide_id:slide.clone()}).unwrap();let copy=&d.slides[1];assert_eq!(copy.appearances.len(),3);for (a,b)in d.slides[0].elements.iter().zip(&copy.elements){assert_ne!(a.id,b.id);assert_eq!(a.rect,b.rect);assert_eq!(d.slides[0].appearances.iter().position(|id|id==&a.id),copy.appearances.iter().position(|id|id==&b.id));}
+ d.apply(Operation::ReorderElement{slide_id:slide.clone(),element_id:ids[0].clone(),index:4}).unwrap();assert_eq!(d.slides[0].appearances,steps(ids.clone()));
+ d.apply(Operation::DuplicateSlide{slide_id:slide.clone()}).unwrap();let copy=&d.slides[1];assert_eq!(copy.appearances.len(),3);for (a,b)in d.slides[0].elements.iter().zip(&copy.elements){assert_ne!(a.id,b.id);assert_eq!(a.rect,b.rect);assert_eq!(d.slides[0].appearances.iter().position(|s|s.objects.iter().any(|r|r.object_id==a.id)),copy.appearances.iter().position(|s|s.objects.iter().any(|r|r.object_id==b.id)));}
  let object=d.slides[0].elements[0].clone();let copied=ObjectCopy::capture(&d,&object,None).unwrap();let _=copied.encode().unwrap();
  // A pasted object uses a new ID and adds no appearance reference.
- let mut pasted=object;pasted.id=new_id();let new=pasted.id.clone();d.apply(Operation::Paste{slide_id:slide.clone(),element:pasted,assets:vec![],macros:Default::default()}).unwrap();assert!(!d.slides[0].appearances.contains(&new));
- d.apply(Operation::Remove{slide_id:slide,element_id:ids[1].clone()}).unwrap();assert_eq!(d.slides[0].appearances,vec![ids[0].clone(),ids[2].clone()]);d.validate().unwrap();
+ let mut pasted=object;pasted.id=new_id();let new=pasted.id.clone();d.apply(Operation::Paste{slide_id:slide.clone(),element:pasted,assets:vec![],macros:Default::default()}).unwrap();assert!(!d.slides[0].appearances.iter().any(|s|s.objects.iter().any(|r|r.object_id==new)));
+ d.apply(Operation::Remove{slide_id:slide,element_id:ids[1].clone()}).unwrap();assert_eq!(d.slides[0].appearances,steps(vec![ids[0].clone(),ids[2].clone()]));d.validate().unwrap();
 }
 #[test]
 fn reveals_reverse_before_previous_and_reset_on_reentry_or_jump(){
@@ -31,4 +32,23 @@ fn order_changes_only_metadata_and_static_renderer_keeps_every_object(){
  let mut d=lectern::samples::deck();let elements=d.slides[0].elements.clone();let ids:Vec<_>=elements.iter().map(|e|e.id.clone()).collect();d.apply(order(&d,ids)).unwrap();assert_eq!(elements,d.slides[0].elements);
  let body=lectern::render::slide_body(&d,0,&Default::default()).unwrap();assert_eq!(body.matches("data-appearance=").count(),elements.len());assert!(!body.contains("inert"));assert!(!body.contains("appearance-visible"));
  d.slides[0].elements[0].rect.x=-100.;d.validate().unwrap();
+}
+
+#[test]
+fn grouped_steps_validate_atomically_and_delete_only_empty_groups(){
+ let mut d=lectern::samples::deck();let id=d.slides[0].id.clone();let ids:Vec<_>=d.slides[0].elements.iter().take(3).map(|e|e.id.clone()).collect();
+ let group=RevealStep::objects(ids[..2].to_vec());let next=RevealStep::objects([ids[2].clone()]);
+ d.apply(Operation::SetAppearances{slide_id:id.clone(),order:vec![group.clone(),next.clone()]}).unwrap();let before=d.clone();
+ for invalid in [vec![RevealStep::objects(Vec::new())],vec![group.clone(),group.clone()],vec![RevealStep{objects:vec![RevealObject{object_id:ids[0].clone(),play:true}]}]]{
+  assert!(d.apply(Operation::SetAppearances{slide_id:id.clone(),order:invalid}).is_err());assert_eq!(d,before);
+ }
+ d.apply(Operation::Remove{slide_id:id.clone(),element_id:ids[0].clone()}).unwrap();assert_eq!(d.slides[0].appearances[0],RevealStep::objects([ids[1].clone()]));
+ d.apply(Operation::Remove{slide_id:id,element_id:ids[1].clone()}).unwrap();assert_eq!(d.slides[0].appearances,vec![next]);
+}
+#[test]
+fn reveal_and_play_is_saved_only_for_video_and_remapped_on_duplicate(){
+ let mut d=Deck::blank();let asset=lectern::video::asset_for_path(&std::env::current_dir().unwrap().join("tests/fixtures/video.mp4"),None).unwrap();let object=Element{id:new_id(),rect:Rect{x:40.,y:40.,width:400.,height:200.},content:Content::Video{asset_id:asset.id.clone(),playback:Default::default()}};
+ let id=d.slides[0].id.clone();let video=object.id.clone();d.apply(Operation::AddVideo{slide_id:id.clone(),element:object,asset}).unwrap();
+ d.apply(Operation::SetAppearances{slide_id:id.clone(),order:vec![RevealStep{objects:vec![RevealObject{object_id:video,play:true}]}]}).unwrap();
+ assert_eq!(project::decode(&serde_json::to_vec(&d).unwrap()).unwrap(),d);d.apply(Operation::DuplicateSlide{slide_id:id}).unwrap();let r=&d.slides[1].appearances[0].objects[0];assert!(r.play);assert_eq!(r.object_id,d.slides[1].elements[0].id);
 }

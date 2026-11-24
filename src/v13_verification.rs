@@ -42,8 +42,19 @@ async fn drag(c:&ProjectWindow,x:f64,y:f64,alt:bool,finish:bool)->Result<(),Stri
 pub fn run(controller:&Rc<ProjectWindow>,failed:Rc<Cell<bool>>){let c=controller.clone();glib::spawn_future_local(async move{
  let result:Result<(),String>=async{
   wait(&c).await?;c.window.lookup_action("new").unwrap().activate(None);wait(&c).await?;
+  let status=c.workspace.borrow().stage.status_widget();let changes=Rc::new(std::cell::RefCell::new(Vec::new()));let events=changes.clone();
+  let signal=status.connect_label_notify(move |label|events.borrow_mut().push(label.text().to_string()));
+  let add_slide=c.workspace.borrow().inspector.add_slide.clone();add_slide.emit_clicked();wait(&c).await?;glib::timeout_future(Duration::from_millis(150)).await;status.disconnect(signal);
+  if *changes.borrow()!=vec!["Creating slide…".to_string(),"Ready".to_string()]{return Err(format!("Add Slide status flickered: {:?}",changes.borrow()));}
+  c.window.lookup_action("undo").unwrap().activate(None);wait(&c).await?;
   let folder=crate::verification::directory().map_err(|e|e.to_string())?.join(format!(".cache/v13-canvas-{}",lectern::model::new_id()));std::fs::create_dir(&folder).map_err(|e|e.to_string())?;
-  let i=c.workspace.borrow().inspector.clone();i.add.emit_clicked();wait(&c).await?;rect(&c,Rect{x:80.,y:90.,width:400.,height:160.}).await?;
+  let i=c.workspace.borrow().inspector.clone();
+  let mut controls=vec![];crate::presenter_verification::collect::<adw::gtk::Button>(c.window.upcast_ref(),&mut controls);
+  if controls.iter().any(|b|matches!(b.label().as_deref(),Some("Show all objects"|"Bring onto slide"))){return Err("Removed canvas controls are still present".into());}
+  if i.section.is_sensitive()||i.appearances.is_sensitive()||i.section.tooltip_text().is_none()||i.appearances.tooltip_text().is_none(){return Err("Empty assignment controls are not disabled with explanations".into());}
+  i.add.emit_clicked();wait(&c).await?;
+  if i.label.parent().is_some_and(|w|w.has_css_class("card")){return Err("Selected object indicator is still raised".into());}
+  if !i.appearances.is_sensitive()||i.section.is_sensitive(){return Err("Assignment availability did not follow current objects/sections".into());}rect(&c,Rect{x:80.,y:90.,width:400.,height:160.}).await?;
   i.add.emit_clicked();wait(&c).await?;rect(&c,Rect{x:800.,y:450.,width:240.,height:160.}).await?;
   i.objects.set_selected(1);wait(&c).await?;i.reference_buttons[4].emit_clicked();wait(&c).await?;
   rulers(&c).await?;
@@ -59,7 +70,7 @@ pub fn run(controller:&Rc<ProjectWindow>,failed:Rc<Cell<bool>>){let c=controller
   c.window.set_default_size(original_size.0,original_size.1);glib::timeout_future(Duration::from_millis(450)).await;
   let before=c.deck_snapshot();
   if !i.snapping.is_active(){return Err("Snapping is not enabled by default".into());}
-  i.snapping.set_active(false);i.snapping.set_active(true);i.overview.set_active(true);i.overview.set_active(false);
+  i.snapping.set_active(false);i.snapping.set_active(true);
   for b in &i.reference_buttons{b.emit_clicked();}i.reference_buttons[4].emit_clicked();wait(&c).await?;
   if c.deck_snapshot()!=before{return Err("Canvas preferences changed document state".into());}
   eprintln!("1.3 fixture rectangles: {:?}",before.slides[0].elements.iter().map(|e|e.rect).collect::<Vec<_>>());
@@ -77,16 +88,16 @@ pub fn run(controller:&Rc<ProjectWindow>,failed:Rc<Cell<bool>>){let c=controller
   eprintln!("1.3 pointer release/history/cancel passed");
   i.objects.set_selected(1);wait(&c).await?;drag(&c,797.,447.,true,true).await?;wait(&c).await?;
   let raw=c.deck_snapshot().slides[0].elements[0].rect;if (raw.x-797.).abs()>0.001||(raw.y-447.).abs()>0.001{return Err("Alt did not bypass snapping".into());}
+  js(&c,"window.paperBeforeOffslide=document.querySelector('.slide').getBoundingClientRect().width;return true;").await?;
   rect(&c,Rect{x:-320.,y:1000.,width:400.,height:160.}).await?;
-  let outside=c.deck_snapshot();if !i.overview.is_active(){return Err("Off-slide edit was not revealed".into());}
-  js(&c,"const p=document.querySelector('.slide').getBoundingClientRect(),e=document.querySelector('.element.selected').getBoundingClientRect();if(getComputedStyle(document.querySelector('.slide')).overflow!=='visible'||e.left<0||e.top<0||e.right>innerWidth||e.bottom>innerHeight||p.width<10)throw Error('Pasteboard object is not reachable');return true;").await?;
+  let outside=c.deck_snapshot();
+  js(&c,"const p=document.querySelector('.slide').getBoundingClientRect();if(!Number.isFinite(window.paperBeforeOffslide)||Math.abs(p.width-window.paperBeforeOffslide)>1)throw Error('Off-slide edit changed zoom');return true;").await?;
   js(&c,"document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0}));return true;").await?;i.objects.set_selected(1);wait(&c).await?;
   if c.workspace.borrow().stage.selection.borrow().as_deref()!=Some(outside.slides[0].elements[0].id.as_str()){return Err(format!("Native object list could not select off-slide object: dropdown={}, guard={}, selection={:?}",i.objects.selected(),i.syncing.get(),c.workspace.borrow().stage.selection.borrow()));}
   rulers(&c).await?;capture(&c,&folder.join("pasteboard.png")).await?;
   let saved=lectern::project::create_named(&folder,&outside)?;if lectern::project::load(&saved.location.directory)?.deck!=outside{return Err("Off-slide save/reopen differs".into());}
   let check=std::process::Command::new(std::env::current_exe().map_err(|e|e.to_string())?).arg("--check-project").arg(&saved.location.directory).output().map_err(|e|e.to_string())?;if !check.status.success(){return Err("Fresh-process off-slide validation failed".into());}
-  i.recover.emit_clicked();wait(&c).await?;let recovered=c.deck_snapshot();let r=recovered.slides[0].elements[0].rect;if !lectern::canvas::on_slide(r,recovered.dimensions)||(r.width,r.height)!=(400.,160.){return Err("Bring onto slide changed size or stayed outside".into());}
-  c.window.lookup_action("undo").unwrap().activate(None);wait(&c).await?;if c.deck_snapshot()!=outside{return Err("Recovery undo differs".into());}c.window.lookup_action("redo").unwrap().activate(None);wait(&c).await?;
+  js(&c,"if(!Number.isFinite(window.paperBeforeOffslide)||Math.abs(document.querySelector('.slide').getBoundingClientRect().width-window.paperBeforeOffslide)>1)throw Error('Selecting an off-slide object changed zoom');return true;").await?;
   // Output retains the geometry but clips it at paper, never the editor pasteboard.
   rect(&c,Rect{x:-200.,y:80.,width:400.,height:160.}).await?;
   i.text.grab_focus();i.text.buffer().set_text("LEFT HALF · VISIBLE HALF");i.font.grab_focus();wait(&c).await?;

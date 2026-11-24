@@ -6,11 +6,9 @@ use lectern::model::{Content, Dimensions, Element, Rect};
 pub struct Inspector {
     pub appearances:gtk::Button,
     pub snapping:gtk::CheckButton,
-    pub overview:gtk::ToggleButton,
     pub objects:gtk::DropDown,
     pub object_ids:Rc<RefCell<Vec<String>>>,
     object_labels:Rc<RefCell<Vec<String>>>,
-    pub recover:gtk::Button,
     pub reference:Rc<Cell<lectern::editor::ReferencePoint>>,
     pub reference_buttons:[gtk::ToggleButton;9],
     current_rect:Rc<Cell<Option<Rect>>>,
@@ -46,6 +44,7 @@ pub struct Inspector {
     pub appearance: gtk::Box,
     pub font: gtk::SpinButton,
     pub presentation_font: gtk::FontDialogButton,
+    pub default_code_font:gtk::FontDialogButton,
     pub family: gtk::FontDialogButton,
     pub inherit_font: gtk::CheckButton,
     pub paint: crate::color_control::ColorControl,
@@ -103,14 +102,17 @@ impl Inspector {
         let presentation_font = gtk::FontDialogButton::new(Some(gtk::FontDialog::new()));
         presentation_font.set_level(gtk::FontLevel::Family);
         presentation_font.set_tooltip_text(Some("Default font for text boxes without a font override"));
+        let text_default_label=gtk::Label::new(Some("Text font"));text_default_label.set_xalign(0.0);root.append(&text_default_label);
         root.append(&presentation_font);
-        let macros = gtk::Button::with_label("Math macros…");
-        let palette = gtk::Button::with_label("Theme…"); root.append(&palette);
-        let template = gtk::Button::with_label("Template & branding…"); root.append(&template);
-        let sections = gtk::Button::with_label("Sections…");
+        let code_default_label=gtk::Label::new(Some("Monospace font"));code_default_label.set_xalign(0.0);root.append(&code_default_label);
+        let default_code_font=mono_picker();default_code_font.set_tooltip_text(Some("Default font for inline code and code blocks in objects using default fonts"));root.append(&default_code_font);
+        let macros = gtk::Button::with_label("Math macros");
+        let palette = gtk::Button::with_label("Theme"); root.append(&palette);
+        let template = gtk::Button::with_label("Template"); root.append(&template);
+        let sections = gtk::Button::with_label("Sections");
         let create_title = gtk::Label::new(Some("Create")); create_title.set_xalign(0.0); create_title.add_css_class("heading"); root.append(&create_title);
         let add_slide = gtk::Button::with_label("Add Slide"); root.append(&add_slide);
-        let section = gtk::Button::with_label("Assign Section");
+        let section = gtk::Button::with_label("Assign section");
         let chooser = gtk::MenuButton::builder().label("Add Object").build();
         let choices = gtk::Box::new(gtk::Orientation::Vertical, 4);
         let add = gtk::Button::with_label("Rich text");
@@ -126,12 +128,10 @@ impl Inspector {
         root.append(&chooser);root.append(&macros);root.append(&sections);
         let canvas_title=gtk::Label::new(Some("Canvas"));canvas_title.set_xalign(0.0);canvas_title.add_css_class("heading");root.append(&canvas_title);
         let snapping=gtk::CheckButton::with_label("Snap to objects and slide");snapping.set_tooltip_text(Some("Align the chosen reference point while dragging. Hold Alt to bypass; numeric edits and arrow nudges stay exact."));root.append(&snapping);
-        let overview=gtk::ToggleButton::with_label("Show all objects");overview.set_tooltip_text(Some("Show the pasteboard one slide beyond each edge. Turn off to fit the slide. This does not move objects."));root.append(&overview);
         let edit_title = gtk::Label::new(Some("Edit")); edit_title.set_xalign(0.0); edit_title.add_css_class("heading"); root.append(&edit_title);root.append(&section);
-        let appearances=gtk::Button::with_label("Object appearances…");root.append(&appearances);
+        let appearances=gtk::Button::with_label("Assign reveal order");root.append(&appearances);
         let objects=gtk::DropDown::from_strings(&[]);objects.set_tooltip_text(Some("Select any object on this slide, including objects outside the paper"));objects.update_property(&[gtk::accessible::Property::Label("Objects on this slide")]);root.append(&objects);
-        let recover=gtk::Button::with_label("Bring onto slide");recover.set_tooltip_text(Some("Move the selected object onto the paper; shrink proportionally only if larger than the slide"));root.append(&recover);
-        let selection = gtk::Box::new(gtk::Orientation::Vertical, 0); selection.add_css_class("card");
+        let selection = gtk::Box::new(gtk::Orientation::Vertical, 0);
         let label = gtk::Label::new(Some("Select an object on the slide"));
         label.set_wrap(true); label.set_xalign(0.0); label.add_css_class("heading");
         label.set_margin_start(10); label.set_margin_end(10); label.set_margin_top(10); label.set_margin_bottom(10);
@@ -172,16 +172,14 @@ impl Inspector {
         let text = gtk::TextView::new(); text.set_wrap_mode(gtk::WrapMode::WordChar);
         text.set_left_margin(8); text.set_right_margin(8); text.set_top_margin(8); text.set_bottom_margin(8);
         let scroll = gtk::ScrolledWindow::builder().has_frame(true).min_content_height(110).child(&text).build(); text_fields.append(&scroll);
-        let inherit_font = gtk::CheckButton::with_label("Use default font"); inherit_font.set_active(true); text_fields.append(&inherit_font);
-        let family = gtk::FontDialogButton::new(Some(gtk::FontDialog::new())); family.set_level(gtk::FontLevel::Family);
-        family.set_sensitive(false); text_fields.append(&family);
+        let fonts=gtk::Box::new(gtk::Orientation::Vertical,6);text_fields.append(&fonts);
+        let fonts_title=gtk::Label::new(Some("Fonts"));fonts_title.set_xalign(0.0);fonts_title.add_css_class("heading");fonts.append(&fonts_title);
+        let inherit_font=gtk::CheckButton::with_label("Use default fonts");inherit_font.set_active(true);fonts.append(&inherit_font);
+        let text_label=gtk::Label::new(Some("Text font"));text_label.set_xalign(0.0);fonts.append(&text_label);
+        let family=gtk::FontDialogButton::new(Some(gtk::FontDialog::new()));family.set_level(gtk::FontLevel::Family);family.set_sensitive(false);fonts.append(&family);
+        let code_label=gtk::Label::new(Some("Monospace font"));code_label.set_xalign(0.0);fonts.append(&code_label);
+        let code_font=mono_picker();code_font.set_sensitive(false);code_font.set_tooltip_text(Some("Monospace font for this object's inline and multiline code"));fonts.append(&code_font);
         let rich_panel=gtk::CheckButton::with_label("Background");text_fields.append(&rich_panel);
-        let code_label=gtk::Label::new(Some("Code font"));code_label.set_xalign(0.0);text_fields.append(&code_label);
-        let code_dialog=gtk::FontDialog::new();
-        let filter=gtk::CustomFilter::new(|object|object.downcast_ref::<gtk::pango::FontFamily>().is_none_or(|f|gtk::pango::prelude::FontFamilyExt::is_monospace(f)));
-        code_dialog.set_filter(Some(&filter));
-        let code_font=gtk::FontDialogButton::new(Some(code_dialog));code_font.set_level(gtk::FontLevel::Family);
-        code_font.set_tooltip_text(Some("Monospace font for this object's inline and multi-line code, independent of its text font"));text_fields.append(&code_font);
         let math_fields = gtk::Box::new(gtk::Orientation::Vertical, 8); fields.append(&math_fields);
         let source_label = gtk::Label::new(Some("LaTeX")); source_label.set_xalign(0.0); math_fields.append(&source_label);
         let latex = gtk::TextView::new(); latex.set_monospace(true); latex.set_wrap_mode(gtk::WrapMode::WordChar);
@@ -237,7 +235,7 @@ impl Inspector {
         let finish_inline=gtk::Button::from_icon_name("object-select-symbolic");finish_inline.set_tooltip_text(Some("Finish editing · Ctrl+Enter"));finish_inline.update_property(&[gtk::accessible::Property::Label("Finish editing")]);finish_inline.set_focus_on_click(false);actions.append(&finish_inline);
         let cancel_inline=gtk::Button::from_icon_name("process-stop-symbolic");cancel_inline.set_tooltip_text(Some("Cancel editing · Escape"));cancel_inline.update_property(&[gtk::accessible::Property::Label("Cancel editing")]);cancel_inline.set_focus_on_click(false);actions.append(&cancel_inline);
         fields.set_visible(false);
-        Self { appearances,snapping,overview,objects,object_ids:Rc::new(RefCell::new(Vec::new())),object_labels:Rc::new(RefCell::new(Vec::new())),recover,inline_tools,inline_format,inline_alignment,finish_inline,cancel_inline,rich_panel,code_font, paint, preview_video, position_error,reference:Rc::new(Cell::new(Default::default())),reference_buttons,current_rect:Rc::new(Cell::new(None)),source_details,add_html,interact_html,text_preset,reset_text_preset,reset_style:Rc::new(Cell::new(false)),add_video, video_fields, video_loop, video_muted, video_hint, alignment, dimensions, rect_values: Rc::new(Cell::new([0.0;4])), rect_display: Rc::new(RefCell::new(Default::default())), palette, template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
+        Self { default_code_font,appearances,snapping,objects,object_ids:Rc::new(RefCell::new(Vec::new())),object_labels:Rc::new(RefCell::new(Vec::new())),inline_tools,inline_format,inline_alignment,finish_inline,cancel_inline,rich_panel,code_font, paint, preview_video, position_error,reference:Rc::new(Cell::new(Default::default())),reference_buttons,current_rect:Rc::new(Cell::new(None)),source_details,add_html,interact_html,text_preset,reset_text_preset,reset_style:Rc::new(Cell::new(false)),add_video, video_fields, video_loop, video_muted, video_hint, alignment, dimensions, rect_values: Rc::new(Cell::new([0.0;4])), rect_display: Rc::new(RefCell::new(Default::default())), palette, template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
     }
     pub fn connect_commits(&self, commit: impl Fn() + 'static) {
         let commit: Rc<dyn Fn()> = Rc::new(commit);
@@ -256,7 +254,7 @@ impl Inspector {
         let changed=notify.clone();let apply=commit.clone();let syncing=self.syncing.clone();self.text_preset.connect_selected_notify(move |_|{if !syncing.get(){changed();apply();}});
         let changed=notify.clone();let apply=commit.clone();let flag=self.reset_style.clone();self.reset_text_preset.connect_clicked(move |_|{flag.set(true);changed();apply();});
         let changed=notify.clone();let apply=commit.clone();let syncing=self.syncing.clone();self.rich_panel.connect_toggled(move |_|{if !syncing.get(){changed();apply();}});
-        let changed=notify.clone();let apply=commit.clone();let syncing=self.syncing.clone();self.code_font.connect_font_desc_notify(move |_|{if !syncing.get(){changed();apply();}});
+
         let changed = notify.clone(); let apply = commit.clone(); let syncing = self.syncing.clone();
         self.alignment.connect_selected_notify(move |_| { if !syncing.get() { changed(); apply(); } });
         let changed = notify.clone(); self.text.buffer().connect_changed(move |_| changed());
@@ -285,20 +283,18 @@ impl Inspector {
             });
             widget.add_controller(keys);
         }
-        let pending = self.pending.clone(); let syncing = self.syncing.clone(); let commit_font = commit.clone();
-        let inherit = self.inherit_font.downgrade();
-        self.family.connect_font_desc_notify(move |_| {
-            if syncing.get() { return; }
-            pending.set(true);
-            if let Some(inherit) = inherit.upgrade() { inherit.set_active(false); }
-            commit_font();
-        });
-        let pending = self.pending.clone(); let syncing = self.syncing.clone(); let commit_font = commit.clone();
-        let family = self.family.downgrade();
-        self.inherit_font.connect_toggled(move |inherit| {
-            if let Some(family) = family.upgrade() { family.set_sensitive(!inherit.is_active()); }
-            if syncing.get() { return; }
-            pending.set(true); commit_font();
+        for picker in [&self.family,&self.code_font]{
+            let pending=self.pending.clone();let syncing=self.syncing.clone();let commit_font=commit.clone();let inherit=self.inherit_font.downgrade();
+            picker.connect_font_desc_notify(move |_|{
+                if syncing.get(){return;}pending.set(true);
+                if let Some(inherit)=inherit.upgrade(){if inherit.is_active(){inherit.set_active(false);return;}}
+                commit_font();
+            });
+        }
+        let pending=self.pending.clone();let syncing=self.syncing.clone();let commit_font=commit.clone();let family=self.family.downgrade();let code=self.code_font.downgrade();
+        self.inherit_font.connect_toggled(move |inherit|{
+            if let Some(f)=family.upgrade(){f.set_sensitive(!inherit.is_active());}if let Some(f)=code.upgrade(){f.set_sensitive(!inherit.is_active());}
+            if syncing.get(){return;}pending.set(true);commit_font();
         });
         let keys = gtk::EventControllerKey::new(); keys.set_propagation_phase(gtk::PropagationPhase::Capture);
         let buffer = self.text.buffer();
@@ -324,7 +320,6 @@ impl Inspector {
         }
         self.objects.set_selected(elements.iter().position(|e|Some(e.id.as_str())==selected).map(|n|n as u32+1).unwrap_or(0));
         self.objects.set_sensitive(!elements.is_empty());
-        self.recover.set_sensitive(elements.iter().any(|e|Some(e.id.as_str())==selected&&!lectern::canvas::on_slide(e.rect,size)));
         self.syncing.set(old);
     }
     pub fn resolve_color(&self, deck: &lectern::model::Deck) {
@@ -348,7 +343,10 @@ impl Inspector {
         });
     }
     pub fn show_design(&self,element:Option<&Element>,deck:&lectern::model::Deck){
+        self.set_presentation_font(&deck.default_font);let old=self.syncing.replace(true);self.default_code_font.set_font_desc(&gtk::pango::FontDescription::from_string(&deck.default_code_font));self.syncing.set(old);
         let resolved=element.cloned().map(|mut e|{if let Content::Text{style,..}=&mut e.content{*style=lectern::customization::resolved_text_style(deck,style);}e});self.show(resolved.as_ref());
+        let fonts_inherited=matches!(element.map(|e|&e.content),Some(Content::Text{style,..}) if (style.font_family.is_none()||(style.preset.is_some()&&!style.preset_overrides.font_family))&&style.code_font_family.is_none());
+        let old=self.syncing.replace(true);self.inherit_font.set_active(fonts_inherited);self.family.set_sensitive(!fonts_inherited);self.code_font.set_sensitive(!fonts_inherited);self.syncing.set(old);
         let (inherited,has_preset)=match element.map(|e|&e.content){Some(Content::Text{style,..})=>(style.preset.is_some()&&!style.preset_overrides.color,style.preset.is_some()),_=>(false,false)};
         let old=self.syncing.replace(true);self.paint.sync(deck,inherited,has_preset);self.syncing.set(old);
     }
@@ -383,12 +381,12 @@ impl Inspector {
             if let Ok(rgba) = gtk::gdk::RGBA::parse(&style.color) { self.color_picker.set_rgba(&rgba); }
         }
         if let Content::Text { text, style } = &element.content {
-            self.rich_panel.set_active(style.panel);self.code_font.set_font_desc(&gtk::pango::FontDescription::from_string(&style.code_font_family));
+            self.rich_panel.set_active(style.panel);self.code_font.set_font_desc(&gtk::pango::FontDescription::from_string(style.code_font_family.as_deref().unwrap_or(&self.default_code_font.font_desc().and_then(|d|d.family()).map(|f|f.to_string()).unwrap_or_else(lectern::model::default_code_font))));
             self.inline_alignment.set_selected(match style.align{lectern::model::Alignment::Left=>0,lectern::model::Alignment::Center=>1,lectern::model::Alignment::Right=>2});
             self.text_preset.set_selected(match style.preset{None=>0,Some(lectern::model::TextKind::Title)=>1,Some(lectern::model::TextKind::Heading)=>2,Some(lectern::model::TextKind::Body)=>3,Some(lectern::model::TextKind::Caption)=>4});self.reset_text_preset.set_sensitive(style.preset.is_some());
             self.text.buffer().set_text(text); self.font.set_value(style.font_size); self.color.set_text(&style.color);
             self.alignment.set_selected(match style.align { lectern::model::Alignment::Left => 0, lectern::model::Alignment::Center => 1, lectern::model::Alignment::Right => 2 });
-            self.inherit_font.set_active(style.font_family.is_none()); self.family.set_sensitive(style.font_family.is_some());
+            let inherited=style.font_family.is_none()&&style.code_font_family.is_none();self.inherit_font.set_active(inherited);self.family.set_sensitive(!inherited);self.code_font.set_sensitive(!inherited);
             let default_family = self.presentation_font.font_desc().and_then(|desc| desc.family()).map(|name| name.to_string()).unwrap_or_else(lectern::model::default_font);
             self.family.set_font_desc(&gtk::pango::FontDescription::from_string(style.font_family.as_deref().unwrap_or(&default_family)));
             if let Ok(rgba) = gtk::gdk::RGBA::parse(&style.color) { self.color_picker.set_rgba(&rgba); }
@@ -418,13 +416,13 @@ impl Inspector {
         element.rect = lectern::editor::apply_reference_fields(element.rect, self.dimensions,self.reference.get(),
             std::array::from_fn(|i| changed[i].then(|| self.rect[i].value())));
         if let Content::Text { text, style } = &mut element.content {
-            style.panel=self.rich_panel.is_active();style.code_font_family=self.code_font.font_desc().and_then(|d|d.family()).map(|f|f.to_string()).unwrap_or_else(lectern::model::default_code_font);
+            style.panel=self.rich_panel.is_active();style.code_font_family=if self.inherit_font.is_active(){None}else{self.code_font.font_desc().and_then(|d|d.family()).map(|f|f.to_string())};
             let buffer = self.text.buffer(); *text = buffer.text(&buffer.start_iter(), &buffer.end_iter(), true).to_string();
             let kind=match self.text_preset.selected(){1=>Some(lectern::model::TextKind::Title),2=>Some(lectern::model::TextKind::Heading),3=>Some(lectern::model::TextKind::Body),4=>Some(lectern::model::TextKind::Caption),_=>None};
             if kind!=style.preset || self.reset_style.replace(false){*style=lectern::customization::apply_text_preset(deck,style,kind);resync=true;}
             else {
                 let previous=lectern::customization::resolved_text_style(deck,style);let family=if self.inherit_font.is_active(){None}else{self.family.font_desc().and_then(|d|d.family()).map(|f|f.to_string())};
-                if style.preset.is_some(){style.preset_overrides.font_size|=previous.font_size!=self.font.value();style.preset_overrides.color=self.paint.intent.get().unwrap_or(style.preset_overrides.color || previous.color!=self.color.text());style.preset_overrides.font_family|=previous.font_family!=family;}
+                if style.preset.is_some(){style.preset_overrides.font_size|=previous.font_size!=self.font.value();style.preset_overrides.color=self.paint.intent.get().unwrap_or(style.preset_overrides.color || previous.color!=self.color.text());style.preset_overrides.font_family=!self.inherit_font.is_active();}
                 style.font_size=self.font.value();style.color=self.color.text().into();style.font_family=family;
                 if self.paint.intent.get()==Some(false){let resolved=lectern::customization::resolved_text_style(deck,style);style.color=resolved.color;resync=true;}
             }
@@ -476,4 +474,9 @@ fn math_choices()->(gtk::MenuButton,[gtk::Button;2]) {
     let buttons=[gtk::Button::with_label("Inline math"),gtk::Button::with_label("Display equation")];
     for b in &buttons {b.set_focus_on_click(false);choices.append(b);let weak=popover.downgrade();b.connect_clicked(move |_|{if let Some(p)=weak.upgrade(){p.popdown();}});}
     popover.set_child(Some(&choices));menu.set_popover(Some(&popover));(menu,buttons)
+}
+
+fn mono_picker()->gtk::FontDialogButton{
+ let dialog=gtk::FontDialog::new();let filter=gtk::CustomFilter::new(|object|object.downcast_ref::<gtk::pango::FontFamily>().is_none_or(|f|gtk::pango::prelude::FontFamilyExt::is_monospace(f)));dialog.set_filter(Some(&filter));
+ let button=gtk::FontDialogButton::new(Some(dialog));button.set_level(gtk::FontLevel::Family);button
 }
