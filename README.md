@@ -12,6 +12,23 @@ without relying on a cloud service.
 - Self-contained HTML and 16:9 PDF export. Presenter notes stay private to the app.
 - Editable projects stored as ordinary folders with versioned JSON data.
 
+## Development screenshots
+
+These actual app captures show the **1.1.0-dev** checkout with a disposable sample
+presentation. Version 1.1 is awaiting user testing; the current release is 1.0.1.
+
+![Lectern editor with academic slides and positioning controls](docs/screenshots/editor-1.1-light.png)
+
+Visual editing, offline mathematics, slide thumbnails and responsive position controls.
+
+![Lectern native foreground color controls](docs/screenshots/colors-1.1-light.png)
+
+Named theme colors remain bound to the palette alongside fixed custom colors.
+
+![Lectern sample presentation in dark app appearance](docs/screenshots/editor-1.1-dark.png)
+
+The same sample presentation in dark app appearance.
+
 Lectern’s application code and documentation are **100% AI-generated**, with
 human direction and testing. The app uses third-party open-source libraries,
 including GTK4, Libadwaita, WebKitGTK and KaTeX.

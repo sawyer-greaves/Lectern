@@ -4898,3 +4898,13 @@ Offline 1.1.0-dev builds are warning-free, latest v11-window-capture-build.log.
 Physical hover, actual picker/Save As/rename/cancel workflows and live appearance
 switching remain user acceptance items. No 1.1 installation, release/tag, sandbox
 change, dependency download or later-version implementation performed.
+
+Created implementation checkpoint c478bf3 on main with normal `git add` /
+`git commit -F` under the standing protected-metadata command exception. Staged
+SVG blob SHA256 exactly matched the working user bytes (65aebd94…fa3c6a74).
+README screenshot checkpoint follows separately. Reviewed PNG SHA256 values:
+- editor-1.1-light.png: 8a47fb7be6ce88bcd8eb1cbe178f7b5abe40df778934aa2c2bac78aea43a3b11
+- colors-1.1-light.png: 7c1b4b5fe8f016c697b2f7a200358b1e42b50ccd31a7b04bea95d3226c77e424
+- editor-1.1-dark.png: 248d5996ce87562e9cb9908f15252983c85d32b1fc87fdeb2bbd2658eda6222d
+Modified documentation links and `git diff --check` passed. Normal push to the
+existing origin/main is authorized and next; no release publication or install.
