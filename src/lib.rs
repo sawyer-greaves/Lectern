@@ -23,3 +23,5 @@ pub mod presenter;
 pub mod interactive;
 
 pub mod portal;
+
+pub mod canvas;

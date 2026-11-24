@@ -194,8 +194,8 @@ fn fractional_center_fields_preserve_unchanged_precision_bounds_and_resize_ancho
     let mut deck = Deck::blank(); let slide_id=deck.slides[0].id.clone(); let id=new_id();
     deck.apply(Operation::Add {slide_id:slide_id.clone(),element:Element {id:id.clone(),rect:original,content:Content::Text {text:"unchanged".into(),style:Default::default()}}}).unwrap();
     let before=deck.clone();
-    let outside=apply_fractional_fields(original,size,[Some(0.0),Some(1.0),None,None]);
-    assert_eq!(deck.apply(Operation::SetRect {slide_id,element_id:id,rect:outside}).unwrap_err(),"Cannot place object out of bounds");
+    let outside=apply_fractional_fields(original,size,[Some(-2.0),Some(1.0),None,None]);
+    assert_eq!(deck.apply(Operation::SetRect {slide_id,element_id:id,rect:outside}).unwrap_err(),"Object exceeds the pasteboard limits");
     assert_eq!(deck,before);
 }
 
@@ -265,10 +265,10 @@ fn arrow_nudges_preserve_fractional_geometry_stop_at_bounds_and_support_history(
     history.apply(&mut deck,Operation::SetRect {slide_id:slide_id.clone(),element_id:id.clone(),rect}).unwrap();
     assert!(history.undo(&mut deck));assert_eq!(deck,original);assert!(history.redo(&mut deck));
     let edge=Rect{x:0.25,y:0.25,width:1279.5,height:719.5};
-    assert_eq!(nudged_rect(edge,deck.dimensions,Left).x,0.0);
-    assert_eq!(nudged_rect(edge,deck.dimensions,Up).y,0.0);
-    assert_eq!(nudged_rect(edge,deck.dimensions,Right).x,0.5);
-    assert_eq!(nudged_rect(edge,deck.dimensions,Down).y,0.5);
+    assert_eq!(nudged_rect(edge,deck.dimensions,Left).x,-0.75);
+    assert_eq!(nudged_rect(edge,deck.dimensions,Up).y,-0.75);
+    assert_eq!(nudged_rect(edge,deck.dimensions,Right).x,1.25);
+    assert_eq!(nudged_rect(edge,deck.dimensions,Down).y,1.25);
     assert_eq!(project::decode(&serde_json::to_vec(&deck).unwrap()).unwrap(),deck);
     assert!(matches!(parse_message(r#"{"session":"check","kind":"nudge","direction":"left"}"#).unwrap().request,Request::Nudge{direction:Left}));
     assert!(parse_message(r#"{"session":"check","kind":"nudge","direction":"diagonal"}"#).is_err());
@@ -286,5 +286,5 @@ fn reference_point_coordinates_do_not_change_geometry_and_all_nine_points_positi
         let both=apply_reference_fields(r,size,p,[Some(0.5),Some(0.5),Some(300.),Some(100.)]);assert_eq!(fractional_position(both,size,p),[0.5,0.5]);
     }
     let mut d=Deck::blank();let mut e=lectern::customization::new_element(&d,false);e.rect=apply_reference_fields(r,size,P::TopLeft,[Some(0.),Some(0.),None,None]);let id=e.id.clone();let slide_id=d.slides[0].id.clone();d.apply(Operation::Add{slide_id:slide_id.clone(),element:e}).unwrap();
-    let br=apply_reference_fields(r,size,P::BottomRight,[Some(1.),Some(1.),None,None]);d.apply(Operation::SetRect{slide_id:slide_id.clone(),element_id:id.clone(),rect:br}).unwrap();let before=d.clone();assert!(d.apply(Operation::SetRect{slide_id,element_id:id,rect:apply_reference_fields(r,size,P::Center,[Some(0.),None,None,None])}).is_err());assert_eq!(d,before);
+    let br=apply_reference_fields(r,size,P::BottomRight,[Some(1.),Some(1.),None,None]);d.apply(Operation::SetRect{slide_id:slide_id.clone(),element_id:id.clone(),rect:br}).unwrap();let before=d.clone();assert!(d.apply(Operation::SetRect{slide_id,element_id:id,rect:apply_reference_fields(r,size,P::Center,[Some(-2.),None,None,None])}).is_err());assert_eq!(d,before);
 }

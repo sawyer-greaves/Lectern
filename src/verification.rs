@@ -60,6 +60,13 @@ pub(crate) async fn snapshot_after_frame(window: &adw::ApplicationWindow, filena
         window.is_visible(),window.is_mapped(),window.is_active()))
 }
 
+/// Installed diagnostics cannot use the repository's Python/X11 helper.
+pub(crate) async fn snapshot_to_path(window:&adw::ApplicationWindow,path:&std::path::Path)->Result<(),String>{
+    let name=format!("installed-{}",lectern::model::new_id());
+    snapshot_after_frame(window,&name).await?;
+    std::fs::copy(format!(".cache/screenshots/{name}.png"),path).map_err(|e|e.to_string())?;Ok(())
+}
+
 /// Launch through the real unsaved constructor and check the release workspace.
 pub fn run_startup(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<Cell<bool>>) {
     let controller=controller.clone();

@@ -2,7 +2,7 @@
 use std::{collections::{BTreeMap, HashSet}, path::{Component, Path}};
 use serde::{Deserialize, Serialize};
 
-pub const SCHEMA_VERSION: u32 = 7;
+pub const SCHEMA_VERSION: u32 = 8;
 pub const MAX_SLIDES: usize = 256;
 pub const MAX_SLIDE_NOTES_BYTES:usize=32_768;
 pub const MAX_NOTES_BYTES:usize=1_048_576;
@@ -313,10 +313,8 @@ impl Deck {
             for element in &slide.elements {
                 add_id(&element.id)?;
                 let r = element.rect;
-                if !between(r.x, 0.0, size.width as f64) || !between(r.y, 0.0, size.height as f64)
-                    || !between(r.width, 1.0, size.width as f64) || !between(r.height, 1.0, size.height as f64)
-                    || r.x + r.width > size.width as f64 || r.y + r.height > size.height as f64 {
-                    return Err("Cannot place object out of bounds".into());
+                if !crate::canvas::valid_rect(r,size) {
+                    return Err("Object exceeds the pasteboard limits".into());
                 }
                 match &element.content {
                     Content::Text { text: content, style } => {

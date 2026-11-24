@@ -4,6 +4,12 @@ use lectern::model::{Content, Dimensions, Element, Rect};
 
 #[derive(Clone)]
 pub struct Inspector {
+    pub snapping:gtk::CheckButton,
+    pub overview:gtk::ToggleButton,
+    pub objects:gtk::DropDown,
+    pub object_ids:Rc<RefCell<Vec<String>>>,
+    object_labels:Rc<RefCell<Vec<String>>>,
+    pub recover:gtk::Button,
     pub reference:Rc<Cell<lectern::editor::ReferencePoint>>,
     pub reference_buttons:[gtk::ToggleButton;9],
     current_rect:Rc<Cell<Option<Rect>>>,
@@ -117,7 +123,12 @@ impl Inspector {
             button.connect_clicked(move |_| { if let Some(menu) = menu.upgrade() { menu.popdown(); } });
         }
         root.append(&chooser);root.append(&macros);root.append(&sections);
+        let canvas_title=gtk::Label::new(Some("Canvas"));canvas_title.set_xalign(0.0);canvas_title.add_css_class("heading");root.append(&canvas_title);
+        let snapping=gtk::CheckButton::with_label("Snap to objects and slide");snapping.set_tooltip_text(Some("Align the chosen reference point while dragging. Hold Alt to bypass; numeric edits and arrow nudges stay exact."));root.append(&snapping);
+        let overview=gtk::ToggleButton::with_label("Show all objects");overview.set_tooltip_text(Some("Show the pasteboard one slide beyond each edge. Turn off to fit the slide. This does not move objects."));root.append(&overview);
         let edit_title = gtk::Label::new(Some("Edit")); edit_title.set_xalign(0.0); edit_title.add_css_class("heading"); root.append(&edit_title);root.append(&section);
+        let objects=gtk::DropDown::from_strings(&[]);objects.set_tooltip_text(Some("Select any object on this slide, including objects outside the paper"));objects.update_property(&[gtk::accessible::Property::Label("Objects on this slide")]);root.append(&objects);
+        let recover=gtk::Button::with_label("Bring onto slide");recover.set_tooltip_text(Some("Move the selected object onto the paper; shrink proportionally only if larger than the slide"));root.append(&recover);
         let selection = gtk::Box::new(gtk::Orientation::Vertical, 0); selection.add_css_class("card");
         let label = gtk::Label::new(Some("Select an object on the slide"));
         label.set_wrap(true); label.set_xalign(0.0); label.add_css_class("heading");
@@ -136,10 +147,10 @@ impl Inspector {
         let rect = std::array::from_fn(|index| {
             let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
             let label = gtk::Label::new(Some(["X", "Y", "Width", "Height"][index])); label.set_hexpand(true); label.set_xalign(0.0);
-            let input = if index < 2 { gtk::SpinButton::with_range(0.0, 1.0, 0.01) }
-                else { gtk::SpinButton::with_range(1.0, 16384.0, 1.0) };
+            let input = if index < 2 { gtk::SpinButton::with_range(-1.0, 2.0, 0.01) }
+                else { gtk::SpinButton::with_range(1.0, 2.0*if index==2 {dimensions.width as f64}else{dimensions.height as f64}, 1.0) };
             input.set_digits(if index < 2 { 5 } else { 3 }); input.set_width_chars(8);
-            input.set_tooltip_text(Some(if index < 2 { "Selected reference point as a fraction of the slide: 0.5 is halfway. The whole object must remain on-slide." }
+            input.set_tooltip_text(Some(if index < 2 { "Selected reference point as a fraction of the slide: 0.5 is halfway. Off-slide positions are allowed within the bounded pasteboard." }
                 else { "Size in slide units; independent of the position anchor" }));
             row.append(&label); row.append(&input); fields.append(&row); input
         });
@@ -198,7 +209,7 @@ impl Inspector {
         let paint = crate::color_control::ColorControl::new("Color");
         let color = paint.entry.clone(); let color_picker = paint.picker.clone();
         appearance.append(&paint.root);
-        let error=gtk::Label::new(None);error.set_wrap(true);error.set_xalign(0.0);error.add_css_class("error");error.set_visible(false);let position=position_error.downgrade();error.connect_label_notify(move|label|{let message=label.label();let bounds=message.as_str()=="Cannot place object out of bounds";label.set_visible(!message.is_empty()&&!bounds);if let Some(position)=position.upgrade(){position.set_label(if bounds{message.as_str()}else{""});position.set_visible(bounds);}});fields.append(&error);
+        let error=gtk::Label::new(None);error.set_wrap(true);error.set_xalign(0.0);error.add_css_class("error");error.set_visible(false);let position=position_error.downgrade();error.connect_label_notify(move|label|{let message=label.label();let bounds=message.as_str()=="Object exceeds the pasteboard limits";label.set_visible(!message.is_empty()&&!bounds);if let Some(position)=position.upgrade(){position.set_label(if bounds{message.as_str()}else{""});position.set_visible(bounds);}});fields.append(&error);
         let arrange = gtk::Label::new(Some("Arrange")); arrange.set_xalign(0.0); arrange.add_css_class("heading"); fields.append(&arrange);
         let layers = ["Backward", "Forward", "To Back", "To Front"].map(gtk::Button::with_label);
         for (button, hint) in layers.iter().zip(["Move back one object", "Move forward one object", "Send behind all objects", "Bring ahead of all objects"]) {
@@ -224,7 +235,7 @@ impl Inspector {
         let finish_inline=gtk::Button::from_icon_name("object-select-symbolic");finish_inline.set_tooltip_text(Some("Finish editing · Ctrl+Enter"));finish_inline.update_property(&[gtk::accessible::Property::Label("Finish editing")]);finish_inline.set_focus_on_click(false);actions.append(&finish_inline);
         let cancel_inline=gtk::Button::from_icon_name("process-stop-symbolic");cancel_inline.set_tooltip_text(Some("Cancel editing · Escape"));cancel_inline.update_property(&[gtk::accessible::Property::Label("Cancel editing")]);cancel_inline.set_focus_on_click(false);actions.append(&cancel_inline);
         fields.set_visible(false);
-        Self { inline_tools,inline_format,inline_alignment,finish_inline,cancel_inline,rich_panel,code_font, paint, preview_video, position_error,reference:Rc::new(Cell::new(Default::default())),reference_buttons,current_rect:Rc::new(Cell::new(None)),source_details,add_html,interact_html,text_preset,reset_text_preset,reset_style:Rc::new(Cell::new(false)),add_video, video_fields, video_loop, video_muted, video_hint, alignment, dimensions, rect_values: Rc::new(Cell::new([0.0;4])), rect_display: Rc::new(RefCell::new(Default::default())), palette, template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
+        Self { snapping,overview,objects,object_ids:Rc::new(RefCell::new(Vec::new())),object_labels:Rc::new(RefCell::new(Vec::new())),recover,inline_tools,inline_format,inline_alignment,finish_inline,cancel_inline,rich_panel,code_font, paint, preview_video, position_error,reference:Rc::new(Cell::new(Default::default())),reference_buttons,current_rect:Rc::new(Cell::new(None)),source_details,add_html,interact_html,text_preset,reset_text_preset,reset_style:Rc::new(Cell::new(false)),add_video, video_fields, video_loop, video_muted, video_hint, alignment, dimensions, rect_values: Rc::new(Cell::new([0.0;4])), rect_display: Rc::new(RefCell::new(Default::default())), palette, template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
     }
     pub fn connect_commits(&self, commit: impl Fn() + 'static) {
         let commit: Rc<dyn Fn()> = Rc::new(commit);
@@ -296,6 +307,23 @@ impl Inspector {
             adw::glib::Propagation::Stop
         });
         self.text.add_controller(keys);
+    }
+    pub fn sync_objects(&self,elements:&[Element],selected:Option<&str>,size:Dimensions){
+        let old=self.syncing.replace(true);
+        let mut labels:Vec<String>=elements.iter().enumerate().map(|(i,e)|{
+            let name=match &e.content{Content::Text{text,..}=>text.lines().next().unwrap_or("Rich text").chars().take(28).collect::<String>(),Content::Math{..}=>"Equation".into(),Content::Figure{..}=>"Figure".into(),Content::Video{..}=>"Video".into(),Content::InteractiveHtml{..}=>"Interactive HTML".into(),Content::Diagram{..}=>"Diagram".into()};
+            format!("{} · {}{}",i+1,name,if lectern::canvas::on_slide(e.rect,size){""}else{" · off-slide"})
+        }).collect();
+        labels.insert(0,"Select an object".into());
+        let ids:Vec<String>=std::iter::once(String::new()).chain(elements.iter().map(|e|e.id.clone())).collect();
+        if *self.object_labels.borrow()!=labels||*self.object_ids.borrow()!=ids{
+            let names:Vec<&str>=labels.iter().map(String::as_str).collect();self.objects.set_model(Some(&gtk::StringList::new(&names)));
+            *self.object_labels.borrow_mut()=labels;*self.object_ids.borrow_mut()=ids;
+        }
+        self.objects.set_selected(elements.iter().position(|e|Some(e.id.as_str())==selected).map(|n|n as u32+1).unwrap_or(0));
+        self.objects.set_sensitive(!elements.is_empty());
+        self.recover.set_sensitive(elements.iter().any(|e|Some(e.id.as_str())==selected&&!lectern::canvas::on_slide(e.rect,size)));
+        self.syncing.set(old);
     }
     pub fn resolve_color(&self, deck: &lectern::model::Deck) {
         if self.pending.get() { return; }

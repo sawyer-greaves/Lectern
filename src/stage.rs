@@ -33,7 +33,7 @@ fn route(uri: &str, count: usize) -> Option<Route<'_>> {
     }
     let mime = match path {
         "stage/stage.css" | "vendor/katex/katex.min.css" => "text/css",
-        "stage/stage.js" | "stage/math.js" | "stage/inline-editor.js" | "vendor/katex/katex.min.js" => "application/javascript",
+        "stage/stage.js" | "stage/geometry.js" | "stage/math.js" | "stage/inline-editor.js" | "vendor/katex/katex.min.js" => "application/javascript",
         _ => {
             let name = path.strip_prefix("vendor/katex/fonts/KaTeX_")?;
             if name.contains("..") || !name.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)) {
@@ -77,8 +77,13 @@ fn respond(request: &webkit6::URISchemeRequest, deck: &Deck, session: &str, figu
     }
 }
 
+#[derive(Clone,Copy,PartialEq,serde::Serialize)]
+pub struct CanvasOptions {pub active:bool,pub overview:bool,pub snapping:bool,pub reference:usize}
+impl Default for CanvasOptions {fn default()->Self{Self{active:false,overview:false,snapping:false,reference:4}}}
+
 #[derive(Clone)]
 pub struct Stage {
+    pub canvas:Rc<Cell<CanvasOptions>>,
     pub figures: Rc<RefCell<lectern::figures::Views>>,
     pub media_sources:Rc<RefCell<BTreeMap<String,PathBuf>>>,
     pub previewing:Rc<Cell<bool>>,
@@ -195,7 +200,7 @@ impl Stage {
         view.connect_resource_load_started(move |_, _, request| {
             if let Some(uri) = request.uri() { observed.borrow_mut().insert(uri.to_string()); }
         });
-        let stage = Self { figures, media_sources, previewing:Rc::new(Cell::new(false)), view, editing: Rc::new(Cell::new(false)), selection: Rc::new(RefCell::new(None)),
+        let stage = Self { canvas:Rc::new(Cell::new(CanvasOptions::default())),figures, media_sources, previewing:Rc::new(Cell::new(false)), view, editing: Rc::new(Cell::new(false)), selection: Rc::new(RefCell::new(None)),
             enabled: Rc::new(Cell::new(false)), session, handler: Rc::new(RefCell::new(None)), selected, ready, navigating: Rc::new(Cell::new(false)), failed, epoch: Rc::new(Cell::new(0)), requests, status: status.clone(), deck };
         let weak_view = stage.view.downgrade();
         let session = stage.session.clone();
@@ -214,12 +219,14 @@ impl Stage {
         let failed = stage.failed.clone();
         let epoch = stage.epoch.clone();
         let selection = stage.selection.clone();
+        let canvas=stage.canvas.clone();
         let enabled = stage.enabled.clone();
         let session = stage.session.clone();
         stage.view.connect_load_changed(move |view, event| {
             if event != webkit6::LoadEvent::Finished { return; }
             sync_appearance(view);
             let enabled = enabled.clone();
+            let canvas=canvas.clone();
             let selection = selection.clone();
             let status = status.clone();
             let ready = ready.clone();
@@ -241,7 +248,8 @@ impl Stage {
                         Ok(value) if value.to_boolean() => {
                             ready.set(true); navigating.set(false); status.set_label("Ready");
                             let id = serde_json::to_string(&*selection.borrow()).unwrap();
-                            view.evaluate_javascript(&format!("window.editorSelect({id}); window.editorEnabled = {}", enabled.get()), None, None, gio::Cancellable::NONE, |_| {});
+                            let options=serde_json::to_string(&canvas.get()).unwrap();
+                            view.evaluate_javascript(&format!("window.setCanvasOptions({options});window.editorSelect({id}); window.editorEnabled = {}", enabled.get()), None, None, gio::Cancellable::NONE, |_| {});
                         }
                         other => {
                             failed.set(true);
@@ -272,6 +280,14 @@ impl Stage {
         stage
     }
 
+    pub fn configure_canvas(&self,options:CanvasOptions){
+        if self.canvas.replace(options)==options{return;}
+        let options=serde_json::to_string(&options).unwrap();
+        self.view.evaluate_javascript(&format!("window.setCanvasOptions?.({options})"),None,None,gio::Cancellable::NONE,|_|{});
+    }
+    pub fn reveal_off_slide(&self,rect:lectern::model::Rect){
+        if !lectern::canvas::on_slide(rect,self.deck.borrow().dimensions){let mut options=self.canvas.get();options.overview=true;self.configure_canvas(options);}
+    }
     pub fn nudge_selection(&self, direction: lectern::editor::NudgeDirection) {
         if !self.enabled.get() || !self.is_ready() || self.selection.borrow().is_none() { return; }
         let callback = self.handler.borrow().clone();
@@ -418,7 +434,8 @@ impl Stage {
         let height = self.view.height() as f32;
         let dimensions = self.deck.borrow().dimensions;
         // Keep this crop identical to fitSlide in assets/stage/stage.js.
-        let scale = ((width - 48.0) / dimensions.width as f32).min((height - 64.0) / dimensions.height as f32).max(0.01);
+        let factor=if self.canvas.get().overview {3.0}else{1.0};
+        let scale = ((width - 48.0) / (dimensions.width as f32*factor)).min((height - 64.0) / (dimensions.height as f32*factor)).max(0.01);
         let paper_width = dimensions.width as f32 * scale;
         let paper_height = dimensions.height as f32 * scale;
         gtk::graphene::Rect::new((width + 28.0 - paper_width) / 2.0,

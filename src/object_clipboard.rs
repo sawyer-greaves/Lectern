@@ -120,13 +120,12 @@ impl ObjectCopy {
             }
         }
         let size = deck.dimensions;
-        if element.rect.width>size.width as f64 || element.rect.height>size.height as f64 {
-            return Err("The object is larger than the target slide.".into());
+        if element.rect.width>2.0*size.width as f64 || element.rect.height>2.0*size.height as f64 {
+            return Err("The object is larger than the target pasteboard allows.".into());
         }
-        let offset = 24.0*f64::from(serial.max(1));
-        let shifted = |position:f64, extent:f64| if extent>0.0 { (position+offset) % extent } else { 0.0 };
-        element.rect.x = shifted(element.rect.x,size.width as f64-element.rect.width);
-        element.rect.y = shifted(element.rect.y,size.height as f64-element.rect.height);
+        let offset = 24.0*f64::from((serial.max(1)-1)%10+1);
+        element.rect.x+=offset;element.rect.y+=offset;
+        element.rect=crate::canvas::clamp_position(element.rect,size);
         let mut assets = Vec::new();
         if let Content::Text { style, .. } = &mut element.content {
             if style.font_family.is_none() && self.default_font != deck.default_font { style.font_family = Some(self.default_font.clone()); }

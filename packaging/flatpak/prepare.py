@@ -71,7 +71,7 @@ def prepare():
     metadata = source / f"packaging/flatpak/{APP_ID}.metainfo.xml"
     text = metadata.read_text()
     version = tomllib.loads((source / "Cargo.toml").read_text())["package"]["version"]
-    metadata.write_text(re.sub(r'<release version="[^"]+"', f'<release version="{version}"', text))
+    metadata.write_text(re.sub(r'<release version="[^"]+"', f'<release version="{version}"', text, count=1))
 
     # Reuse only cached crates in the existing rootless, offline build container.
     # cargo vendor reads dependency sources; it executes no crate build scripts.

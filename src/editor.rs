@@ -73,16 +73,17 @@ pub enum Request {
 #[serde(rename_all = "snake_case")]
 pub enum NudgeDirection { Left, Right, Up, Down }
 
-/// One slide unit, stopping at the paper edge without changing object size.
+/// One slide unit, stopping at the pasteboard edge without changing object size.
 pub fn nudged_rect(mut rect: crate::model::Rect, dimensions: crate::model::Dimensions, direction: NudgeDirection) -> crate::model::Rect {
     match direction {
-        NudgeDirection::Left => rect.x = (rect.x - 1.0).max(0.0),
-        NudgeDirection::Right => rect.x = (rect.x + 1.0).min(f64::from(dimensions.width) - rect.width),
-        NudgeDirection::Up => rect.y = (rect.y - 1.0).max(0.0),
-        NudgeDirection::Down => rect.y = (rect.y + 1.0).min(f64::from(dimensions.height) - rect.height),
+        NudgeDirection::Left => rect.x -= 1.0,
+        NudgeDirection::Right => rect.x += 1.0,
+        NudgeDirection::Up => rect.y -= 1.0,
+        NudgeDirection::Down => rect.y += 1.0,
     }
-    rect
+    crate::canvas::clamp_position(rect,dimensions)
 }
+
 pub fn parse_message(value: &str) -> Result<Message, String> {
     if value.len() > 650_000 { return Err("Editor message is too large.".into()); }
     let invalid = || "Invalid editor request.".to_string();

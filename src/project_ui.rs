@@ -265,12 +265,29 @@ impl ProjectWindow {
         workspace.stage.set_handler(move |request| {
             if let Some(this) = weak.upgrade() { this.editor_request(request); }
         });
+        let stage=workspace.stage.clone();let guard=workspace.inspector.syncing.clone();let weak=Rc::downgrade(self);
+        workspace.inspector.snapping.connect_toggled(move|button|{if guard.get(){return;}let mut options=stage.canvas.get();options.snapping=button.is_active();stage.configure_canvas(options);if let Some(this)=weak.upgrade(){this.refresh();}});
+        let stage=workspace.stage.clone();let guard=workspace.inspector.syncing.clone();
+        workspace.inspector.overview.connect_toggled(move|button|{if guard.get(){return;}let mut options=stage.canvas.get();options.overview=button.is_active();stage.configure_canvas(options);});
+        let weak=Rc::downgrade(self);let guard=workspace.inspector.syncing.clone();let ids=workspace.inspector.object_ids.clone();
+        workspace.inspector.objects.connect_selected_notify(move|choice|{
+            if guard.get(){return;}let Some(this)=weak.upgrade()else{return;};
+            let id=ids.borrow().get(choice.selected() as usize).cloned().filter(|id|!id.is_empty());
+            this.commit_inspector(false);if this.workspace.borrow().inspector.pending.get(){this.refresh();return;}
+            this.editor_request(lectern::editor::Request::Select{id:id.clone()});
+            let stage=this.workspace.borrow().stage.clone();stage.select_object(id);
+            if let Some((_,e))=this.selected(){stage.reveal_off_slide(e.rect);}this.refresh();
+        });
+        let weak=Rc::downgrade(self);workspace.inspector.recover.connect_clicked(move|_|{
+            let Some(this)=weak.upgrade()else{return;};this.commit_inspector(false);if this.workspace.borrow().inspector.pending.get(){return;}
+            if let Some((slide_id,e))=this.selected(){let rect=lectern::canvas::bring_onto_slide(e.rect,this.deck.borrow().dimensions);this.apply_edit(Operation::SetRect{slide_id,element_id:e.id,rect});}
+        });
         for(button,marker)in &workspace.inspector.inline_format {
             let stage=workspace.stage.clone();let marker=marker.clone();button.connect_clicked(move |_|{stage.view.grab_focus();let marker=serde_json::to_string(&marker).unwrap();stage.view.evaluate_javascript(&format!("window.activeTextEditor?.format({marker})"),None,None,gio::Cancellable::NONE, |_|{});});
         }
         let stage=workspace.stage.clone();let syncing=workspace.inspector.syncing.clone();workspace.inspector.inline_alignment.connect_selected_notify(move |choice|{if syncing.get()||!stage.editing.get(){return;}let align=["left","center","right"][choice.selected().min(2) as usize];stage.view.evaluate_javascript(&format!("window.setTextAlignment?.('{align}')"),None,None,gio::Cancellable::NONE, |_|{});});
         for(button,command)in[(&workspace.inspector.finish_inline,"window.finishTextEditing?.()"),(&workspace.inspector.cancel_inline,"window.cancelTextEditing?.()")] {let stage=workspace.stage.clone();button.connect_clicked(move |_|{stage.view.evaluate_javascript(command,None,None,gio::Cancellable::NONE, |_|{});});}
-        for(i,button)in workspace.inspector.reference_buttons.iter().enumerate(){let weak=Rc::downgrade(self);button.connect_clicked(move |_|{let Some(this)=weak.upgrade()else{return;};let inspector=this.workspace.borrow().inspector.clone();let old=inspector.reference.get();this.commit_inspector(false);if inspector.pending.get(){for(j,b)in inspector.reference_buttons.iter().enumerate(){b.set_active(j==old.index());}return;}inspector.set_reference(lectern::editor::ReferencePoint::ALL[i]);});}
+        for(i,button)in workspace.inspector.reference_buttons.iter().enumerate(){let weak=Rc::downgrade(self);button.connect_clicked(move |_|{let Some(this)=weak.upgrade()else{return;};let inspector=this.workspace.borrow().inspector.clone();let old=inspector.reference.get();this.commit_inspector(false);if inspector.pending.get(){for(j,b)in inspector.reference_buttons.iter().enumerate(){b.set_active(j==old.index());}return;}inspector.set_reference(lectern::editor::ReferencePoint::ALL[i]);this.refresh();});}
         for (button, equation) in [(workspace.inspector.add.clone(), false), (workspace.inspector.add_equation.clone(), true)] {
             let weak = Rc::downgrade(self);
             button.connect_clicked(move |_| {
@@ -773,6 +790,7 @@ impl ProjectWindow {
         self.dirty.set(*self.deck.borrow() != *self.saved.borrow());
         let selected = self.selected();
         let workspace = self.workspace.borrow();
+        if let Some((_,e))=&selected{workspace.stage.reveal_off_slide(e.rect);}
         if sync_inspector { workspace.inspector.show_design(selected.as_ref().map(|(_, element)| element),&self.deck.borrow()); }
         if selected.is_none() { workspace.stage.selection.borrow_mut().take(); }
         workspace.prepared.set(false);
@@ -868,10 +886,14 @@ impl ProjectWindow {
         workspace.move_up.set_sensitive(!editing && !self.busy.get() && workspace.prepared.get() && workspace.stage.index() > 0);
         workspace.move_down.set_sensitive(!editing && !self.busy.get() && workspace.prepared.get() && workspace.stage.index()+1 < self.deck.borrow().slides.len());
         workspace.stage.set_editing_enabled(!self.busy.get() && workspace.prepared.get());
+        let mut options=workspace.stage.canvas.get();options.active=true;options.reference=workspace.inspector.reference.get().index();workspace.stage.configure_canvas(options);
+        let old=workspace.inspector.syncing.replace(true);workspace.inspector.snapping.set_active(options.snapping);workspace.inspector.overview.set_active(options.overview);workspace.inspector.syncing.set(old);
+
 
         self.keys.borrow().set_propagation_phase(if self.busy.get() { gtk::PropagationPhase::None } else { gtk::PropagationPhase::Capture });
         let data = self.deck.borrow();
         let elements = &data.slides[workspace.stage.index()].elements;
+        workspace.inspector.sync_objects(elements,workspace.stage.selection.borrow().as_deref(),data.dimensions);
         let position = workspace.stage.selection.borrow().as_ref().and_then(|id| elements.iter().position(|element| &element.id == id));
         for (direction, button) in workspace.inspector.layers.iter().enumerate() {
             let movable = position.is_some_and(|index| if direction==0 || direction==2 { index>0 } else { index+1<elements.len() });

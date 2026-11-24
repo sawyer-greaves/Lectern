@@ -5,12 +5,18 @@ window.afterPaint = () => Promise.race([
   new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   new Promise(resolve => setTimeout(resolve, 200))
 ]);
+let canvasOptions={active:false,overview:false,snapping:false,reference:4};
+let snapGuides=[];
 const fitSlide = () => {
-  const scale = Math.max(0.01, Math.min((innerWidth - 48) / slide.offsetWidth, (innerHeight - 64) / slide.offsetHeight));
-  // Reserve 28px for the left ruler and 10px clear space on each side.
+  const {scale}=LecternGeometry.viewport(innerWidth,innerHeight,slide.offsetWidth,slide.offsetHeight,canvasOptions.overview);
   slide.style.left = `${(innerWidth + 28) / 2}px`;
   slide.style.transform = `translate(-50%, -50%) scale(${scale})`;
   window.updateLayoutAids?.();
+};
+window.setCanvasOptions=options=>{
+  canvasOptions=options;
+  document.body.classList.toggle('canvas-workspace',options.active);
+  snapGuides=[];fitSlide();
 };
 new ResizeObserver(fitSlide).observe(document.documentElement);
 fitSlide();
@@ -102,9 +108,8 @@ window.updateLayoutAids = () => {
       const x = paper.left + fraction * paper.width, y = paper.top + fraction * paper.height;
       rulers.append(aidNode('line', axis === 'x' ? {x1: x, x2: x, y1: paper.top - 4, y2: paper.top - 4 - depth}
         : {y1: y, y2: y, x1: paper.left - 4, x2: paper.left - 4 - depth}));
-      if (major) rulers.append(aidNode('text', axis === 'x'
-        ? {x, y: paper.top - 15, 'text-anchor': fraction === 0 ? 'start' : fraction === 1 ? 'end' : 'middle'}
-        : {x: paper.left - 14, y: y + (fraction === 0 ? 9 : fraction === 1 ? -2 : 3), 'text-anchor': 'middle'}, String(fraction)));
+      if (major) rulers.append(aidNode('text', {...LecternGeometry.rulerLabel(axis,fraction,paper),
+        'data-axis':axis,'data-fraction':fraction},String(fraction)));
     }
   }
   const guides = aidNode('g', {class: 'selection-guides'});
@@ -117,7 +122,17 @@ window.updateLayoutAids = () => {
     for (const [i, y] of [box.top, centerY, box.bottom].entries()) guides.append(aidNode('line',
       {class: i === 1 ? 'center-guide' : 'edge-guide', y1: y, y2: y, x1: paper.left - 28, x2: i === 1 ? centerX : box.left}));
   }
-  aids.replaceChildren(rulers, guides);
+  const snaps=aidNode('g',{class:'snap-guides'});
+  const scale=paper.width/slide.offsetWidth;
+  for(const {axis,value} of snapGuides){const coordinate=(axis?paper.top:paper.left)+value*scale;
+    snaps.append(aidNode('line',axis?{x1:0,x2:innerWidth,y1:coordinate,y2:coordinate}:{y1:0,y2:innerHeight,x1:coordinate,x2:coordinate}));}
+  // Keep off-slide selection and snap projections out of both label bands.
+  const defs=aidNode('defs',{}),mask=aidNode('mask',{id:'ruler-label-clearance',maskUnits:'userSpaceOnUse',x:0,y:0,width:innerWidth,height:innerHeight});
+  mask.append(aidNode('rect',{x:0,y:0,width:innerWidth,height:innerHeight,fill:'white'}),
+    aidNode('rect',{x:paper.left-6,y:paper.top-28,width:paper.width+12,height:15,fill:'black'}),
+    aidNode('rect',{x:paper.left-40,y:paper.top-7,width:27,height:paper.height+14,fill:'black'}));
+  defs.append(mask);for(const group of [guides,snaps])group.setAttribute('mask','url(#ruler-label-clearance)');
+  aids.replaceChildren(defs,rulers, guides, snaps);
 };
 window.updateLayoutAids();
 const addHandles = () => {
@@ -215,24 +230,16 @@ slide.addEventListener('pointermove', event => {
   if (!gesture.moved && Math.hypot(event.clientX - x, event.clientY - y) < 3) return;
   gesture.moved = true;
   const dx = (event.clientX - x) / scale, dy = (event.clientY - y) / scale;
-  const next = [...rect];
-  if (resize) {
-    if (event.shiftKey || gesture.figure) {
-      // Use the gesture's starting ratio; constrain a single scale at both edges.
-      const change = Math.abs(dx / rect[2]) >= Math.abs(dy / rect[3]) ? dx / rect[2] : dy / rect[3];
-      const maximum = Math.min((slide.offsetWidth - rect[0]) / rect[2], (slide.offsetHeight - rect[1]) / rect[3]);
-      const minimum = Math.max(1 / rect[2], 1 / rect[3]);
-      const factor = Math.max(minimum, Math.min(maximum, 1 + change));
-      // Clamp rounding at the bounds as well, keeping Rust validation exact.
-      next[2] = Math.max(1, Math.min(slide.offsetWidth - rect[0], rect[2] * factor));
-      next[3] = Math.max(1, Math.min(slide.offsetHeight - rect[1], rect[3] * factor));
-    } else {
-      next[2] = Math.max(1, Math.min(slide.offsetWidth - rect[0], rect[2] + dx));
-      next[3] = Math.max(1, Math.min(slide.offsetHeight - rect[1], rect[3] + dy));
+  let next;
+  snapGuides=[];
+  if(resize)next=LecternGeometry.resize(rect,dx,dy,slide.offsetWidth,slide.offsetHeight,event.shiftKey||gesture.figure);
+  else {
+    next=LecternGeometry.move(rect,dx,dy,slide.offsetWidth,slide.offsetHeight);
+    if(canvasOptions.snapping&&!event.altKey){
+      const others=[...slide.querySelectorAll('.element')].filter(e=>e!==element).map(rectangle);
+      const snapped=LecternGeometry.snap(next,others,slide.offsetWidth,slide.offsetHeight,canvasOptions.reference,6/scale);
+      next=snapped.rect;snapGuides=snapped.guides;
     }
-  } else {
-    next[0] = Math.max(0, Math.min(slide.offsetWidth - rect[2], rect[0] + dx));
-    next[1] = Math.max(0, Math.min(slide.offsetHeight - rect[3], rect[1] + dy));
   }
   place(element, next);
 });
@@ -240,10 +247,11 @@ const finishGesture = cancel => {
   if (!gesture) return;
   const {element, rect: before, pointer} = gesture;
   const after = rectangle(element);
-  gesture = null;
+  gesture = null;snapGuides=[];
   document.body.classList.remove('dragging');
   if (element.hasPointerCapture(pointer)) element.releasePointerCapture(pointer);
   if (cancel) { place(element, before); return; }
+  window.updateLayoutAids();
   if (after.some((value, i) => value !== before[i])) {
     const [x, y, width, height] = after;
     send({kind: 'rect', id: element.dataset.id, rect: {x, y, width, height}});
@@ -262,6 +270,7 @@ window.editorPreview = (id, source, html) => {
 
 };
 document.addEventListener('pointerdown', event => {
+  if(window.editorEnabled&&!editing&&!playing&&!event.target.closest('.slide'))select(null);
   if (editing && !event.target.closest('.direct-editor')) {
     event.preventDefault(); event.stopPropagation(); closeText(true);
   }

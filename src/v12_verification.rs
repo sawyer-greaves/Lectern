@@ -13,6 +13,7 @@ async fn js(c:&ProjectWindow,source:&str)->Result<(),String>{
 fn collect<T:IsA<gtk::Widget>+glib::object::ObjectType>(widget:&gtk::Widget,output:&mut Vec<T>){if let Ok(w)=widget.clone().downcast::<T>(){output.push(w);}let mut child=widget.first_child();while let Some(w)=child{collect(&w,output);child=w.next_sibling();}}
 // Capture only this exact disposable app window, never the desktop.
 async fn capture(c:&ProjectWindow,path:&std::path::Path)->Result<(),String>{
+ if std::env::var_os("FLATPAK_ID").is_some(){return crate::verification::snapshot_to_path(&c.window,path).await;}
  let args=[std::process::id().to_string(),"screenshot".into(),"0".into(),"0".into(),c.window.width().to_string(),c.window.height().to_string(),c.window.title().unwrap_or_default().to_string(),path.to_string_lossy().into_owned()];
  let shot=adw::gio::spawn_blocking(move||std::process::Command::new("python3").arg("dev/test-editor-input.py").args(args).output()).await.map_err(|_|"Capture helper panicked")?.map_err(|e|e.to_string())?;
  if !shot.status.success(){return Err(String::from_utf8_lossy(&shot.stderr).into());}Ok(())

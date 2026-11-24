@@ -18,6 +18,7 @@ mod inspector;
 mod color_control;
 mod v11_verification;
 mod v12_verification;
+mod v13_verification;
 mod template_ui;
 mod project_ui;
 mod workspace;
@@ -83,7 +84,8 @@ fn main() -> adw::glib::ExitCode {
             lectern::project::load(std::path::Path::new(&path)).expect("Load verification project")).or_else(||std::env::var_os("LECTERN_VERIFY_PRESENTER").map(|_|presenter_verification::fixture())).or_else(||std::env::var_os("LECTERN_VERIFY_CUSTOMIZATION").map(|_|template_ui::customization_fixture()));
         let controller = project_ui::ProjectWindow::new(app, initial);
         if verify {
-            if std::env::var_os("LECTERN_VERIFY_1_2").is_some(){v12_verification::run(&controller,check_result.clone());}
+            if std::env::var_os("LECTERN_VERIFY_1_3").is_some(){v13_verification::run(&controller,check_result.clone());}
+            else if std::env::var_os("LECTERN_VERIFY_1_2").is_some(){v12_verification::run(&controller,check_result.clone());}
             else if std::env::var_os("LECTERN_VERIFY_1_1").is_some(){v11_verification::run(&controller,check_result.clone());}
             else if std::env::var_os("LECTERN_VERIFY_STARTUP").is_some(){verification::run_startup(&controller,check_result.clone());}
             else if std::env::var_os("LECTERN_VERIFY_FINAL_POLISH").is_some(){polish_verification::run(&controller,check_result.clone());}
