@@ -8,9 +8,10 @@ fn name(slide:&Slide,id:&str)->String{
     let kind=match &e.content{Content::Text{text,..}=>text.lines().find(|s|!s.is_empty()).unwrap_or("Rich text"),Content::Math{..}=>"Equation",Content::Diagram{..}=>"Diagram",Content::Figure{..}=>"Figure",Content::Video{..}=>"Video / GIF",Content::InteractiveHtml{..}=>"Interactive HTML"};
     format!("Object {} · {}",i+1,kind.chars().take(48).collect::<String>())
 }
-fn chooser(list:&gtk::Box,draft:&Draft,slide:&Rc<Slide>,step:Option<usize>)->gtk::Box{
+fn chooser(list:&gtk::Box,draft:&Draft,slide:&Rc<Slide>,step:Option<usize>)->Option<gtk::Box>{
     let row=gtk::Box::new(gtk::Orientation::Horizontal,6);
     let ids:Vec<_>=slide.elements.iter().filter(|e|!draft.borrow().iter().any(|s|s.objects.iter().any(|r|r.object_id==e.id))).map(|e|e.id.clone()).collect();
+    if ids.is_empty(){return None;}
     let labels:Vec<_>=ids.iter().map(|id|name(slide,id)).collect();
     let choice=gtk::DropDown::from_strings(&labels.iter().map(String::as_str).collect::<Vec<_>>());choice.set_hexpand(true);
     let factory=gtk::SignalListItemFactory::new();
@@ -25,7 +26,7 @@ fn chooser(list:&gtk::Box,draft:&Draft,slide:&Rc<Slide>,step:Option<usize>)->gtk
         {let mut data=draft.borrow_mut();let object=RevealObject{object_id:id.clone(),play:false};
         if let Some(index)=step{data[index].objects.push(object);}else{data.push(RevealStep{objects:vec![object]});}}
         if let Some(list)=weak.upgrade(){rows(&list,draft.clone(),slide.clone());}
-    });row
+    });Some(row)
 }
 fn rows(list:&gtk::Box,draft:Draft,slide:Rc<Slide>){
     while let Some(child)=list.first_child(){list.remove(&child);}
@@ -58,9 +59,11 @@ fn rows(list:&gtk::Box,draft:Draft,slide:Rc<Slide>){
                 if let Some(list)=weak.upgrade(){rows(&list,draft.clone(),slide.clone());}
             });row.append(&remove);group.append(&row);
         }
-        group.append(&chooser(list,&draft,&slide,Some(index)));list.append(&group);list.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        if let Some(chooser)=chooser(list,&draft,&slide,Some(index)){group.append(&chooser);}list.append(&group);list.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
     }
-    list.append(&chooser(list,&draft,&slide,None));
+    if let Some(chooser)=chooser(list,&draft,&slide,None){list.append(&chooser);}else{
+        let complete=gtk::Label::new(Some("All objects are assigned to reveal steps"));complete.set_wrap(true);complete.add_css_class("dim-label");list.append(&complete);
+    }
 }
 pub async fn edit(window:&adw::ApplicationWindow,deck:&Deck,index:usize)->Option<Operation>{
     let slide=Rc::new(deck.slides.get(index)?.clone());

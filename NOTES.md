@@ -5647,3 +5647,130 @@ promised. On failure retain the test project/log and report the exact step; use
 existing offline tools, without downloads, installation or sandbox expansion.
 Installed/published 1.3.0 and user data remain preserved. Normal commit/push is
 next; no 1.4 Flatpak installation, tag, publication or later-roadmap work.
+
+
+## 2026-11-24 — final 1.4 guide, reveal-picker and presenter refinements
+
+User requested five refinements before moving to 1.5. Current work remains 1.4;
+no installation/publication or 1.5 work is authorized. Intended files were
+explained before editing: editor stage CSS/JS and native appearance bridge,
+reveal/presenter UI, focused Rust/native checks, and product/acceptance docs.
+
+Changes: draw the selection bounding rectangle in the same screen-space SVG as
+its ruler projections (all 2px) rather than a paper-scaled CSS outline. Resize
+handles and guide strokes use the GNOME accent, updated through StyleManager;
+the guarded runtime property supports the existing dependency feature set, with
+an older-runtime named-color fallback. Snaps remain orange but are thicker 3px
+dashes, distinguishable even if the accent is orange. Inline editing uses the
+same selection rectangle. Capture/print exclusion remains on the entire overlay.
+
+The (None) reveal fields were empty add-object dropdowns after all objects had
+been assigned. Omit those empty controls and show All objects are assigned to
+reveal steps. Removing an object/step restores the relevant choosers. Assigned
+names, groups, video actions, Apply/Cancel and document data are unchanged.
+The native regression check assigns every fixture object, checks for no empty
+selected items, removes a step, reassigns an object and verifies exact Cancel.
+
+Presenter Start/Pause/Resume use symbolic play/pause icons with descriptive
+hover/accessibility labels. The time label reserves eight characters and is
+not ellipsized. Existing monotonic Duration timing already supports hours;
+no production timer arithmetic change was required. Two new tests cross 59:59
+into 1:00:00 at millisecond precision, preserve fractional paused time, and
+simulate every second of eight hours with reveal navigation, pause/resume/reset;
+100-hour formatting is also checked. Native verification renders 1:00:00 in
+the real console, captures it and verifies icon states, then runs existing
+privacy/media/navigation/timer/Escape checks. No system clock changes or
+hour-long wait.
+
+Observed build/check commands:
+- First offline test compile failed because the new StyleManager variable
+  shadowed the existing WebKit UserContentManager. Renamed the local variable;
+  the final log supersedes that failed compile. Narrowly allowed the deprecated
+  GTK named-color lookup only for the older-runtime fallback, with a code comment.
+- `bash dev/cargo.sh test --locked` passed 114 Rust tests warning-free;
+  .cache/v14-last-polish-tests.log. `bash dev/cargo.sh build --locked` passed
+  warning-free; .cache/v14-last-polish-build.log. Existing dev/cargo.sh validates
+  rootless Podman, project-only mounts, dropped capabilities, no-new-privileges
+  and --network=none; no packages, dependencies or integrations were added.
+- Direct `node dev/tests/geometry.test.cjs`, `appearances.test.cjs`,
+  `inline-editor.test.cjs`, `math.test.cjs`, `interactive.test.cjs` all passed:
+  23 cases, zero failed, .cache/v14-last-polish-js-*.log.
+- An attempted read-only `flatpak info --show-version` was unsupported by this
+  Flatpak CLI. Ordinary `flatpak info --user io.github.sawyer_greaves.Lectern`
+  confirms version1.3.0; --show-commit confirms unchanged
+  5e8e8edb7028f648e475388e13197c1a39392eaf010e344d192ae53c01c9d89d.
+  Selected SVG SHA256 remains
+  65aebd9455236f0f3cfed1f9635ca12522fdb06f3a875a0ccfb1c008fa3c6a74.
+
+Native app-only checks are running against a frozen build, with generated
+fixtures and muted media; results will be recorded below. Commands use
+GDK_BACKEND=x11 G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1,
+LECTERN_VERIFY_APPEARANCE=light/dark and LECTERN_VERIFY_1_3=1 or
+LECTERN_VERIFY_1_4=1; presenter uses LECTERN_VERIFY_PRESENTER=1. Logs are
+.cache/v14-last-polish-{canvas-light,canvas-dark,reveal-light,reveal-dark,presenter}.log.
+Recovery: retain the failing log/fixture, fix its reported cause, rebuild offline,
+then rerun the affected suite without concurrent rebuilds. Expected successful
+markers: 1.3 CANVAS CHECK PASSED, 1.4 APPEARANCES CHECK PASSED, PRESENTER CHECK
+PASSED and child exit0. Automated native events supplement physical acceptance.
+
+
+Native results: all five suites above printed their success markers and each
+application child exited0, recorded in .cache/v14-last-polish-native-results.json.
+The batch wrapper also exited0. Its executable SHA256 stayed
+befd2a063ace73934b2c7e4cd3a9e8a64c6b23ace23cd96cf309ba97e8b53761 throughout;
+no rebuild overlapped a native run. Canvas checks in both appearances verify
+2px bounding/projection strokes, their actual accent CSS values and object bounds,
+label clearance at window widths1000/1440 and pane positions190/330, plus existing
+snap/default/reference/Alt/history and stable Add Slide status. A temporary orange
+accent was applied ONLY within the generated app page; no desktop setting changed.
+Reviewed dark narrow rulers and light orange snapping captures: full aligned labels,
+matching solid strokes, visibly thicker dashed snaps. Native light/dark reveal
+checks verify every object assigned without empty dropdowns, restored choices on
+removal, exact Cancel/Apply/history, persistence and native/HTML grouped media.
+Presenter checks passed icon states, rendered 1:00:00 label, monotonic controls,
+privacy, muted playback, bounded navigation and whole-session Escape. Reviewed
+.cache/screenshots/presenter-one-hour-timer.png: complete hour text, play icon and
+Reset timer fit without overlap/truncation. These are generated notes, not user data.
+
+The first light reveal log includes one `corrupted double-linked list` message
+AFTER its success marker, although the application child exited0. Its originating
+subprocess is not established. The dark reveal and presenter runs have no such
+message. Retain that evidence; do not infer a production fix from an isolated
+shutdown diagnostic. A fresh light reveal repeat is pending below.
+
+The Help wording update is compiled via src/help.rs, so after all native children
+ended, rerun full offline tests/build to refresh that bundled guide. UI behavior
+code stays identical to the frozen native batch; record refreshed build and repeat
+results below. Updated local documentation links resolve; git diff --check passes.
+Local v1.3.0 tag lookup was absent in this checkout; read-only `git ls-remote origin
+refs/heads/main 'refs/tags/*1.3.0*'` confirms published tag26659ddfae… and remote
+main1dfdb28c… unchanged. No tags were fetched, created, moved or published.
+
+
+Final observed results: .cache/v14-last-polish-final-tests.log contains 114 passed,
+zero failed and no compiler warnings/errors. The final build passed warning-free
+(.cache/v14-last-polish-final-build.log); it reuses the binary built by cargo test.
+The refreshed executable SHA256 is
+0efe3f0b958ee9f8c31f1ea8f792ea89d44baa3baf6d431616e21f84aecc7379.
+Fresh light reveal repeat printed 1.4 APPEARANCES CHECK PASSED, application and
+collector exited0, and no allocator/GTK warning appears in its log. Hash stayed
+unchanged before/after; see .cache/v14-last-polish-repeat-result.json and
+.cache/v14-last-polish-reveal-light-repeat.log. The earlier isolated shutdown
+message did not reproduce; its source is unestablished and no speculative
+production workaround was added. All six native runs' application exits were0.
+
+Final review: documentation links and git diff --check pass. No dependency,
+manifest, sandbox, icon, user asset or project-format changes. Installed/published
+1.3.0 is preserved. Normal focused commit/push to origin/main follows under the
+standing authorization; no tag, release, installation or 1.5 implementation.
+Stop for physical user acceptance, not a claim that 1.4 is accepted/released.
+
+Testing: close/reopen `/home/sawyer-greaves/repos/Lectern/target/debug/lectern`
+to use this new development build. In a disposable project, add two text objects
+and a muted video, assign all three, remove/reassign a step and try Apply/Cancel/
+Undo. Check matching accent-colored boxes/projections at different pane widths,
+thicker dashed snaps and Alt bypass. Present and try play/pause/resume/reset
+icons and their tooltips. The hour boundary and eight-hour timing simulation
+already passed without waiting an hour. See docs/APPEARANCES.md and
+PRESENTER.md for broader acceptance/recovery. Keep originals and report an exact
+step/log if anything differs; no installation or new download is needed.

@@ -140,8 +140,8 @@ With one independent display, use windowed rehearsal. Mirrored screens cannot
 keep notes private; Lectern does not reconfigure system displays.
 
 The existing window becomes the console with notes and next-slide preview. Use
-Previous/Next, arrows, PgUp/PgDn, Space and Home/End. Start timer begins timing;
-otherwise the first forward move starts it. Pause/Resume retain elapsed time;
+Previous/Next, arrows, PgUp/PgDn, Space and Home/End. The play icon starts timing;
+otherwise the first forward move starts it. Pause/play icons retain elapsed time;
 Reset stops at zero. Moving slides while paused does not resume the stopwatch.
 
 Escape always ends the whole presentation from either view, including during

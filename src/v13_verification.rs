@@ -29,6 +29,12 @@ async fn rulers(c:&ProjectWindow)->Result<(),String>{
   if(axis==='x'&&Math.abs(b.left+b.width/2-(paper.left+paper.width*f))>1.5)throw Error('Horizontal ruler label does not center on its tick: '+f);
   if(axis==='y'&&(b.left<4||Math.abs(b.top+b.height/2-(paper.top+paper.height*f))>1.5||b.right>paper.left-13))throw Error('Left ruler label overlaps or misses its tick: '+JSON.stringify({f,label:[b.left,b.top,b.right,b.bottom],paper:[paper.left,paper.top,paper.height]}));
  }
+ const box=document.querySelector('.selection-box');if(!box)throw Error('Missing selection box');
+ const accent=getComputedStyle(document.documentElement).getPropertyValue('--editor-accent').trim();
+ const probe=document.createElement('span');probe.style.color=accent;document.body.append(probe);const expected=getComputedStyle(probe).color;probe.remove();
+ for(const guide of document.querySelectorAll('.selection-box,.selection-guides line')){const style=getComputedStyle(guide);if(style.strokeWidth!=='2px'||style.stroke!==expected)throw Error('Selection box/projection width or accent differs: '+style.strokeWidth+' '+style.stroke+' vs '+expected);}
+ const object=document.querySelector('.element.selected').getBoundingClientRect(),bounds=box.getBoundingClientRect();
+ for(const key of ['left','top','width','height'])if(Math.abs(object[key]-bounds[key])>0.1)throw Error('Selection box misses object: '+key);
  for(const group of document.querySelectorAll('.selection-guides,.snap-guides'))if(group.getAttribute('mask')!=='url(#ruler-label-clearance)')throw Error('Guide projections can cross ruler labels');
  return true;"#).await
 }
@@ -77,6 +83,11 @@ pub fn run(controller:&Rc<ProjectWindow>,failed:Rc<Cell<bool>>){let c=controller
   drag(&c,717.,447.,false,false).await?;
   js(&c,"const e=document.querySelector('.element.selected');if(Math.abs(parseFloat(e.style.left)-720)>0.001||Math.abs(parseFloat(e.style.top)-450)>0.001||document.querySelectorAll('.snap-guides line').length!==2)throw Error('Real pointer reference snapping failed: '+JSON.stringify({rect:e.style.cssText,guides:document.querySelectorAll('.snap-guides line').length,options:canvasOptions,others:[...document.querySelectorAll('.element')].map(n=>n.style.cssText)}));return true;").await?;
   if c.deck_snapshot()!=before{return Err("Drag preview wrote history before release".into());}
+  js(&c,"for(const line of document.querySelectorAll('.snap-guides line')){const s=getComputedStyle(line);if(s.strokeWidth!=='3px'||s.strokeDasharray==='none')throw Error('Snap guide lacks thickness/dash contrast');}return true;").await?;
+  // Exercise another accent in this app's page only; desktop settings stay untouched.
+  js(&c,"document.documentElement.style.setProperty('--editor-accent','#e66100');return true;").await?;rulers(&c).await?;
+  capture(&c,&folder.join("snapping-accent-orange.png")).await?;
+  crate::stage::sync_appearance(&c.workspace.borrow().stage.view);glib::timeout_future(Duration::from_millis(180)).await;rulers(&c).await?;
   capture(&c,&folder.join("snapping.png")).await?;
   js(&c,"document.querySelector('.element.selected').dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:71}));return true;").await?;wait(&c).await?;
   let snapped=c.deck_snapshot();if snapped.slides[0].elements[0].rect!= (Rect{x:720.,y:450.,width:400.,height:160.}){return Err("Snapped rectangle did not commit exactly".into());}

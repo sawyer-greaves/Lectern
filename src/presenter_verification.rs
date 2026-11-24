@@ -16,7 +16,7 @@ pub(crate) async fn start(c:&Rc<ProjectWindow>,current:bool)->Result<Rc<Session>
     Err("Presenter did not open".into())
 }
 pub(crate) async fn js(view:&webkit6::WebView,source:&str)->Result<(),String>{view.call_async_javascript_function_future(source,None,None,None).await.map(|_|()).map_err(|e|e.to_string())}
-pub(crate) fn button(c:&ProjectWindow,label:&str)->Result<gtk::Button,String>{let mut found=vec![];collect::<gtk::Button>(&c.window.content().ok_or("Missing console")?,&mut found);found.into_iter().find(|b|b.label().as_deref()==Some(label)).ok_or_else(||format!("Presenter button missing: {label}"))}
+pub(crate) fn button(c:&ProjectWindow,label:&str)->Result<gtk::Button,String>{let mut found=vec![];collect::<gtk::Button>(&c.window.content().ok_or("Missing console")?,&mut found);found.into_iter().find(|b|b.label().as_deref()==Some(label)||b.tooltip_text().as_deref()==Some(label)).ok_or_else(||format!("Presenter button missing: {label}"))}
 pub fn fixture()->lectern::project::Loaded{
     let mut d=lectern::samples::deck();d.slides[1].notes="Second slide private notes".into();
     let source=crate::verification::directory().unwrap().join("tests/fixtures/video.mp4");let asset=lectern::video::asset_for_path(&source,None).unwrap();let asset_id=asset.id.clone();d.assets.push(asset);d.slides[0].elements.push(lectern::model::Element{id:lectern::model::new_id(),rect:lectern::model::Rect{x:820.0,y:430.0,width:340.0,height:180.0},content:lectern::model::Content::Video{asset_id,playback:Default::default()}});
@@ -37,7 +37,13 @@ pub fn run(controller:&Rc<ProjectWindow>,failed:Rc<Cell<bool>>){let c=controller
         let original=c.window.content().unwrap();let original_index=c.workspace.borrow().stage.index();let original_selection=c.workspace.borrow().stage.selection.borrow().clone();
         let controllers=c.window.observe_controllers();let editor_keys=(0..controllers.n_items()).filter_map(|i|controllers.item(i)?.downcast::<gtk::EventControllerKey>().ok()).find(|k|k.name().as_deref()==Some("lectern-editor-navigation")).ok_or("Editor navigation controller missing")?;
         let s=start(&c,false).await?;adw::glib::timeout_future(Duration::from_millis(300)).await;if editor_keys.propagation_phase()!=gtk::PropagationPhase::None{return Err("Editor navigation remained active during presentation".into());}
-        if s.state.borrow().clock.running(){return Err("Timer started just by opening presenter".into());}let b=s.notes.buffer();if b.text(&b.start_iter(),&b.end_iter(),true)!=SECRET{return Err("Private console notes missing".into());}
+        if s.state.borrow().clock.running(){return Err("Timer started just by opening presenter".into());}
+        let timer_control=button(&c,"Start timer")?;if timer_control.icon_name().as_deref()!=Some("media-playback-start-symbolic")||timer_control.label().is_some(){return Err("Timer start is not an accessible icon control".into());}
+        {let mut state=s.state.borrow_mut();state.clock.start(Duration::ZERO);state.clock.pause(Duration::from_secs(3600));}s.sync_timer();
+        let mut labels=vec![];collect::<gtk::Label>(&c.window.content().unwrap(),&mut labels);let hour=labels.into_iter().find(|l|l.text()=="1:00:00").ok_or("One-hour timer display is missing")?;
+        if hour.ellipsize()!=gtk::pango::EllipsizeMode::None||hour.width_chars()<8{return Err("One-hour timer could be truncated".into());}
+        adw::glib::timeout_future(Duration::from_millis(250)).await;crate::verification::snapshot_after_frame(&c.window,"presenter-one-hour-timer").await?;
+        s.state.borrow_mut().clock.reset();s.sync_timer();let b=s.notes.buffer();if b.text(&b.start_iter(),&b.end_iter(),true)!=SECRET{return Err("Private console notes missing".into());}
         js(s.audience_view(),"if(document.documentElement.outerHTML.includes('PRIVATE_NOTES_SENTINEL'))throw Error('notes leaked to audience');if([...document.querySelectorAll('.slide')].findIndex(s=>!s.hidden)!==0)throw Error('audience index');return true;").await?;
         js(&s.next,"if(document.documentElement.outerHTML.includes('PRIVATE_NOTES_SENTINEL'))throw Error('notes leaked to preview');if(Object.keys(window.lecternMedia).length)throw Error('preview contains playable media');if([...document.querySelectorAll('.slide')].findIndex(s=>!s.hidden)!==1)throw Error('next preview index');return true;").await?;
         adw::glib::timeout_future(Duration::from_millis(700)).await;
@@ -45,6 +51,7 @@ pub fn run(controller:&Rc<ProjectWindow>,failed:Rc<Cell<bool>>){let c=controller
         s.next.snapshot_future(webkit6::SnapshotRegion::Visible,webkit6::SnapshotOptions::NONE).await.map_err(|e|e.to_string())?.save_to_png(root.join("next-preview.png")).map_err(|e|e.to_string())?;
         crate::verification::snapshot_after_frame(&c.window,"presenter-console").await?;let p=s.audience_view().snapshot_future(webkit6::SnapshotRegion::Visible,webkit6::SnapshotOptions::NONE).await.map_err(|e|e.to_string())?;p.save_to_png(root.join("audience.png")).map_err(|e|e.to_string())?;
         button(&c,"Next")?.emit_clicked();adw::glib::timeout_future(Duration::from_millis(250)).await;if s.state.borrow().index!=1 || !s.state.borrow().clock.running(){return Err(format!("Forward navigation did not start the stopwatch: {:?}; closed={}",s.state.borrow(),s.is_closed()));}let b=s.notes.buffer();if b.text(&b.start_iter(),&b.end_iter(),true)!="Second slide private notes"{return Err("Notes did not follow slide navigation".into());}
+        if button(&c,"Pause timer")?.icon_name().as_deref()!=Some("media-playback-pause-symbolic"){return Err("Timer pause icon is missing".into());}
         button(&c,"Pause timer")?.emit_clicked();button(&c,"Next")?.emit_clicked();adw::glib::timeout_future(Duration::from_millis(200)).await;if s.state.borrow().clock.running() || s.state.borrow().upcoming().is_some(){return Err("Pause or end-of-deck preview failed".into());}
         // Exercise the actual native Escape signal installed on the presenter root.
         let keys=c.window.observe_controllers();let key=(0..keys.n_items()).filter_map(|i|keys.item(i)?.downcast::<gtk::EventControllerKey>().ok()).find(|k|k.name().as_deref()==Some("lectern-presenter-keys")).ok_or("Presenter Escape controller missing")?;

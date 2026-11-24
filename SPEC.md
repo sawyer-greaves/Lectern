@@ -1082,3 +1082,25 @@ and tick alignment consistent. The user also reported rapid Ready/Loading status
 flicker during Add Slide. Hold one Creating slide… status until its selected slide
 and previews settle, then show Ready; expose failures promptly. This adds only
 status coordination, not a delay, timed presentation effect or new integration.
+
+
+## 54. Final 1.4 testing refinements — 2026-11-24
+
+Use equal screen-space line widths for the selected-object bounding box and its
+ruler edge/center projections, independent of paper-fit zoom. Follow the current
+GNOME accent in light/dark appearance and when its value changes; keep snaps
+visually distinguishable even when the accent matches their color (thicker dashed
+lines). Editor guide styling remains transient and absent from frozen outputs.
+
+When every slide object is assigned, omit empty add-object choosers and explain
+that all objects are assigned. Removing an object/step restores the appropriate
+choosers; assigned object names and video reveal choices remain visible.
+
+Use symbolic play/pause icons for presenter timer controls, retaining descriptive
+hover/accessibility labels for Start/Pause/Resume. Reserve enough label width for
+hours without truncation. Verify the existing monotonic stopwatch across the
+one-hour boundary and multiple hours using simulated elapsed times, including
+subseconds, pause/resume, navigation and reset, plus a native one-hour display.
+Do not wait an hour or alter the system clock. Existing implementation, offline
+checks and normal commit/push authorization continue; stop for testing without
+installation, publication, new integrations or beginning 1.5.

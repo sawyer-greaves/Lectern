@@ -4,6 +4,13 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 
 ## Current authorization
 
+- On 2026-11-24 the user requested final 1.4 refinements before moving to 1.5:
+  equal-width selection boxes/ruler projections in the GNOME accent, distinguishable
+  snapping guides, no empty reveal-object pickers showing (None), icon timer
+  play/pause controls, and simulated hour-plus timer verification. See SPEC 54.
+  Implement/check/document/commit/push within existing offline/native limits,
+  then stop for user testing. This does not authorize 1.5, install or publication.
+
 - On 2026-11-24 user testing expanded the current 1.4 refinement scope: grouped
   reveal steps with Sections-style controls, video reveal-and-play only (in frame,
   no standalone play step), compact outer ruler gaps, concise assignment/menu

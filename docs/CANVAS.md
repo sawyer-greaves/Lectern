@@ -37,7 +37,10 @@ object snaps. Its horizontal and vertical coordinates independently align to:
 - other objects' edges and centers, including off-slide objects.
 
 A target must be within six screen pixels; the nearest valid target on each
-axis wins. Dashed orange lines show the matched guides during dragging.
+axis wins. Thicker dashed orange lines show the matched guides during dragging.
+The selection box and ruler projections share a two-screen-pixel stroke in the
+current GNOME accent, at every zoom. Snaps use three-screen-pixel dashed strokes,
+so they remain distinct even with an orange accent.
 **Alt-drag** temporarily bypasses snapping. It never runs code or activates
 media. Proportional resize, independent Width/Height and the existing figure
 aspect-ratio behavior remain available. Resize, typed coordinates and arrow

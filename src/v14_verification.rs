@@ -66,7 +66,15 @@ pub fn run(controller:&Rc<ProjectWindow>,failed:Rc<Cell<bool>>){let c=controller
   let edited=c.deck_snapshot();let ids:Vec<_>=before.slides[0].elements.iter().map(|e|e.id.clone()).collect();
   let expected=vec![RevealStep::objects([ids[1].clone(),ids[0].clone()]),RevealStep{objects:vec![RevealObject{object_id:ids[5].clone(),play:true}]},RevealStep::objects([ids[6].clone()]),RevealStep::objects([ids[7].clone()])];
   if edited.slides[0].appearances!=expected||edited.slides[0].elements!=before.slides[0].elements{return Err("Grouped order editor changed wrong data".into());}
-  i.appearances.emit_clicked();let d=dialog(&c).await?;row_button(&d,"Remove step; its objects become always visible",false)?.emit_clicked();d.emit_by_name::<()>("response",&[&"cancel"]);d.close();wait(&c).await?;if c.deck_snapshot()!=edited{return Err("Order cancel changed deck".into());}
+  i.appearances.emit_clicked();let d=dialog(&c).await?;
+  for object in [3,4,5]{choose_object(&d,object,None)?;}
+  let mut choices=vec![];collect::<gtk::DropDown>(&d.extra_child().unwrap(),&mut choices);
+  if choices.iter().any(|c|c.selected_item().is_none()){return Err("All-assigned reveal dialog contains a (None) chooser".into());}
+  let mut assigned_labels=vec![];collect::<gtk::Label>(&d.extra_child().unwrap(),&mut assigned_labels);
+  if !assigned_labels.iter().any(|l|l.text()=="All objects are assigned to reveal steps"){return Err("All-assigned reveal status is missing".into());}
+  row_button(&d,"Remove step; its objects become always visible",false)?.emit_clicked();
+  choose_object(&d,2,None)?;
+  d.emit_by_name::<()>("response",&[&"cancel"]);d.close();wait(&c).await?;if c.deck_snapshot()!=edited{return Err("Order cancel changed deck".into());}
   i.appearances.emit_clicked();let d=dialog(&c).await?;d.emit_by_name::<()>("response",&[&"apply"]);d.close();wait(&c).await?;
   c.window.lookup_action("undo").unwrap().activate(None);wait(&c).await?;if c.deck_snapshot()!=before{return Err("Order undo was not exact".into());}c.window.lookup_action("redo").unwrap().activate(None);wait(&c).await?;if c.deck_snapshot()!=edited{return Err("Order redo differs".into());}
   let saved=lectern::project::create_named(&root,&edited)?;if lectern::project::load(&saved.location.directory)?.deck!=edited{return Err("Order save/reopen differs".into());}

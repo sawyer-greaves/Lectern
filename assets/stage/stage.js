@@ -84,7 +84,7 @@ const place = (element, rect) => {
   ['left', 'top', 'width', 'height'].forEach((key, i) => { element.style[key] = `${rect[i]}px`; });
   window.updateLayoutAids?.();
 };
-// Viewport-only aids: screen-space lines stay one pixel wide at every zoom.
+// Viewport-only aids: selection boxes and projections share screen-space widths at every zoom.
 // This overlay is outside the paper and never part of deck data or slide HTML.
 const aids = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
 aids.classList.add('layout-aids'); aids.setAttribute('aria-hidden', 'true');
@@ -116,6 +116,7 @@ window.updateLayoutAids = () => {
   const element = [...slide.querySelectorAll('.element')].find(element => element.dataset.id === selected);
   if (element) {
     const box = element.getBoundingClientRect();
+    guides.append(aidNode('rect', {class: 'selection-box', x: box.left, y: box.top, width: box.width, height: box.height}));
     const centerX = (box.left + box.right) / 2, centerY = (box.top + box.bottom) / 2;
     for (const [i, x] of [box.left, centerX, box.right].entries()) guides.append(aidNode('line',
       {class: i === 1 ? 'center-guide' : 'edge-guide', x1: x, x2: x, y1: paper.top - 28, y2: i === 1 ? centerY : box.top}));

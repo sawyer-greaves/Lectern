@@ -144,9 +144,14 @@ fn respond_media(request:&webkit6::URISchemeRequest,path:PathBuf,media:lectern::
     });
 }
 
-fn sync_appearance(view: &webkit6::WebView) {
-    let mode = if adw::StyleManager::default().is_dark() { "dark" } else { "light" };
-    view.evaluate_javascript(&format!("document.documentElement.dataset.editorAppearance = '{mode}'"),None,None,gio::Cancellable::NONE, |_| {});
+pub(crate) fn sync_appearance(view: &webkit6::WebView) {
+    let manager=adw::StyleManager::default();
+    // Named-color lookup supports the pre-accent-property runtime without new dependencies.
+    #[allow(deprecated)]
+    let accent=if manager.find_property("accent-color-rgba").is_some(){Some(manager.property::<gdk::RGBA>("accent-color-rgba"))}else{view.style_context().lookup_color("accent_bg_color")}.unwrap_or_else(||gdk::RGBA::parse("#3584e4").unwrap());
+    let color=serde_json::to_string(&accent.to_string()).unwrap();
+    let mode = if manager.is_dark() { "dark" } else { "light" };
+    view.evaluate_javascript(&format!("document.documentElement.dataset.editorAppearance = '{mode}';document.documentElement.style.setProperty('--editor-accent',{color})"),None,None,gio::Cancellable::NONE, |_| {});
 }
 
 impl Stage {
@@ -188,6 +193,8 @@ impl Stage {
             .hexpand(true).vexpand(true).build();
         let weak = view.downgrade();
         adw::StyleManager::default().connect_dark_notify(move |_| { if let Some(view) = weak.upgrade() { sync_appearance(&view); } });
+        let style_manager=adw::StyleManager::default();
+        if style_manager.find_property("accent-color").is_some(){let weak=view.downgrade();style_manager.connect_notify_local(Some("accent-color"),move |_,_|{if let Some(view)=weak.upgrade(){sync_appearance(&view);}});}
         view.set_background_color(&gdk::RGBA::new(0.0, 0.0, 0.0, 0.0));
         view.connect_permission_request(|_, request| { request.deny(); true });
         view.connect_context_menu(|_, _, _| true);

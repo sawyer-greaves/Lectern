@@ -13,6 +13,9 @@ objects. Its own dropdown and **Add to step** add another object to reveal at
 the same time. ↑/↓ move the entire step; − beside its heading removes the step.
 The smaller − beside an object removes just that object; an empty step disappears.
 Removed objects become always visible and are not deleted from the slide.
+When all objects are assigned, the add-object pickers disappear and a completion
+message replaces the bottom picker. Remove an object/step to make it available
+again; assigned rows keep their object names and video choices.
 
 All objects within a step appear instantly together. Steps remain independent
 of stacking; shared branding/header/footer/roadmap components are always visible.
@@ -101,6 +104,8 @@ Use a disposable project and keep originals.
    object removal, every row control, Cancel, Apply, Undo/Redo, object deletion, duplicate/reorder slides,
    paste, Save and fresh-process reopen. Geometry/styles/order should be exact.
    Long names must not push row icons out of view. Hover truncated chooser names for details.
+   Assign every object: no empty (None) pickers should remain. Remove a step and
+   check the available objects return.
 2. Present from first/current slide. Check step 0, grouped reveals, reverse reveals,
    previous-slide completed state, forward re-entry, Home/End and deck boundaries.
    Check private step/notes, static next preview, timer start/pause/reset and
@@ -114,7 +119,8 @@ Use a disposable project and keep originals.
 5. In light/dark appearance resize the window and both panels. Read the complete
    left ruler labels, especially 0.25/0.75; labels align with ticks and stay clear
    of graduation/projection lines, with no clipped numbers. Off-slide edits and
-   selections must not change zoom.
+   selections must not change zoom. Selection boxes and projections should have
+   matching thickness and follow your GNOME accent. Snaps remain thicker/dashed.
 6. Click Add Slide: the status should stay Creating slide… until ready, then
    change once to Ready. Check both assignment buttons are disabled with hover
    explanations when their required sections/objects are absent.

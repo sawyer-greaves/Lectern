@@ -62,12 +62,15 @@ presentation. Notes are read-only during a talk; end the session to edit them.
 - Previous/Next, arrows, Page Up/Down and Space navigate slides. Home/End jump to
   the first/last slide. Navigation is bounded; it never wraps. Mouse-wheel input
   scrolls notes. Ctrl+C can copy selected native notes text.
-- **Start timer** begins the stopwatch manually. Otherwise the first successful
-  forward reveal or slide change starts it. Opening the mode, going backward or trying to
-  advance beyond the last slide does not start it.
-- **Pause timer** / **Resume timer** preserve elapsed time. Navigation while
-  paused does not resume it. **Reset timer** stops at zero; Start or the next
+- The **play icon** (Start timer tooltip) begins the stopwatch manually. Otherwise
+  the first successful forward reveal or slide change starts it. Opening the mode,
+  going backward or trying to advance beyond the last slide does not start it.
+- The **pause/play icons** (Pause timer / Resume timer tooltips) preserve elapsed
+  time. Navigation while paused does not resume it. **Reset timer** stops at zero; Start or the next
   forward move can start it again. Timing uses a monotonic clock, not wall time.
+  After an hour it displays H:MM:SS, with no hour wrap or truncation. Automated
+  checks simulate eight hours and verify a native 1:00:00 display without waiting
+  or changing the system clock; see NOTES.md for observed results.
 - **Escape always ends the entire presentation**, including while audience media
   is playing. It works from the presenter console or audience view. The visible
   End presentation button and closing either presentation window also end it.

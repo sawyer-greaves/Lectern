@@ -43,3 +43,27 @@ fn total_notes_budget_is_checked_atomically(){
 fn display_pair_handles_editor_on_projector_and_high_resolution_laptops(){
  let laptop=DisplayArea{x:0,y:0,width:3840,height:2160};let projector=DisplayArea{x:3840,y:0,width:1920,height:1080};assert_eq!(display_pair(&[laptop,projector],0,&[false,true]),Some((1,0)));assert_eq!(display_pair(&[laptop,projector],1,&[false,true]),Some((1,0)));assert_eq!(display_pair(&[laptop,laptop],0,&[false,true]),None);assert_eq!(display_pair(&[projector,laptop],0,&[false,false]),Some((1,0)));
 }
+
+#[test]
+fn stopwatch_crosses_one_hour_without_waiting_and_preserves_subseconds(){
+ let mut clock=Stopwatch::default();let start=ms(123);clock.start(start);
+ assert_eq!(format_time(clock.elapsed(start+ms(3_599_999))),"59:59");
+ assert_eq!(format_time(clock.elapsed(start+ms(3_600_000))),"1:00:00");
+ assert_eq!(format_time(clock.elapsed(start+ms(3_601_000))),"1:00:01");
+ clock.pause(start+ms(3_599_750));assert_eq!(clock.elapsed(ms(99_000_000)),ms(3_599_750));
+ clock.start(ms(100_000_000));assert_eq!(clock.elapsed(ms(100_000_250)),ms(3_600_000));
+ assert_eq!(format_time(clock.elapsed(ms(100_000_250))),"1:00:00");
+}
+#[test]
+fn eight_hour_simulation_keeps_timer_monotonic_across_navigation_pause_and_reset(){
+ let mut talk=Talk::with_appearances(vec![2,1],0).unwrap();talk.clock.start(Duration::ZERO);
+ for second in 0..=8*3600u64{
+  let now=Duration::from_secs(second);assert_eq!(talk.clock.elapsed(now),now);
+  let expected=if second>=3600{format!("{}:{:02}:{:02}",second/3600,second/60%60,second%60)}else{format!("{:02}:{:02}",second/60,second%60)};
+  assert_eq!(format_time(talk.clock.elapsed(now)),expected);
+  if second%1800==0{talk.navigate(Navigation::Next,now);talk.navigate(Navigation::Previous,now);assert!(talk.clock.running());}
+ }
+ talk.clock.pause(Duration::from_secs(8*3600));talk.navigate(Navigation::Next,Duration::from_secs(9*3600));assert!(!talk.clock.running());assert_eq!(format_time(talk.clock.elapsed(Duration::from_secs(10*3600))),"8:00:00");
+ talk.clock.start(Duration::from_secs(10*3600));assert_eq!(format_time(talk.clock.elapsed(Duration::from_secs(10*3600+1))),"8:00:01");
+ assert_eq!(format_time(Duration::from_secs(100*3600)),"100:00:00");talk.clock.reset();assert_eq!(talk.clock.elapsed(Duration::from_secs(12*3600)),Duration::ZERO);
+}
