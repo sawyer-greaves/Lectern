@@ -34,6 +34,8 @@ pub struct Inspector {
     pub presentation_font: gtk::FontDialogButton,
     pub family: gtk::FontDialogButton,
     pub inherit_font: gtk::CheckButton,
+    pub paint: crate::color_control::ColorControl,
+    pub preview_video: gtk::Button,
     pub color: gtk::Entry,
     pub color_picker: gtk::ColorDialogButton,
     pub delete: gtk::Button,
@@ -116,8 +118,12 @@ impl Inspector {
         selection.append(&label); root.append(&selection);
         let fields = gtk::Box::new(gtk::Orientation::Vertical, 8); root.append(&fields);
         let reference_label=gtk::Label::new(Some("Reference point"));reference_label.set_xalign(0.0);fields.append(&reference_label);
-        let diagram=gtk::Overlay::new();diagram.set_size_request(132,84);diagram.set_halign(gtk::Align::Center);diagram.set_tooltip_text(Some("Choose which point X and Y describe. Changing the reference does not move the object."));
-        let outline=gtk::Box::new(gtk::Orientation::Vertical,0);outline.add_css_class("reference-outline");outline.set_margin_start(22);outline.set_margin_end(22);outline.set_margin_top(14);outline.set_margin_bottom(14);outline.set_can_target(false);diagram.set_child(Some(&outline));
+        let diagram=gtk::Overlay::new();diagram.set_size_request(132,84);diagram.set_hexpand(true);diagram.set_halign(gtk::Align::Fill);diagram.set_tooltip_text(Some("Choose which point X and Y describe. Changing the reference does not move the object."));
+        let outline=gtk::Box::new(gtk::Orientation::Vertical,0);outline.add_css_class("reference-outline");outline.set_margin_top(14);outline.set_margin_bottom(14);outline.set_can_target(false);outline.set_vexpand(true);let frame=gtk::Grid::new();frame.set_column_homogeneous(true);
+        frame.attach(&gtk::Box::new(gtk::Orientation::Horizontal,0),0,0,1,1);
+        frame.attach(&outline,1,0,4,1);
+        frame.attach(&gtk::Box::new(gtk::Orientation::Horizontal,0),5,0,1,1);
+        diagram.set_child(Some(&frame));
         let grid=gtk::Grid::new();grid.set_row_homogeneous(true);grid.set_column_homogeneous(true);let reference_buttons=std::array::from_fn(|i|{let point=lectern::editor::ReferencePoint::ALL[i];let button=gtk::ToggleButton::new();button.set_size_request(20,20);button.add_css_class("reference-point");button.set_halign(gtk::Align::Center);button.set_valign(gtk::Align::Center);button.set_focus_on_click(false);button.set_tooltip_text(Some(point.label()));button.update_property(&[gtk::accessible::Property::Label(point.label())]);button.set_active(i==4);grid.attach(&button,(i%3) as i32,(i/3) as i32,1,1);button});diagram.add_overlay(&grid);fields.append(&diagram);
         let position_error=gtk::Label::new(None);position_error.set_wrap(true);position_error.set_xalign(0.0);position_error.add_css_class("error");position_error.set_visible(false);fields.append(&position_error);
         let rect = std::array::from_fn(|index| {
@@ -165,6 +171,7 @@ impl Inspector {
         fit_figure.set_tooltip_text(Some("Remove empty space around the image without moving its visible content"));
         let interact_html=gtk::Button::with_label("Interact with HTML");interact_html.set_visible(false);figure_fields.append(&interact_html);
         let video_fields=gtk::Box::new(gtk::Orientation::Vertical,8); fields.append(&video_fields);
+        let preview_video=gtk::Button::with_label("Preview video");video_fields.append(&preview_video);
         let video_loop=gtk::CheckButton::with_label("Loop video");video_loop.set_tooltip_text(Some("Repeat playback while the preview is open"));video_fields.append(&video_loop);
         let video_muted=gtk::CheckButton::with_label("Muted");video_muted.set_tooltip_text(Some("Keep video audio muted"));video_fields.append(&video_muted);
         let video_hint=gtk::Label::new(None);video_hint.set_wrap(true);video_hint.set_xalign(0.0);video_fields.append(&video_hint);
@@ -173,13 +180,9 @@ impl Inspector {
         let alignment = gtk::DropDown::from_strings(&["Left", "Center", "Right"]); appearance.append(&alignment);
         let font_label = gtk::Label::new(Some("Font size")); font_label.set_xalign(0.0); appearance.append(&font_label);
         let font = gtk::SpinButton::with_range(4.0, 512.0, 1.0); font.set_digits(1); appearance.append(&font);
-        let color = gtk::Entry::builder().placeholder_text("Color · #223a3c or role:ink").hexpand(true).build();
-        let dialog = gtk::ColorDialog::new(); dialog.set_with_alpha(false);
-        let color_picker = gtk::ColorDialogButton::new(Some(dialog));
-        color_picker.set_tooltip_text(Some("Choose a fixed text color override; enter role:ink to follow the palette"));
-        color.set_tooltip_text(Some("Use #rrggbb for a fixed override, or role:ink / role:accent / another palette role to follow the selected palette."));
-        let color_row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-        color_row.append(&color_picker); color_row.append(&color); appearance.append(&color_row);
+        let paint = crate::color_control::ColorControl::new("Color");
+        let color = paint.entry.clone(); let color_picker = paint.picker.clone();
+        appearance.append(&paint.root);
         let error=gtk::Label::new(None);error.set_wrap(true);error.set_xalign(0.0);error.add_css_class("error");error.set_visible(false);let position=position_error.downgrade();error.connect_label_notify(move|label|{let message=label.label();let bounds=message.as_str()=="Cannot place object out of bounds";label.set_visible(!message.is_empty()&&!bounds);if let Some(position)=position.upgrade(){position.set_label(if bounds{message.as_str()}else{""});position.set_visible(bounds);}});fields.append(&error);
         let arrange = gtk::Label::new(Some("Arrange")); arrange.set_xalign(0.0); arrange.add_css_class("heading"); fields.append(&arrange);
         let layers = ["Backward", "Forward", "To Back", "To Front"].map(gtk::Button::with_label);
@@ -197,7 +200,7 @@ impl Inspector {
         }
         for spin in rect.iter().chain(std::iter::once(&font)) { focus_only_scroll(spin); }
         fields.set_visible(false);
-        Self { position_error,reference:Rc::new(Cell::new(Default::default())),reference_buttons,current_rect:Rc::new(Cell::new(None)),source_details,add_html,interact_html,text_preset,reset_text_preset,reset_style:Rc::new(Cell::new(false)),add_video, video_fields, video_loop, video_muted, video_hint, alignment, dimensions, rect_values: Rc::new(Cell::new([0.0;4])), rect_display: Rc::new(RefCell::new(Default::default())), palette, template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
+        Self { paint, preview_video, position_error,reference:Rc::new(Cell::new(Default::default())),reference_buttons,current_rect:Rc::new(Cell::new(None)),source_details,add_html,interact_html,text_preset,reset_text_preset,reset_style:Rc::new(Cell::new(false)),add_video, video_fields, video_loop, video_muted, video_hint, alignment, dimensions, rect_values: Rc::new(Cell::new([0.0;4])), rect_display: Rc::new(RefCell::new(Default::default())), palette, template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
     }
     pub fn connect_commits(&self, commit: impl Fn() + 'static) {
         let commit: Rc<dyn Fn()> = Rc::new(commit);
@@ -225,16 +228,16 @@ impl Inspector {
             let changed=notify.clone();let apply=commit.clone();let syncing=self.syncing.clone();
             button.connect_toggled(move |_|{if !syncing.get(){changed();apply();}});
         }
-        let changed = notify.clone(); self.color.connect_changed(move |_| changed());
+        self.paint.connect(self.syncing.clone(), notify.clone(), commit.clone());
         for widget in self.rect.iter().chain(std::iter::once(&self.font)).map(|spin| spin.clone().upcast::<gtk::Widget>())
-            .chain([self.color.clone().upcast(), self.text.clone().upcast(), self.latex.clone().upcast(), self.caption.clone().upcast()]) {
+            .chain([self.text.clone().upcast(), self.latex.clone().upcast(), self.caption.clone().upcast()]) {
             let focus = gtk::EventControllerFocus::new();
             let commit = commit.clone();
             focus.connect_leave(move |_| commit());
             widget.add_controller(focus);
         }
         for widget in self.rect.iter().chain(std::iter::once(&self.font)).map(|spin| spin.clone().upcast::<gtk::Widget>())
-            .chain([self.color.clone().upcast(), self.caption.clone().upcast()]) {
+            .chain([self.caption.clone().upcast()]) {
             let keys = gtk::EventControllerKey::new(); keys.set_propagation_phase(gtk::PropagationPhase::Capture);
             let commit = commit.clone();
             keys.connect_key_pressed(move |_, key, _, _| {
@@ -258,23 +261,6 @@ impl Inspector {
             if syncing.get() { return; }
             pending.set(true); commit_font();
         });
-        let color = self.color.downgrade(); let syncing = self.syncing.clone(); let choose = commit.clone();
-        self.color_picker.connect_rgba_notify(move |picker| {
-            if syncing.get() { return; }
-            let Some(color) = color.upgrade() else { return; };
-            let rgba = picker.rgba();
-            color.set_text(&format!("#{:02x}{:02x}{:02x}", (rgba.red()*255.0).round() as u8,
-                (rgba.green()*255.0).round() as u8, (rgba.blue()*255.0).round() as u8));
-            choose();
-        });
-        let picker = self.color_picker.downgrade(); let syncing = self.syncing.clone();
-        self.color.connect_changed(move |color| {
-            let Some(picker) = picker.upgrade() else { return; };
-            if !lectern::model::valid_color(&color.text()) { return; }
-            if let Ok(rgba) = gtk::gdk::RGBA::parse(color.text()) {
-                let old = syncing.replace(true); picker.set_rgba(&rgba); syncing.set(old);
-            }
-        });
         let keys = gtk::EventControllerKey::new(); keys.set_propagation_phase(gtk::PropagationPhase::Capture);
         let buffer = self.text.buffer();
         keys.connect_key_pressed(move |_, key, _, modifiers| {
@@ -287,8 +273,11 @@ impl Inspector {
     }
     pub fn resolve_color(&self, deck: &lectern::model::Deck) {
         if self.pending.get() { return; }
-        let value=self.color.text();let resolved=lectern::customization::paint(deck,&value);
-        if let Ok(rgba)=gtk::gdk::RGBA::parse(resolved){let old=self.syncing.replace(true);self.color_picker.set_rgba(&rgba);self.syncing.set(old);}
+        let old=self.syncing.replace(true);
+        // show_design supplies inheritance status; refresh theme-resolved swatches here.
+        let inherited=self.paint.inherited.get();
+        self.paint.sync(deck,inherited,self.paint.inherit.is_visible());
+        self.syncing.set(old);
     }
     pub fn set_presentation_font(&self, family: &str) {
         let old = self.syncing.replace(true);
@@ -304,10 +293,13 @@ impl Inspector {
     }
     pub fn show_design(&self,element:Option<&Element>,deck:&lectern::model::Deck){
         let resolved=element.cloned().map(|mut e|{if let Content::Text{style,..}=&mut e.content{*style=lectern::customization::resolved_text_style(deck,style);}e});self.show(resolved.as_ref());
+        let (inherited,has_preset)=match element.map(|e|&e.content){Some(Content::Text{style,..})=>(style.preset.is_some()&&!style.preset_overrides.color,style.preset.is_some()),_=>(false,false)};
+        let old=self.syncing.replace(true);self.paint.sync(deck,inherited,has_preset);self.syncing.set(old);
     }
     pub fn show(&self, element: Option<&Element>) {
         self.syncing.set(true);
         self.reset_style.set(false);
+        self.paint.intent.set(None);
         self.pending.set(false);
         self.revision.set(self.revision.get().wrapping_add(1));
         self.error.set_label("");
@@ -357,7 +349,7 @@ impl Inspector {
         self.syncing.set(old);
     }
     pub fn update(&self, element: &mut Element, deck:&lectern::model::Deck) -> bool {
-        let mut resync=false;
+        let mut resync=self.paint.intent.get().is_some();
         let changed: [bool; 4] = std::array::from_fn(|i| self.rect[i].text().as_str() != self.rect_display.borrow()[i] || self.rect[i].value() != self.rect_values.get()[i]);
         let syncing = self.syncing.replace(true);
         // Do not parse rounded display text for untouched coordinates, especially
@@ -373,8 +365,9 @@ impl Inspector {
             if kind!=style.preset || self.reset_style.replace(false){*style=lectern::customization::apply_text_preset(deck,style,kind);resync=true;}
             else {
                 let previous=lectern::customization::resolved_text_style(deck,style);let family=if self.inherit_font.is_active(){None}else{self.family.font_desc().and_then(|d|d.family()).map(|f|f.to_string())};
-                if style.preset.is_some(){style.preset_overrides.font_size|=previous.font_size!=self.font.value();style.preset_overrides.color|=previous.color!=self.color.text();style.preset_overrides.font_family|=previous.font_family!=family;}
+                if style.preset.is_some(){style.preset_overrides.font_size|=previous.font_size!=self.font.value();style.preset_overrides.color=self.paint.intent.get().unwrap_or(style.preset_overrides.color || previous.color!=self.color.text());style.preset_overrides.font_family|=previous.font_family!=family;}
                 style.font_size=self.font.value();style.color=self.color.text().into();style.font_family=family;
+                if self.paint.intent.get()==Some(false){let resolved=lectern::customization::resolved_text_style(deck,style);style.color=resolved.color;resync=true;}
             }
             style.align = match self.alignment.selected() { 1 => lectern::model::Alignment::Center, 2 => lectern::model::Alignment::Right, _ => lectern::model::Alignment::Left };
         }

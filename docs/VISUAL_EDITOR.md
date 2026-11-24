@@ -661,3 +661,16 @@ the failed step; use existing offline build tools without permission changes.
 Inspector grouping: Defaults has default font, Theme and Template & branding.
 Create has Add Slide, Add Object, Math macros and Sections. Edit begins
 with Assign Section, followed by the object selection card and its fields.
+
+## Version 1.1 development polish
+
+The nine-point reference diagram expands with the inspector, with its outline
+and buttons aligned at any panel width. Points remain keyboard focusable;
+reference choice remains window-only state. Paper fitting reserves room for the
+left ruler, balancing clear space on both sides without changing coordinates.
+Save now has an adjacent Save As arrow. Foreground colors offer named theme
+roles, fixed custom colors and explicit text-style color inheritance.
+Media actions appear at the upper edge only on hover or keyboard focus, including
+audience/HTML presentations; PDF hides them. Drag ghosting remains unreproduced
+and unresolved, without a speculative rendering change.
+See [1.1 acceptance](ACCEPTANCE_1_1.md) for checks, native commands and recovery.

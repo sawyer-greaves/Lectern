@@ -4,7 +4,8 @@ use adw::{glib,prelude::*};use webkit6::prelude::*;
 use crate::project_ui::ProjectWindow;
 async fn wait(controller:&ProjectWindow)->Result<(),String>{
     for _ in 0..400{glib::timeout_future(Duration::from_millis(100)).await;let workspace=controller.workspace.borrow();if !controller.is_busy()&&!controller.figures_busy()&&workspace.prepared.get()&&workspace.stage.is_ready()&&!workspace.inspector.pending.get(){return Ok(());}}
-    Err("Video workspace did not settle.".into())
+    let w=controller.workspace.borrow();
+    Err(format!("Video workspace did not settle: busy={} figures={} prepared={} ready={} navigating={} previewing={} pending={} error={} slide={} frozen={}",controller.is_busy(),controller.figures_busy(),w.prepared.get(),w.stage.is_ready(),w.stage.is_navigating(),w.stage.previewing.get(),w.inspector.pending.get(),w.inspector.error.text(),w.stage.index(),w.frozen.is_visible()))
 }
 async fn script(controller:&ProjectWindow,source:&str)->Result<(),String>{
     let view=controller.workspace.borrow().stage.view.clone();view.call_async_javascript_function_future(source,None,None,Some("lectern://app/video-check")).await.map_err(|error|error.to_string())?;glib::timeout_future(Duration::from_millis(150)).await;Ok(())
@@ -78,14 +79,17 @@ pub fn run(controller:&Rc<ProjectWindow>,failed:Rc<Cell<bool>>){
                 if(Math.abs(video.currentTime-target)>.15)throw Error('MP4 seeking failed: '+JSON.stringify({time:video.currentTime,target,duration:video.duration,seeking:video.seeking}));return true;
             "#).await?;video_frame(&controller).await?;capture(&controller,"video-mp4-preview").await?;crate::verification::snapshot_after_frame(&controller.window,"video-native-preview").await?;eprintln!("VIDEO CHECK: muted MP4 playback, decoded frame, loop setting and seek completed");
             script(&controller,"document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return true;").await?;wait(&controller).await?;
+            eprintln!("VIDEO CHECK: Escape returned from preview");
             if controller.deck_snapshot()!=before||controller.workspace.borrow().stage.previewing.get(){return Err("Playback changed saved deck or stayed active".into());}
             script(&controller,"document.querySelectorAll('.preview-video')[2].click();window.closeMediaPreview();document.querySelectorAll('.preview-video')[1].click();return true;").await?;
             script(&controller,"const video=document.querySelector('video.preview-player');for(let i=0;i<60&&video.readyState<2&&!video.error;i++)await new Promise(resolve=>setTimeout(resolve,100));if(video.error||video.readyState<2)throw Error('Rapid preview cancellation/reopen');window.closeMediaPreview();return true;").await?;wait(&controller).await?;
 
+            eprintln!("VIDEO CHECK: rapid preview close/reopen completed");
             let asset=match &before.slides.last().unwrap().elements.last().unwrap().content{lectern::model::Content::Video{asset_id,..}=>asset_id.clone(),_=>return Err("No selected MP4".into())};
             let revision=controller.workspace.borrow().stage.figures.borrow().get(&asset).unwrap().image.as_ref().unwrap().revision.clone();
             let bytes=std::fs::read(source.join("video.mp4")).map_err(|error|error.to_string())?;std::fs::write(source.join("video.mp4"),bytes).map_err(|error|error.to_string())?;
             glib::timeout_future(Duration::from_millis(1100)).await;wait(&controller).await?;
+            eprintln!("VIDEO CHECK: source refresh settled");
             let refreshed=controller.workspace.borrow().stage.figures.borrow().get(&asset).and_then(|view|view.image.as_ref()).map(|image|image.revision.clone());
             if refreshed.as_deref()==Some(&revision)||controller.deck_snapshot()!=before{return Err("Video refresh did not update revision without geometry changes".into());}
             std::fs::rename(source.join("video.mp4"),source.join("held.mp4")).map_err(|error|error.to_string())?;

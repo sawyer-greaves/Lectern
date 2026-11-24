@@ -7,7 +7,7 @@ html,body { background:#181818; }
 #viewer-controls { position:fixed; bottom:10px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:10px; padding:8px; border-radius:10px; color:#fff; background:#181818e8; z-index:30; font:14px sans-serif; opacity:0; transition:opacity .15s; }
 #viewer-controls:hover,#viewer-controls:focus-within { opacity:1; }
 #viewer-controls button,.play-media { font:inherit; padding:8px 12px; border-radius:7px; cursor:pointer; }
-.play-media { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); font:18px sans-serif; }
+.play-media { opacity:0; pointer-events:none; position:absolute; right:8px; top:8px; font:18px sans-serif; }
 #export-status { position:fixed; top:8px; left:8px; color:#fff; background:#a51d2d; z-index:200; font:16px sans-serif; }
 #export-status:empty { display:none; }
 html[data-pdf] #viewer-controls, html[data-pdf] .play-media { display:none; }
@@ -25,3 +25,6 @@ html[data-pdf] #viewer-controls, html[data-pdf] .play-media { display:none; }
 
 .interact-html { display:block; }
 html[data-pdf] .interact-html { display:none; }
+
+/* Actions appear only while exploring a figure; keyboard users reveal them on focus. */
+.element:hover .play-media, .element:focus-within .play-media { opacity:1; pointer-events:auto; }

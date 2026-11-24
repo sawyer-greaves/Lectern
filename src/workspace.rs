@@ -135,7 +135,7 @@ impl Workspace {
         let frozen = gtk::Box::new(gtk::Orientation::Vertical, 0); frozen.add_css_class("stage-area");
         let frozen_picture = gtk::Picture::new(); frozen_picture.set_content_fit(gtk::ContentFit::Contain);
         frozen_picture.set_hexpand(true); frozen_picture.set_vexpand(true);
-        frozen_picture.set_margin_start(32); frozen_picture.set_margin_end(32);
+        frozen_picture.set_margin_start(38); frozen_picture.set_margin_end(10);
         frozen_picture.set_margin_top(32); frozen_picture.set_margin_bottom(32);
         frozen.append(&frozen_picture); frozen.set_visible(false); canvas.add_overlay(&frozen);
         center.append(&canvas);

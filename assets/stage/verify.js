@@ -5,6 +5,8 @@ const expected = JSON.parse(expectedJson);
 const paper = document.querySelector(".slide");
 const bounds = paper.getBoundingClientRect();
 if (paper.offsetWidth !== expected.width || paper.offsetHeight !== expected.height) throw new Error("Wrong slide dimensions");
+// Compare the real DOM paper with the native thumbnail crop, including ruler space.
+if ([bounds.left,bounds.top,bounds.width,bounds.height].some((value,i)=>Math.abs(value-expected.crop[i])>1)) throw new Error("Native thumbnail crop differs from the paper");
 if (Math.abs(bounds.width / bounds.height - 16 / 9) > .001) throw new Error("Slide aspect ratio changed");
 if (bounds.left < 0 || bounds.top < 0 || bounds.right > innerWidth || bounds.bottom > innerHeight) throw new Error("Slide escaped the stage viewport");
 const elements = [...document.querySelectorAll("[data-rect]")];

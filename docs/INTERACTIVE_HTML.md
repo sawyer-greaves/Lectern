@@ -16,7 +16,7 @@ web server, URL embedding or package installation is involved.
 3. Position/resize normally. The editor and thumbnails display the companion,
    without running the HTML. Proportional corner resizing and Fit box to image
    use its proportions; inspector Width/Height remain independent.
-4. Select the object and click **Interact** on it, or **Interact with HTML** in
+4. Hover the object or Tab-focus its upper-edge **Interact** action, or use **Interact with HTML** in
    the inspector. The separate native interaction window supports mouse/keyboard
    plot controls. Close it or press Escape to return to the unchanged editor.
 
@@ -184,3 +184,10 @@ hashes) then add `LECTERN_VERIFY_HTML_LIBRARIES=1` to that diagnostic. Cached JS
 inputs are listed in dev/fixtures/interactive-libraries.json. They are test-only,
 not bundled app dependencies. That script never downloads or installs anything;
 missing inputs need the user's separate download approval.
+
+## 1.1 interaction actions
+
+Interact appears on hover or keyboard focus in editor, native audience and
+standalone HTML. Selection alone does not keep it visible. Hover/focus never
+runs the imported figure. PDF contains only the companion and no Interact
+label; isolation and explicit activation are unchanged.

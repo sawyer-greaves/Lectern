@@ -1,6 +1,8 @@
 # Lectern roadmap
 
 Updated 2026-11-22. Current released baseline: **1.0.1**.
+The user has invoked the [1.1 handoff](HANDOFF_1_1.md); that scope is now in
+development. See [1.1 acceptance](ACCEPTANCE_1_1.md). Later releases remain planning only.
 
 This is a proposed roadmap based on the user's evolving wishlist, including all
 24 requests from the post-release planning lists. **Planning only: no feature
@@ -9,7 +11,7 @@ suggested sequence, not dates or release commitments. SPEC.md remains authoritat
 
 ## Recommended next release: 1.1 — Everyday editing polish
 
-Make the released editor more comfortable and dependable before changing its
+  Make the released editor more comfortable and dependable before changing its
 text model. These seven items form a focused release with visible benefits and
 mostly independent changes. Start with the drag-rendering investigation; if the
 intermittent issue remains unreproduced, record that and avoid speculative fixes.

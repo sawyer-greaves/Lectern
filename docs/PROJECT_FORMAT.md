@@ -247,3 +247,11 @@ its own grants to verify that the selected parent is the original host parent,
 then checks the exact saved revision through that parent alias before renaming.
 Choosing an unrelated folder, cancelling, or detecting an external edit leaves
 the project unchanged. No blanket filesystem grant is required.
+
+## 1.1 Save access
+
+Primary Save still invokes the existing Save operation (Ctrl+S). The adjacent
+arrow offers Save As (Ctrl+Shift+S); the presentation menu no longer duplicates
+it. Rename, confirmation, portal parent selection/cancellation, locking and
+revision/overwrite protection are unchanged. No schema change accompanies the
+new header or explicit named-role picker.

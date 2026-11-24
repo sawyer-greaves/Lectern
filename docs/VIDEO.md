@@ -1,8 +1,9 @@
 # Linked video objects
 
 Use **Create → Add Object → Video / animated GIF…** to choose a local MP4/M4V,
-animated GIF or WebM. A still poster appears on the slide. Select it and click
+animated GIF or WebM. A still poster appears on the slide. Hover it or Tab-focus its upper-edge action, then click
 **Preview video** or **Preview GIF** to play inside a temporary preview overlay.
+The inspector also offers **Preview video**.
 Close preview or press Escape to return to editing; playback does not run in
 thumbnails or continue when a preview is closed. MP4/WebM have browser playback
 controls, seeking, and inspector Loop video / Muted settings. Defaults are muted
@@ -114,3 +115,10 @@ video sink produced transparent frames despite advancing playback time; the
 software video sink restores pictures while retaining stage acceleration. This
 is process-local and does not change desktop settings. Decoded-frame assertions
 and app captures guard against accepting playback-time-only success.
+
+## 1.1 media actions
+
+Editor Preview and audience/exported-HTML Play actions appear on hover or
+keyboard focus at the upper edge. Selection alone does not keep them visible.
+Hover/focus never starts playback. PDF shows only the still poster, without
+action labels. See [1.1 acceptance](ACCEPTANCE_1_1.md) for physical input checks.

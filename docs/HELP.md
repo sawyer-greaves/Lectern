@@ -11,7 +11,8 @@ demo can always be opened again from Help.
 2. Under Create > Add Object, choose Text, Equation, Figure or Video / animated GIF.
 3. Select an object to edit its properties. Double-click text to type directly.
 4. Save (Ctrl+S) creates a named project folder containing deck.json. Reopen that
-   folder with Open. Save As creates another project; Rename changes its name.
+   folder with Open. Use the Save arrow → Save As (Ctrl+Shift+S) for another
+   project; Rename changes its name.
 5. Export HTML for an offline presentation with media playback; export PDF for
    still pages. Exports freeze media/fonts/math and do not need the source project.
 
@@ -50,8 +51,8 @@ Figures link local PNG, JPEG, SVG or single-page PDF files. A changed source
 refreshes without moving its box. Relink repairs a missing source; Fit box to
 image removes padding. Multipage PDF is rejected. SVG must be self-contained.
 
-Video links MP4/M4V, GIF or WebM. Slides show a still poster. Select and Preview
-to play; Close/Escape returns to editing. MP4/WebM support controls, mute and
+Video links MP4/M4V, GIF or WebM. Slides show a still poster. Hover or Tab-focus
+the upper-edge Preview action, then activate it to play; Close/Escape returns to editing. MP4/WebM support controls, mute and
 loop. GIF uses its source timing. Preview is explicit and stops when closed.
 HTML exports play frozen media; PDF uses still posters.
 
@@ -85,9 +86,10 @@ Use Plotly's write_html with include_plotlyjs=True, or inline your mpld3 and D3
 libraries. No dependencies are downloaded automatically.
 
 Editing, thumbnails, next-slide preview and PDF show the authored companion.
-Select Interact on the object or Interact with HTML in the inspector to activate
-its JavaScript in a separate isolated native window. Escape/Close returns to the
-editor. The audience/standalone HTML has an Interact control; notes stay private.
+Hover the object or Tab-focus to reveal its upper-edge Interact action. Activate
+it, or use Interact with HTML in the inspector, to run its JavaScript in a separate isolated native window. Escape/Close returns to the
+editor. Audience/standalone HTML actions also appear on hover or keyboard focus;
+PDFs show only static companions/posters. Hover never activates media. Notes stay private.
 In app presentation, Escape ends the whole mode. Advance from the console to
 close interaction and change slides. Relink HTML + preview chooses both sources
 as one edit; source replacements apply on the next interaction.
@@ -146,6 +148,14 @@ appearance. Bold/italic/alignment stay independent. Check content fits its box.
 
 Existing objects keep their stored colors/fonts until you opt in. Fixed #rrggbb
 colors remain fixed; role:ink or role:accent follows the selected theme's color.
+Use the native color controls to choose Theme · Ink, Accent or any of the twelve
+named roles alongside the custom swatch. Theme choices follow the selected theme;
+Custom freezes the current color. Matching hex values never create a binding.
+Text style · inherited identifies a named style's color. Choosing a role overrides
+only color; Use text style color restores that inheritance, retaining font/size
+overrides. These controls apply to text and equation foregrounds; equation
+backgrounds retain their theme behavior.
+
 A presentation font applies to text without a named font override. An explicitly
 named font in a theme style takes precedence while that property remains bound.
 Cross-project paste freezes the source's resolved text appearance.

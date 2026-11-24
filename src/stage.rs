@@ -413,15 +413,19 @@ impl Stage {
         paintable.snapshot(&snapshot,self.view.width() as f64,self.view.height() as f64);
         self.crop_snapshot(snapshot)
     }
-    fn crop_snapshot(&self, snapshot: gtk::Snapshot) -> Result<gdk::Texture, String> {
+    fn paper_bounds(&self) -> gtk::graphene::Rect {
         let width = self.view.width() as f32;
         let height = self.view.height() as f32;
         let dimensions = self.deck.borrow().dimensions;
-        let scale = ((width - 64.0) / dimensions.width as f32).min((height - 64.0) / dimensions.height as f32).max(0.01);
+        // Keep this crop identical to fitSlide in assets/stage/stage.js.
+        let scale = ((width - 48.0) / dimensions.width as f32).min((height - 64.0) / dimensions.height as f32).max(0.01);
         let paper_width = dimensions.width as f32 * scale;
         let paper_height = dimensions.height as f32 * scale;
-        let paper = gtk::graphene::Rect::new((width - paper_width) / 2.0,
-            (height - paper_height) / 2.0, paper_width, paper_height);
+        gtk::graphene::Rect::new((width + 28.0 - paper_width) / 2.0,
+            (height - paper_height) / 2.0, paper_width, paper_height)
+    }
+    fn crop_snapshot(&self, snapshot: gtk::Snapshot) -> Result<gdk::Texture, String> {
+        let paper = self.paper_bounds();
         let node = snapshot.to_node().ok_or("Slide has no rendered content")?;
         let renderer = self.view.native().and_then(|native| native.renderer()).ok_or("Slide has no renderer")?;
         let cropped = renderer.render_texture(&node, Some(&paper));
@@ -437,7 +441,9 @@ impl Stage {
         let requests = self.requests.clone();
         let data = self.deck.borrow();
         let count = data.slides.len();
+        let crop=self.paper_bounds();
         let expected = serde_json::json!({
+            "crop": [crop.x(),crop.y(),crop.width(),crop.height()],
             "width": data.dimensions.width, "height": data.dimensions.height,
             "elements": data.slides[self.selected.get()].elements.iter()
                 .map(|element| serde_json::json!({"id": element.id, "rect": element.rect,

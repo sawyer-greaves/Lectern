@@ -4674,3 +4674,227 @@ check confirmed all 24 IDs occur exactly once as work items, releases are ordere
 1.1–1.7 with animation/citations in their requested positions, the handoff has
 exactly the seven 1.1 items and referenced files/new links exist.
 `git diff --check` passed. No runtime tests run for documentation-only changes.
+
+## 2026-11-22 — Version 1.1 implementation and baseline investigation
+
+User invoked docs/HANDOFF_1_1.md. Initial `git status --short` was clean on main,
+HEAD eef2bae. Read SPEC, instructions, handoff, roadmap and affected feature/build
+and packaging guides. Scope is seven 1.1 requests only. Stable installed 1.0.1,
+its icon bytes/tags/artifacts and sandbox permissions are retained. User clarified
+R11 during implementation: media actions hover-only across editor/audience/HTML,
+with keyboard-focus reveal for access; absent in PDF. No hover-triggered execution.
+
+Intended implementation: native inspector/color controls, header Save split
+button, stage layout/media CSS, focused diagnostics; feature/acceptance docs and
+README app-only screenshots. No dependency or schema changes. Existing model
+already supports text/equation foreground role/fixed paint and per-property
+preset overrides; expose these targets without changing imported media, shared
+template roles or palette definitions. An initial equation-background control
+was removed before validation after rereading SPEC section 21: the user had
+explicitly withdrawn that picker. Background theme behavior remains accepted.
+
+Initial `bash dev/cargo.sh build --locked` in command sandbox failed because
+Podman runtime storage was read-only. Used the approved narrow command exception,
+not a changed container configuration. `bash dev/verify-container.sh` passed
+(.cache/v11-container.log): rootless, 10001 inside mapped to host user, project
+only host data, .git read-only, zero effective/bounding capabilities, no new
+privileges, no default route/only loopback and expected native tools. Build
+process isolation does not confine this desktop chat's reads.
+
+Added opt-in LECTERN_VERIFY_1_1 native probe before choosing any drag fix.
+`bash dev/cargo.sh build --locked` passed (.cache/v11-probe-build.log).
+`GDK_BACKEND=x11 G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1
+LECTERN_VERIFY_1_1=1 ./target/debug/lectern` passed its cancellation/state checks
+(.cache/v11-drag-baseline.log). Generated 36 app-only frame captures across
+1280/1100/1440 window widths, three divider positions, light/dark appearances,
+diagonal/reverse pointer paths in real native WebKit. No stale edge visible in
+the reviewed captures. These are synthetic pointer events, not proof that the
+intermittent physical/compositor issue is absent. R02 remains UNRESOLVED; no
+speculative drag paint workaround or completion claim.
+
+Implemented responsive nine-point diagram (including proportional outline),
+left-ruler-aware paper margins and matching frozen-preview margins, Save/Save As
+split button using existing actions, hover/focus upper-edge media actions and
+native video-preview alternative, explicit role/custom/inherited paint controls.
+Initial UI builds passed offline. Full Rust suite at this checkpoint passed all
+100 tests (.cache/v11-tests.log). JS command `node --test
+dev/tests/inline-editor.test.cjs dev/tests/math.test.cjs
+dev/tests/interactive.test.cjs` passed three test-file checks (.cache/v11-js-tests.log). Initial commentary
+incorrectly stated 15 individual tests. Direct per-file reruns confirm 12
+individual tests: inline-editor 6, math 4, interactive 2 (v11-js-*-final.log).
+
+Diagnostic development failure: the first controls build failed because the
+gio::spawn_blocking panic payload has no Display implementation. Corrected the
+diagnostic error mapping. That compiler log filename was reused by the corrected
+build; the original error remains in the chat tool output and is recorded here.
+Native failing-run logs below were retained separately. First native color check failed getComputedStyle
+on absent selection while the existing theme-switch selection-restoration timer
+was still pending (.cache/v11-controls-native.log); added settling time to the
+diagnostic wait, leaving production theme switching untouched. Native hover
+helper extends the existing PID-scoped X11 helper with motion-only mode and exact
+window-title filtering for multiple app-owned diagnostic windows. No clicks,
+keys or captures outside the named Lectern window.
+
+Final foreground-only native check passed (.cache/v11-controls-final.log):
+explicit same-role selection creates only a color override; equal-hex custom
+selection stays fixed; theme switching/history/role rendering pass; color-only
+inheritance reset preserves an explicit 30-unit font override. Responsive
+reference points all worked through native focus/click callbacks at both panel
+widths without model/history changes; ruler-aware margins and 16:9 ratio checked
+in actual WebKit. Color choices round-tripped through project save/reload and
+HTML/PDF exports. Generated app-only light/dark control captures are QA fixtures,
+not README images (their diagnostic added box intentionally overlaps the sample).
+
+Experimental physical-hover attempt failed safely (.cache/v11-media-native.log):
+requested X11 pointer 183,112, compositor reported 2518,1384. No clicks were sent;
+targeting guards remain intact, matching the pre-existing documented experimental
+helper limitation. Physical hover is pending user acceptance. The default native
+media check no longer requests physical motion; the optional
+LECTERN_VERIFY_1_1_POINTER=1 retains exact PID/title guards for a future retry.
+First focus-only run also failed because the diagnostic had not focused each
+WebView (.cache/v11-media-native-2.log). Explicit native window/view focus fixed
+the setup; no production focus workaround added. v11-media-native-3.log passed
+native hidden/unfocused and focus-revealed states across editor, reopened frozen
+HTML and audience, no activation on focus, plus PDF controls absent. Generated
+HTML/PDF remain under the printed unique .cache fixture directory.
+
+Marked Cargo.toml and only Lectern's own Cargo.lock entry 1.1.0-dev. No dependency
+version changes. Final `bash dev/cargo.sh test --locked` passed all 100 Rust tests
+(.cache/v11-final-tests.log); final `bash dev/cargo.sh build --locked` succeeded
+without warnings (.cache/v11-final-build.log). Combined JS runner reports files;
+direct runs confirmed all 12 actual test cases as recorded above. Icon SHA256
+still 9c5010af1e9d1fb1f5307650072f91e2f55f6ca341efe697cf2d89968544021d.
+Native startup check passed (.cache/v11-startup-final.log), including new Save
+primary/dropdown action routing, absence of menu duplication and both keyboard
+accelerators, alongside the accepted blank/header controls. Actual portal/name/
+parent picker/cancellation/rename flows remain manual acceptance for 1.1.
+
+Prepared docs/ACCEPTANCE_1_1.md with exact build/launch/diagnostic commands,
+expected results, recovery and manual checks. Updated SPEC/AGENTS with active
+scope/hover clarification; affected Help/color/editor/media/export/project guides
+now describe the development UI. No installed-app changes or release preparation.
+
+Broader native regression: final media check passed, including the new inspector
+Preview waiting for a valid typed width draft to commit/refresh
+(.cache/v11-media-final.log). HTML isolation/audience/exports passed
+(.cache/v11-html-final.log). PDF text extraction via existing pdftotext found no
+Play video / Preview video / standalone Interact control label in media.pdf.
+The broader VIDEO suite passed GIF/WebM/MP4 playback, decoded frames, looping and
+seeking but then failed its 40-second workspace-settling wait
+(.cache/v11-video-final.log, video-failure.png retained). No acceptance claim for
+that run. Added phase/state diagnostics to distinguish preview/source-refresh
+failure from thumbnail preparation. Independent native editor checks continued.
+
+Review found an actual R20 omission: Stage::crop_snapshot still used symmetric
+32px/64px fitting after WebKit had moved to ruler-aware 38px/10px horizontal
+margins. Corrected Rust thumbnail cropping to match fitSlide, including its 14px
+center offset. Factored the actual native paper bounds for cropping and now pass
+those bounds to stage/verify.js to compare against the real WebKit paper, so
+future layout edits cannot silently crop rulers or omit a paper edge. This
+correction is within R20, not a speculative R02 drag-ghosting change. Offline
+crop builds passed without warnings; focused native-binary and native geometry/
+regression checks follow. Other Rust/model tests were already 100/100 on 1.1.
+
+The editor regression passed clipboard/Add/Arrange, fractional geometry,
+Shift-resize at bounds, live text, cross-slide history and preview refresh, then
+failed spawning its fresh-process checker with ENOENT
+(.cache/v11-editor-final.log). Cause: I rebuilt target/debug/lectern concurrently
+with that running test; current_exe() referred to the replaced executable. This
+was a diagnostic orchestration error. Rerun against an unchanged binary; do not
+modify production persistence or weaken the reopen check.
+
+The more precise VIDEO rerun passed all assertions after the crop correction
+(.cache/v11-video-detailed.log): GIF animation, muted WebM/MP4 frames/seeking/loop,
+Escape, rapid close/reopen, source refresh/missing/restore, clipboard/history,
+relink geometry and save/reopen. Initial settling failure remains retained;
+its exact cause was not established, so do not claim the crop fix explains it.
+`bash dev/cargo.sh test --locked --bin lectern` passed all five native-binary
+tests (.cache/v11-crop-bin-tests.log). The new native crop-to-DOM assertion also
+ran throughout VIDEO thumbnail preparation. New builds remain warning-free
+(.cache/v11-crop-verified-build.log). Editor/polish/screenshots now run sequentially
+without rebuilding the executable during the fresh-process checks.
+
+Final code review also found that a pending invalid color draft would block the
+new color-only inheritance reset before it could replace that draft. Narrowed
+foreground prevalidation only for the explicit restore-inherited-color intent
+on an actually preset-bound Text object; the resulting cloned element still
+passes the normal atomic model validation. Fixed/role input validation remains
+unchanged. Added that recovery to the focused native color diagnostic. These
+source edits are not rebuilt while the current editor/reopen run is active;
+rebuild and rerun the affected color check afterward.
+
+## 2026-11-23 — 1.1 final native regression and review
+
+Editor rerun against an unchanged executable passed all checks
+(.cache/v11-editor-verified.log), including the fresh-process project validation
+that the earlier concurrent rebuild had invalidated. No production reopen change
+was needed. Native crop-to-paper comparison passed through preview/history cycles.
+Final polish and unsaved-sample README captures follow in the same sequential
+runner, preserving logs. The pending final color build adds only recovery from
+an invalid color draft via explicit inheritance reset, retaining the original
+rule that only valid six-digit hex input updates the custom swatch preview.
+
+Final polish passed (.cache/v11-polish-final.log): nine-point bounds/history,
+reference retention, linked-source details/recovery and exact central header/
+stage RGB equality in light and dark. Screenshot fixture exited zero, but visual
+QA rejected images: the new reference outline's GtkGrid row stayed at its minimum
+height, collapsing the rectangle to a line, and a dark capture contained a stale
+blank WebKit/inspector frame after appearance/scroll changes (GTK allocation
+warnings retained in v11-screenshots-final.log). Added vertical expansion to the
+outline's grid row and used the existing polish diagnostic's WebKit snapshot/
+queue-draw settling pattern before app-only captures. No rejected image copied
+to README. Rebuild and focused color/geometry/capture verification follow.
+
+The user updated the selected podium SVG again at the same path, then explicitly
+said to continue. Preserved the exact user-authored bytes and all alternatives.
+New working SHA256: 65aebd9455236f0f3cfed1f9635ca12522fdb06f3a875a0ccfb1c008fa3c6a74.
+XML parse succeeded (128×128 viewBox); existing rsvg-convert rendered
+.cache/v11-updated-icon.png, reviewed successfully. Offline rebuild passed
+without warnings (.cache/v11-updated-icon-build.log). Extracted the icon from
+generated GResources, compared bytes to the working SVG, and verified that the
+exact matching resource archive occurs in target/debug/lectern: embedded icon
+matches. No artwork edits, new release/tag/install or sandbox change. SPEC/AGENTS
+record the new working hash while retaining the historical stable-release hash.
+
+Final focused color/reference run passed (.cache/v11-controls-reviewed.log),
+including invalid-draft inheritance recovery, preserved font override, all nine
+reference no-ops and explicit native outline-to-corner alignment at both widths.
+Working icon remains exact in the executable. Revised light screenshots passed
+visual QA with a full responsive rectangle, readable rulers and complete content.
+Dark snapshot after live appearance switching still omitted WebKit layers, despite
+native/DOM readiness. Do not publish that frame or claim it proves a production
+rendering fix. Capture fixture now reloads the same authored slide under each
+appearance (normal stage load, no document mutation) before taking the app-only
+capture. This is capture preparation, not a speculative R02/compositor workaround
+in production. Further captures are visually reviewed before README use.
+
+R18 completed with actual app-window captures and visual QA. GTK widget snapshots
+continued to omit WebKit layers, so extended the existing X11 diagnostic helper
+with a read-only screenshot action: exact PID + UTF-8 title, mapped client window,
+explicit root-window rejection, ≤8192 axes/16M pixels, bounded stride, standard
+library PNG encoding. It reads only that app window through the existing desktop
+connection, raises only that target, injects no input and adds no package, socket,
+bus permission or desktop registration. Actual direct captures confirmed blank
+paper can follow programmatic appearance switching in this diagnostic sequence;
+it was not merely a widget snapshot artifact. Fresh dark-only startup captured
+a complete deck. This unresolved rendering observation is added to 1.1 manual
+acceptance; no speculative production paint workaround was applied. R02's original
+drag-edge symptom remains unreproduced/unfixed.
+
+`.cache/v11-window-screenshots.log` and `v11-dark-startup-captures.log` passed their
+state checks. Reviewed the actual exact-window PNGs; chose complete light editor,
+light native theme-role picker and fresh dark overview images. Copied their bytes
+unchanged into docs/screenshots/{editor-1.1-light,colors-1.1-light,editor-1.1-dark}.png.
+README captions identify 1.1.0-dev and pending acceptance, with released 1.0.1
+separate. No personal project paths/data or other applications appear. No synthetic
+image, composited editor mockup or whole-desktop capture was used.
+
+Final implementation status: R19/R20/R11/R15/R08/R18 implemented; R02 investigated
+and explicitly unresolved. Updated user SVG preserved and embedded exactly.
+100 Rust tests, 12 direct JS cases, five focused binary tests and the recorded
+native startup/editor/color/reference/polish/media/HTML/video suites passed in
+their successful runs. Earlier failures and capture limitations remain recorded.
+Offline 1.1.0-dev builds are warning-free, latest v11-window-capture-build.log.
+Physical hover, actual picker/Save As/rename/cancel workflows and live appearance
+switching remain user acceptance items. No 1.1 installation, release/tag, sandbox
+change, dependency download or later-version implementation performed.

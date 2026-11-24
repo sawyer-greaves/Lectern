@@ -89,6 +89,16 @@ pub fn run_startup(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc
             for label in ["Add Slide","Assign Section"] {if !buttons.iter().any(|b|b.label().as_deref()==Some(label)){return Err(format!("Missing {label}"));}}
             let menu=menus.iter().find_map(|m|m.menu_model().filter(|model|(0..model.n_items()).any(|i|model.item_attribute_value(i,"action",None).and_then(|v|v.get::<String>()).as_deref()==Some("win.new")))).ok_or("New menu action missing")?;
             if !(0..menu.n_items()).any(|i|menu.item_attribute_value(i,"action",None).and_then(|v|v.get::<String>()).as_deref()==Some("win.open")){return Err("Open menu action missing".into());}
+            fn find_save(widget:&gtk::Widget)->Option<adw::SplitButton>{
+                if let Some(button)=widget.downcast_ref::<adw::SplitButton>(){if button.label().as_deref()==Some("Save"){return Some(button.clone());}}
+                let mut child=widget.first_child();while let Some(w)=child{if let Some(b)=find_save(&w){return Some(b);}child=w.next_sibling();}None
+            }
+            let save=find_save(controller.window.upcast_ref()).ok_or("Save split button missing")?;
+            if save.action_name().as_deref()!=Some("win.save"){return Err("Save primary action changed".into());}
+            let saves=save.menu_model().ok_or("Save dropdown missing")?;
+            if saves.n_items()!=1 || saves.item_attribute_value(0,"action",None).and_then(|v|v.get::<String>()).as_deref()!=Some("win.save-as"){return Err("Save As dropdown action missing".into());}
+            if (0..menu.n_items()).any(|i|menu.item_attribute_value(i,"action",None).and_then(|v|v.get::<String>()).as_deref()==Some("win.save-as")){return Err("Save As duplicated in presentation menu".into());}
+            if controller.window.application().is_none_or(|app| app.accels_for_action("win.save").is_empty() || app.accels_for_action("win.save-as").is_empty()){return Err("Save shortcuts missing".into());}
             snapshot_after_frame(&controller.window,"v1-startup").await?;
             eprintln!("STARTUP CHECK PASSED: one rendered blank slide, New/Open menu, Open icon, Undo/Redo icons, header notes, Add Slide/Assign Section");Ok(())
         }.await;

@@ -912,3 +912,24 @@ only; the new chat should implement that scope when the user invokes the handoff
 Future versions remain planning only. Preserve accepted behavior, user assets,
 normal Git checkpoints and existing isolation/approval limits. The handoff stops
 for user testing before replacing the accepted installed app or publishing 1.1.
+
+## 48. Version 1.1 implementation authorized — 2026-11-22
+
+The user invoked docs/HANDOFF_1_1.md and authorized implementing only the seven
+1.1 requests: R02/R19/R20/R11/R15/R08/R18, from current main with existing changes
+preserved. Existing offline container, native diagnostic/app-only capture and
+normal Git checkpoint/push authorization continues. No new dependencies,
+installations, sandbox permissions, release publication or 1.2+ implementation.
+Stop for user testing before replacing accepted installed 1.0.1 or releasing 1.1.
+
+During implementation the user clarified R11: media actions appear on hover in
+the editor, native audience presentation and exported HTML presentations. Keep
+actions discoverable through keyboard focus as well. Their placement may be
+center or top; use the upper edge consistently. Exported PDF must show no media
+actions. Hover/focus alone must never start playback or execute imported HTML.
+
+On 2026-11-23 the user updated the same selected podium SVG again and requested
+continuing. Preserve its exact new bytes for 1.1 development, SHA256
+65aebd9455236f0f3cfed1f9635ca12522fdb06f3a875a0ccfb1c008fa3c6a74.
+This supersedes the handoff's historical icon hash for the working checkout;
+accepted installed/published 1.0.1 and alternative icon assets remain unchanged.

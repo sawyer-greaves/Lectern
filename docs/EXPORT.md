@@ -164,3 +164,10 @@ data. Initial export validation does not activate them. PDF and next-slide
 preview use the authored static companion; no imported code runs to generate
 stills. Companion SVG/PDF remains vector through the existing conversion path.
 Private notes never enter the iframe or output. See [HTML figures](INTERACTIVE_HTML.md).
+
+## 1.1 hover actions
+
+Standalone HTML and native audience views reveal upper-edge Play/Interact
+controls on hover or keyboard focus. Activation remains explicit; leaving the
+figure hides an unfocused action. PDF hides these controls and renders the
+frozen still posters/static companions. Notes and editor guides remain excluded.

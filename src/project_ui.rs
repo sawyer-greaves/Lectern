@@ -78,7 +78,6 @@ impl ProjectWindow {
         menu.append(Some("Present…"),Some("win.present"));menu.append(Some("Presenter notes…"),Some("win.notes"));
         menu.append(Some("Copy Object"), Some("win.copy-object"));
         menu.append(Some("Paste Object"), Some("win.paste-object"));
-        menu.append(Some("Save As…"), Some("win.save-as"));
         menu.append(Some("Rename Presentation…"), Some("win.rename"));
         menu.append(Some("Export HTML…"), Some("win.export-html"));
         menu.append(Some("Export PDF…"), Some("win.export-pdf"));
@@ -87,8 +86,9 @@ impl ProjectWindow {
         let more = gtk::MenuButton::builder().icon_name("open-menu-symbolic").menu_model(&menu).build();
         more.set_tooltip_text(Some("Presentation menu"));
         headers[2].pack_end(&more);
-        let save = gtk::Button::with_label("Save");
-        save.set_action_name(Some("win.save"));
+        let saves = gio::Menu::new();
+        saves.append(Some("Save As…"), Some("win.save-as"));
+        let save = adw::SplitButton::builder().label("Save").action_name("win.save").menu_model(&saves).build();
         save.set_tooltip_text(Some("Save project (Ctrl+S)"));
         headers[2].pack_start(&save);
         let content = adw::ToolbarView::new();
@@ -290,6 +290,25 @@ impl ProjectWindow {
         }
         let weak = Rc::downgrade(self);
         workspace.inspector.add_html.connect_clicked(move |_|{if let Some(this)=weak.upgrade(){this.choose_html(false);}});
+        let weak=Rc::downgrade(self);
+        workspace.inspector.preview_video.connect_clicked(move |_| {
+            let Some(this)=weak.upgrade() else {return;};
+            this.commit_inspector(false);
+            if this.workspace.borrow().inspector.pending.get() {return;}
+            let Some((_,element))=this.selected().filter(|(_,e)|matches!(e.content,Content::Video{..})) else {return;};
+            glib::spawn_future_local(async move {
+                // A valid field commit may still be refreshing its thumbnail.
+                for _ in 0..100 {
+                    if this.selected().is_none_or(|(_,e)|e.id!=element.id){return;}
+                    if this.can_edit(){
+                        let id=serde_json::to_string(&element.id).unwrap();
+                        this.workspace.borrow().stage.view.evaluate_javascript(&format!("[...document.querySelectorAll('.element')].find(e=>e.dataset.id==={id})?.querySelector('.preview-video')?.click()"),None,None,gio::Cancellable::NONE, |_| {});
+                        return;
+                    }
+                    glib::timeout_future(std::time::Duration::from_millis(50)).await;
+                }
+            });
+        });
         let weak=Rc::downgrade(self);workspace.inspector.interact_html.connect_clicked(move |_|{if let Some(this)=weak.upgrade(){if let Some((_,e))=this.selected(){this.start(Command::Interact(e.id));}}});
         let weak=Rc::downgrade(self);
         workspace.inspector.add_video.connect_clicked(move |_| {if let Some(this)=weak.upgrade(){this.choose_video(false);}});
@@ -607,7 +626,9 @@ impl ProjectWindow {
             || self.workspace.borrow().frozen.is_visible() || self.workspace.borrow().cover.is_visible()
             || (!explicit && !inspector.pending.get()) { return; }
         let Some((slide_id, mut element)) = self.selected() else { return; };
-        if matches!(element.content, Content::Text { .. } | Content::Math { .. }) && !lectern::customization::valid_paint(&inspector.color.text()) {
+        let restore_color=inspector.paint.intent.get()==Some(false)
+            && matches!(&element.content,Content::Text{style,..} if style.preset.is_some());
+        if !restore_color && matches!(element.content, Content::Text { .. } | Content::Math { .. }) && !lectern::customization::valid_paint(&inspector.color.text()) {
             inspector.error.set_label("Invalid color code"); return;
         }
         let resync=inspector.update(&mut element,&self.deck.borrow());

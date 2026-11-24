@@ -4,6 +4,17 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 
 ## Current authorization
 
+- On 2026-11-23 the user updated assets/icons/candidates/podium-contrasting-edge.svg
+  again. Preserve those exact bytes in 1.1 development (SHA256
+  65aebd9455236f0f3cfed1f9635ca12522fdb06f3a875a0ccfb1c008fa3c6a74).
+  Keep icon alternatives and accepted installed/published 1.0.1 unchanged.
+
+- On 2026-11-22 the user invoked docs/HANDOFF_1_1.md to implement only its seven
+  1.1 requests. Preserve installed stable 1.0.1 and published releases; stop for
+  user testing before installation/release. R11 clarification: media actions
+  appear on hover (and keyboard focus) in editor, audience and HTML exports,
+  never in PDF. No later-roadmap implementation or new dependencies/integrations.
+
 - Installed rc.2 acceptance and final 1.0.0 checks passed; v1.0.0 was published
   on 2026-11-22 under the user’s release request. The user immediately supplied
   an updated selected SVG. It was preserved unchanged in the installed, verified

@@ -6,7 +6,9 @@ window.afterPaint = () => Promise.race([
   new Promise(resolve => setTimeout(resolve, 200))
 ]);
 const fitSlide = () => {
-  const scale = Math.max(0.01, Math.min((innerWidth - 64) / slide.offsetWidth, (innerHeight - 64) / slide.offsetHeight));
+  const scale = Math.max(0.01, Math.min((innerWidth - 48) / slide.offsetWidth, (innerHeight - 64) / slide.offsetHeight));
+  // Reserve 28px for the left ruler and 10px clear space on each side.
+  slide.style.left = `${(innerWidth + 28) / 2}px`;
   slide.style.transform = `translate(-50%, -50%) scale(${scale})`;
   window.updateLayoutAids?.();
 };

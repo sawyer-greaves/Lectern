@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Opt-in X11 input check, restricted to the specified Lectern process window.
+"""Opt-in X11 input/capture, restricted to the specified Lectern process window.
 
 Uses existing system libraries; installs nothing. Run only with desktop approval
 and GDK_BACKEND=x11 for the app. Never types if another window has input focus.
@@ -7,6 +7,8 @@ and GDK_BACKEND=x11 for the app. Never types if another window has input focus.
 import ctypes as c
 import sys
 import time
+import struct
+import zlib
 
 x = c.CDLL("libX11.so.6")
 test = c.CDLL("libXtst.so.6")
@@ -51,6 +53,8 @@ if not display:
 root = x.XDefaultRootWindow(display)
 pid_atom = x.XInternAtom(display, b"_NET_WM_PID", 1)
 pid = int(sys.argv[1])
+requested_title = sys.argv[7] if len(sys.argv) > 7 else None
+name_atom = x.XInternAtom(display, b"_NET_WM_NAME", 1)
 
 def children(window):
     r, parent, result, count = Window(), Window(), c.POINTER(Window)(), c.c_uint()
@@ -69,8 +73,18 @@ def process_id(window):
         x.XFree(data)
     return result
 
+def title_matches(window):
+    if requested_title is None:
+        return True
+    actual, fmt, count, remaining, data = Window(), c.c_int(), c.c_ulong(), c.c_ulong(), c.POINTER(c.c_ubyte)()
+    status = x.XGetWindowProperty(display, window, name_atom, 0, 1024, 0, 0, c.byref(actual), c.byref(fmt), c.byref(count), c.byref(remaining), c.byref(data))
+    value = c.string_at(data, count.value).decode("utf-8", errors="replace") if status == 0 and fmt.value == 8 and data else None
+    if data:
+        x.XFree(data)
+    return value == requested_title
+
 def find(window):
-    if process_id(window) == pid:
+    if process_id(window) == pid and title_matches(window):
         attributes = Attributes()
         if x.XGetWindowAttributes(display, window, c.byref(attributes)) and attributes.map_state == 2 and attributes.width > 100 and attributes.height > 100:
             return window
@@ -110,7 +124,7 @@ def key(name, down):
 
 try:
     action = sys.argv[2]
-    if action == "double-click":
+    if action in ("double-click", "hover"):
         px, py, child = c.c_int(), c.c_int(), Window()
         attributes = Attributes()
         if not x.XGetWindowAttributes(display, window, c.byref(attributes)):
@@ -131,6 +145,8 @@ try:
             raise SystemExit(f"Pointer placement differs from X11 coordinates: requested {px.value},{py.value}; actual {root_x.value},{root_y.value}; local {local_x.value},{local_y.value}")
         if not (0 <= local_x.value < attributes.width and 0 <= local_y.value < attributes.height):
             raise SystemExit("Pointer is outside Lectern; no click sent")
+        if action == "hover":
+            raise SystemExit(0)
         for _ in range(2):
             x.XQueryPointer(display, window, c.byref(query_root), c.byref(query_child), c.byref(root_x), c.byref(root_y), c.byref(local_x), c.byref(local_y), c.byref(mask))
             if abs(root_x.value - px.value) > 3 or abs(root_y.value - py.value) > 3:
@@ -143,6 +159,56 @@ try:
             test.XTestFakeButtonEvent(display, 1, 0, 0)
             x.XSync(display, 0)
             time.sleep(0.08)
+    elif action == "screenshot":
+        # Read only this exact PID/title-matched client window, never the root.
+        class XImage(c.Structure):
+            _fields_ = [("width", c.c_int), ("height", c.c_int), ("xoffset", c.c_int),
+                        ("format", c.c_int), ("data", c.c_void_p), ("byte_order", c.c_int),
+                        ("bitmap_unit", c.c_int), ("bitmap_bit_order", c.c_int),
+                        ("bitmap_pad", c.c_int), ("depth", c.c_int),
+                        ("bytes_per_line", c.c_int), ("bits_per_pixel", c.c_int),
+                        ("red_mask", c.c_ulong), ("green_mask", c.c_ulong),
+                        ("blue_mask", c.c_ulong)]
+        if requested_title is None or window == root:
+            raise SystemExit("Screenshot requires an exact Lectern window title")
+        attributes = Attributes()
+        if not x.XGetWindowAttributes(display, window, c.byref(attributes)) or attributes.map_state != 2:
+            raise SystemExit("Lectern window is not viewable")
+        width, height = attributes.width, attributes.height
+        if not (0 < width <= 8192 and 0 < height <= 8192 and width * height <= 16_000_000):
+            raise SystemExit("Lectern capture dimensions exceed the bound")
+        x.XRaiseWindow(display, window)
+        x.XSync(display, 0)
+        time.sleep(0.4)
+        if process_id(window) != pid or not title_matches(window):
+            raise SystemExit("Lectern capture target changed")
+        x.XGetImage.argtypes = [Display, Window, c.c_int, c.c_int, c.c_uint, c.c_uint, c.c_ulong, c.c_int]
+        x.XGetImage.restype = c.POINTER(XImage)
+        x.XDestroyImage.argtypes = [c.POINTER(XImage)]
+        captured = x.XGetImage(display, window, 0, 0, width, height, c.c_ulong(-1), 2)
+        if not captured:
+            raise SystemExit("Lectern window capture unavailable")
+        try:
+            img = captured.contents
+            if (img.bits_per_pixel, img.byte_order, img.red_mask, img.green_mask, img.blue_mask) != (32, 0, 0xff0000, 0xff00, 0xff):
+                raise SystemExit("Unsupported app-window pixel layout")
+            if not (width * 4 <= img.bytes_per_line <= width * 4 + 4096):
+                raise SystemExit("Unexpected app-window stride")
+            pixels = c.string_at(img.data, img.bytes_per_line * height)
+        finally:
+            x.XDestroyImage(captured)
+        rows = bytearray()
+        for row in range(height):
+            source = pixels[row * img.bytes_per_line:row * img.bytes_per_line + width * 4]
+            rgb = bytearray(width * 3)
+            rgb[0::3], rgb[1::3], rgb[2::3] = source[2::4], source[1::4], source[0::4]
+            rows.append(0)
+            rows.extend(rgb)
+        def chunk(kind, payload):
+            return struct.pack('>I', len(payload)) + kind + payload + struct.pack('>I', zlib.crc32(kind + payload))
+        png = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(bytes(rows))) + chunk(b'IEND', b'')
+        with open(sys.argv[8], 'wb') as output:
+            output.write(png)
     elif action == "type":
         key("Control_L", True)
         try:
@@ -156,6 +222,6 @@ try:
             key(name, False)
             time.sleep(0.02)
     else:
-        raise SystemExit("Expected double-click or type")
+        raise SystemExit("Expected double-click, hover, screenshot or type")
 finally:
     x.XCloseDisplay(display)

@@ -61,8 +61,15 @@ binding until selected explicitly. The bundled sample and demo are authored
 with explicit roles/styles so switching Light/Dark demonstrates inheritance.
 
 Color `#rrggbb` is always fixed; `role:ink` / `role:accent` follows palette roles.
-Matching hex values never imply inheritance. Manual color picking makes a fixed
-override. Existing schema-1/2/3 objects retain stored colors/fonts/sizes. Equation
+Matching hex values never imply inheritance. The foreground picker offers all
+twelve named roles and a custom swatch.
+Choosing Theme · Ink / Accent / another role stores an explicit binding; Custom
+freezes the resolved color. A native swatch choice makes a fixed override.
+Text style · inherited identifies a preset's inherited color; choosing a role
+sets only its color override, even when that role already supplies the visible
+color. Use text style color restores just color inheritance without resetting
+font/size overrides. Equation foreground uses the same role/custom choices;
+its Background toggle retains the accepted theme behavior. Existing schema-1/2/3 objects retain stored colors/fonts/sizes. Equation
 Background follows its saved role and the selected surface_border; its visibility
 is separate. Named text styles apply to Text objects, not equations/media.
 

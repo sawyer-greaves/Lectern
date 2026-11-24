@@ -173,6 +173,8 @@ checks the About dialog's disclosure/link without opening an external browser.
 Keep failures and repeat physical checks above; no new integration is implied.
 
 
+Video Play and HTML Interact actions appear at the upper edge on hover or
+keyboard focus in the audience view. Hover alone never activates media.
 Interactive HTML objects have an Interact control in the audience view. Their
 scripts run in an opaque-origin sandbox with the presenter bridge in a separate
 JavaScript world. Notes and next-slide preview remain private/static. Escape
