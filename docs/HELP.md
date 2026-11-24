@@ -277,3 +277,33 @@ between presentations preserves the source's appearance. No fonts are installed.
 Theme, Template, Math macros and Sections buttons have no ellipses. The selected
 object-type indicator is flat. The two pasteboard/recovery buttons and automatic
 zoom-out are removed; use the object dropdown and X/Y for off-slide objects.
+
+
+## Project-owned assets and portable ZIP (1.5)
+
+Media starts linked. Select media and choose Make project copy to stop following
+its original files; HTML copies its source and preview together. Shared sources
+update together. Save an unsaved project first when prompted. Originals are kept;
+Cancel changes nothing. Undo restores links and Redo restores project copies.
+Presentation menu → Make project copies of all assets also includes the logo.
+Source details identifies Project copy versus Linked. Relink can choose a new
+live source again. Save As copies owned files, including files needed by history;
+live links continue following their original files. Copied files are retained
+for Undo/Redo and are not automatically deleted. Cross-project clipboard paste
+still creates links; use Make project copy to own those sources in the destination.
+
+Presentation menu → Export project ZIP makes an editable copy with referenced
+assets, embedded designs, reveal groups and PRIVATE PRESENTER NOTES. Extract the
+whole ZIP, then Open its Lectern project folder. It does not save/change the
+current project or detach its live links. Fonts are named, not bundled; the
+recipient may need matching installed fonts. HTML sources need to be self-contained
+under the existing offline interaction rules. Nothing is downloaded or activated
+by packaging. Missing/invalid files prevent packaging and preserve existing output.
+Copies/packages allow 256 MiB of total sources, with existing per-format limits.
+On a failed copy, some unreferenced files may remain; originals and deck data are
+preserved. Retain them for history; there is no automatic cleanup in 1.5.
+
+Export HTML continues to embed assets in one standalone file using its existing
+button, without presenter notes. Export PDF remains static. No separate HTML ZIP
+option or direct ZIP editing/import is needed. This development version does not
+guarantee compatibility with previous 1.x projects. Keep originals.

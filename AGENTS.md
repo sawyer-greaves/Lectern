@@ -4,6 +4,14 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 
 ## Current authorization
 
+- On 2026-11-24 the user accepted the 1.4 refinements and authorized 1.5 (R05/R04).
+  ZIP means an editable Lectern project with assets; existing HTML export must
+  continue including assets through its existing button. Backward compatibility
+  is optional for ALL 1.x versions. See SPEC 55 and docs/PORTABLE_PROJECTS.md.
+  Implement/test/document/normal commit/push, then stop for testing. Preserve the
+  installed/published 1.3.0, user assets and releases; no install/publication,
+  dependencies/downloads/integrations, sandbox expansion or 1.6 work authorized.
+
 - On 2026-11-24 the user requested final 1.4 refinements before moving to 1.5:
   equal-width selection boxes/ruler projections in the GNOME accent, distinguishable
   snapping guides, no empty reveal-object pickers showing (None), icon timer

@@ -5774,3 +5774,164 @@ icons and their tooltips. The hour boundary and eight-hour timing simulation
 already passed without waiting an hour. See docs/APPEARANCES.md and
 PRESENTER.md for broader acceptance/recovery. Keep originals and report an exact
 step/log if anything differs; no installation or new download is needed.
+
+
+## 2026-11-24 — 1.4 accepted; 1.5 owned assets and editable ZIP invoked
+
+User accepted the final 1.4 checkpoint a1794dc (clean starting main) and requested
+1.5. Answered the material ZIP ambiguity: editable Lectern project with assets;
+existing Export HTML must continue embedding its assets through the existing
+button. Further clarification: backward compatibility is optional for ALL 1.x
+versions. No compatibility rewrite/migration work was added. Unsupported/invalid
+Open still preserves original files. Implementation/normal commit/push continues;
+stop for user testing, no install/release/tag/new downloads/integrations or 1.6.
+
+Explained intended files before edits: model/source resolution/history/project I/O,
+clipboard handling, new portable module, native controls, tests/diagnostics,
+version metadata and guides/spec/notes. Added a small private-output mode to the
+existing atomic export destination helper because editable ZIPs include notes;
+HTML/PDF retain their prior output behavior. Cargo.toml/Cargo.lock now identify
+1.5.0; no dependency additions or version changes. Schema11 adds owned source
+paths directly under assets/owned/, distinguished from existing live project and
+external links. Existing asset IDs/sharing, object identities/geometry/style,
+branding, notes and reveal groups are preserved by source-copy operations.
+
+Selected-media Make project copy copies both HTML and companion together;
+Make project copies of all assets also includes the logo. Confirmations explain
+shared references, retained originals and Undo/Redo. Unsaved documents must Save
+first; cancelling confirmation/Save keeps links unchanged. All inputs are bounded
+and validated before writing files/applying one atomic history operation.
+Unique owned names avoid basename collisions, files are never overwritten, and
+Undo retains copied files for Redo. No asset garbage collection/deletion. Write
+failures can leave unreferenced copies; document state and originals stay intact.
+Save As copies current AND history-owned files, while relative live links still
+externalize toward originals. Same-project clipboard reuses assets; cross-project
+clipboard stays explicitly linked to source-project files until Make project copy.
+
+Portable ZIP freezes current editable data plus every referenced source (including
+video, HTML/companion and logo), prunes unused asset metadata and rewrites packaged
+sources to generated owned paths. It changes neither current links nor document
+history. ZIP includes private notes, stated in picker and README; owner-only file
+permissions. Standard ZIP32 STORE members, no new crate or archive executable.
+Extract externally then Open its ordinary Lectern project folder. Font files are
+not bundled/installed. Self-contained HTML rules and existing isolated interaction
+remain; no dependency crawling/download. Source-copy/ZIP budget256MiB, existing
+32MiB static/HTML and512MiB video limits, 8MiB deck limit. ZIP output cannot replace
+sources, project data or the asset/history store; freeze failures preserve previous
+output. Existing HTML still embeds assets/fonts and excludes private notes; static
+PDF and accepted reveal behavior stay intact.
+
+Observed checks so far:
+- Offline dev/cargo.sh test --locked iterations compiled/passed existing + new
+  tests. Early native/test source imports produced unused-import warnings; removed
+  those imports explicitly. .cache/v15-ready-tests.log passes all123 Rust cases
+  with no compiler warnings/errors. .cache/v15-ready-build.log passed warning-free.
+- Tightened owned path validation to require a real third filename component
+  (reject trailing slash/dot). Focused final `bash dev/cargo.sh test --locked
+  --test portable` passed all9 cases warning-free, .cache/v15-portable-final-tests.log.
+  Coverage includes all supported source formats byte-for-byte, shared IDs,
+  original changes/unavailability, exact Undo/Redo, persistence, Save As/history,
+  cross-project clipboard link semantics, invalid/missing/oversize sources,
+  malformed/duplicate source operations, parent symlinks, collisions, revision and
+  invalid-deck rejection before writes, archive destination protection and prior
+  output preservation. ZIPs can freeze accessible linked media before first Save.
+- Five exact direct node dev/tests/{geometry,appearances,inline-editor,math,
+  interactive}.test.cjs checks passed all23 cases, .cache/v15-js-*.log.
+- Python stdlib zipfile independently passed ZIP CRC, member names, relative owned
+  references, editable-deck equality except source paths, SHA256 source-byte checks
+  and extraction. First host-side comparison assumed the container's /workspace
+  alias existed on the host; fixed only the test fixture-path mapping. The same
+  archive then passed unchanged, .cache/v15-package-test-e5acde99-1dd3-4f22-87b4-53c5ef078622/portable.zip.
+- Updated guide links resolve; git diff --check passes. Selected user SVG remains
+  65aebd9455236f0f3cfed1f9635ca12522fdb06f3a875a0ccfb1c008fa3c6a74.
+  Read-only installed Flatpak commit unchanged:
+  5e8e8edb7028f648e475388e13197c1a39392eaf010e344d192ae53c01c9d89d.
+
+Native commands use GDK_BACKEND=x11 G_DEBUG=fatal-criticals
+LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_APPEARANCE=light/dark
+LECTERN_VERIFY_1_5=1 ./target/debug/lectern; existing reveal regression uses
+LECTERN_VERIFY_1_4=1. Generated fixtures only, cloned source bytes, muted media,
+app-only captures and existing offline desktop connection. No rebuild may overlap
+a native run. Expected: 1.5 PORTABLE PROJECT CHECK PASSED with an extracted
+fresh-process child success, and 1.4 APPEARANCES CHECK PASSED. Keep failures/logs;
+fix reported causes, rebuild offline, repeat affected checks. No installation,
+network download, audio/hardware/printer test or expanded permission is needed.
+
+First native light run failed before copying: Unexpected dialog: Select an object
+with linked sources. Its pending message dialog kept the failed app alive; stopped
+only the exact /proc exe with LECTERN_VERIFY_1_5=1 using SIGTERM. Collector recorded
+exit-15 in .cache/v15-native-results.json, NOT a pass. Initial frozen binary SHA256
+ece2ebf05fc029b7df0135a0b34d078af10008c2d16a3d70fe6ca24595ef7c66 stayed unchanged.
+Inspection found preview readiness precedes a delayed selection-restoration
+callback; the synthetic signal can be emitted before a physically available
+control is ready. Added stable native readiness/selection assertions and progress
+markers, and modal cleanup on diagnostic failure, without a speculative production
+selection change. Rebuild .cache/v15-native-ready-build.log passed warning-free.
+A focused native repeat is in progress; results/any further findings follow below.
+
+
+### 1.5 final observed validation and testing gate
+
+The focused native repeat passed without any production selection change. Both
+light AND dark suites exercised real Make project copy confirmations/Cancel,
+selected HTML+preview and shared-logo references, exact Undo/Redo, collect-all,
+owned/linked status/control sensitivity, ZIP history exclusion and byte-preserving
+source detachment. Their generated originals were renamed unavailable before
+packaging/reopen checks. Independent Python verified archive CRCs, safe member
+names, SHA256 source equality and editable data; fresh native children reopened
+the extracted owned project, decoded its assets, exported embedded HTML and
+presented it without notes leakage. Both child checks printed 1.5 EXTRACTED REOPEN
+CHECK PASSED and returned0. Existing full native reveal/HTML/muted-video/PDF/static
+regression printed 1.4 APPEARANCES CHECK PASSED and returned0.
+
+Final functional logs: .cache/v15-native-{light-retry,dark,reveal-regression}.log;
+results .cache/v15-native-final-results.json. All3 application exits0, collector
+exit0, no final native warnings/criticals/allocator messages. Frozen executable
+SHA256 a0c1ca93d50a9b5b8aa7d39d8e9a068b7f7d0f396fe4ecaac2483837bcf236b5
+unchanged throughout. Light fixture .cache/v15-portable-ad5c1832-3d7d-4941-8f2f-5ea5e60d6418;
+dark .cache/v15-portable-eea5f8b0-cd7b-41dd-805e-71f9801c0c34. Each retains
+zip-verify.log, fresh-reopen.log, portable.zip, detached.zip, extracted project and
+embedded portable.html. Original generated source folders remain unavailable.
+
+The upper-inspector captures did not show the new source controls below the
+scroll area, so added a focused diagnostic-only capture branch (no production
+changes). After all functional children ended, rebuilt warning-free in
+.cache/v15-source-controls-build.log. New opt-in LECTERN_VERIFY_1_5_CAPTURE=1
+with existing native flags scrolls the real inspector, checks Make-copy bounds
+at two panel widths, captures Linked/enabled and Project copy/disabled states,
+and invokes the existing Source details popover. Both light/dark runs printed
+1.5 SOURCE CONTROLS CHECK PASSED and exited0; wrapper0, no warnings/criticals.
+.cache/v15-source-controls-results.json records unchanged final executable SHA256
+49fb04e2e697694aa202ce04ff430b3d46d9c10c4416b963c7a7bf3c2d342760.
+Reviewed screenshots/v15-linked-dark.png and v15-owned-light-narrow.png: source
+status and copy/relink/interact controls fit fully within the viewport; enabled
+and disabled states are visible. The GTK editor-window capture does not render
+the separate mapped popover, so do not claim visual popover placement acceptance
+from v15-source-details-* alone; real hover/popover/picker input remains manual.
+
+All123 full Rust cases and23 JS cases passed; final9 portability cases passed
+after the final production owned-path validation change. Later Rust edits only
+strengthened the new native diagnostic's readiness/failure cleanup and added
+source-control captures; final binary builds warning-free. No test failure was
+relabeled a pass. The initial native failure/termination remains in its own log
+and results; final focused repeats demonstrate the corrected check synchronization.
+
+Final review: updated local guide links resolve; git diff --check passes.
+Cargo.lock diff changes only Lectern's own version; no new dependencies/tools.
+Icon and Flatpak manifest unchanged. Read-only remote main is a1794dc069… and
+published v1.3.0 tag remains26659ddfae… before normal checkpoint/push. Installed
+Flatpak commit and selected SVG SHA256 remain the exact identities above.
+No install, publication, tag, sandbox/system change, new integration, source-file
+deletion or 1.6 work. Commit/push normal main under standing authorization.
+
+Ready for USER TESTING, not declared accepted/released. Freshly launch
+`/home/sawyer-greaves/repos/Lectern/target/debug/lectern` and follow the four
+exercises in docs/PORTABLE_PROJECTS.md using disposable projects. In particular,
+use real Save/Save As/ZIP file pickers, cancel unsaved-save flows, inspect source
+details/hover state and test Undo/Redo across Save As. Extract ZIP elsewhere with
+original test sources unavailable, then edit/save/reopen and explicitly play
+muted media/interact with HTML. ZIP includes private notes; standalone HTML does
+not. Retain originals because ALL1.x backward compatibility is optional. On
+failure preserve the exact fixture/log, fix source/storage or choose a fresh
+destination and retry with existing offline tools; no installation/download or
+expanded filesystem permission is required. Stop for testing here.

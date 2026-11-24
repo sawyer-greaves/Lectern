@@ -33,7 +33,7 @@ impl Links {
         for monitor in self.monitors.borrow_mut().drain(..) { monitor.cancel(); }
         let targets: Vec<PathBuf> = assets.iter().filter_map(|asset| match &asset.source {
             AssetSource::External {path} => Some(PathBuf::from(path)),
-            AssetSource::Project {path} => directory.map(|directory| directory.join(path)),
+            AssetSource::Project {path} | AssetSource::Owned {path} => directory.map(|directory| directory.join(path)),
         }).collect();
         let roots: BTreeSet<_> = targets.iter().filter_map(|path|
             path.ancestors().skip(1).find(|parent| parent.is_dir()).map(Path::to_path_buf)).collect();

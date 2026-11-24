@@ -25,3 +25,5 @@ pub mod interactive;
 pub mod portal;
 
 pub mod canvas;
+
+pub mod portable;

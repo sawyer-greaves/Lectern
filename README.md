@@ -22,7 +22,9 @@ presentation from the accepted 1.1 work, before the 1.3 canvas changes.
 Version 1.4 adds [grouped reveal steps and optional video playback](docs/APPEARANCES.md),
 shared text/monospace defaults, compact rulers and clearer assignment controls.
 
-The current source version is **1.4.0 development**; see the [canvas guide](docs/CANVAS.md) and
+Version 1.5 adds [project-owned sources and editable ZIP sharing](docs/PORTABLE_PROJECTS.md).
+
+The current source version is **1.5.0 development**; see the [canvas guide](docs/CANVAS.md) and
 [rich text guide](docs/RICH_TEXT.md).
 
 ![Lectern editor with academic slides and positioning controls](docs/screenshots/editor-1.1-light.png)

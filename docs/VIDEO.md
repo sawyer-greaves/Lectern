@@ -122,3 +122,8 @@ Editor Preview and audience/exported-HTML Play actions appear on hover or
 keyboard focus at the upper edge. Selection alone does not keep them visible.
 Hover/focus never starts playback. PDF shows only the still poster, without
 action labels. See [1.1 acceptance](ACCEPTANCE_1_1.md) for physical input checks.
+
+
+For explicit project-owned source copies and editable ZIP sharing, see
+[portable projects](PORTABLE_PROJECTS.md). Existing standalone HTML continues to
+include its assets through Export HTML; ZIP is for editable Lectern projects.

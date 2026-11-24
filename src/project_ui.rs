@@ -5,7 +5,7 @@ use lectern::{object_clipboard::{self, ObjectCopy}, editor::{History, Request}, 
 use crate::workspace::Workspace;
 use webkit6::prelude::WebViewExt;
 
-enum Command { Interact(String), About, Present(bool), Notes, Help, Demo, New, Open, Save, SaveAs, Rename, Close, OpenPath(PathBuf), Export(bool) }
+enum Command { Own(bool), ExportZip, Interact(String), About, Present(bool), Notes, Help, Demo, New, Open, Save, SaveAs, Rename, Close, OpenPath(PathBuf), Export(bool) }
 
 pub struct ProjectWindow {
     pub window: adw::ApplicationWindow,
@@ -81,6 +81,8 @@ impl ProjectWindow {
         menu.append(Some("Rename Presentation…"), Some("win.rename"));
         menu.append(Some("Export HTML…"), Some("win.export-html"));
         menu.append(Some("Export PDF…"), Some("win.export-pdf"));
+        menu.append(Some("Export project ZIP"),Some("win.export-zip"));
+        menu.append(Some("Make project copies of all assets"),Some("win.own-assets"));
         let help=gio::Menu::new();help.append(Some("Help & authoring guide…"),Some("win.help"));help.append(Some("Open demo presentation"),Some("win.demo"));menu.append_submenu(Some("Help"),&help);
         menu.append(Some("About Lectern"),Some("win.about"));
         let more = gtk::MenuButton::builder().icon_name("open-menu-symbolic").menu_model(&menu).build();
@@ -102,13 +104,13 @@ impl ProjectWindow {
         let this = Rc::new(Self { window, html_preview:RefCell::new(None),presentation:RefCell::new(None),workspace: RefCell::new(workspace), deck, location: RefCell::new(location),
             title, content, headers, keys: RefCell::new(keys), actions: RefCell::new(Vec::new()),
             saved, history: RefCell::new(History::default()), text_session: RefCell::new(None), dirty: Cell::new(false), rename_folder: Cell::new(false), busy: Cell::new(false), allow_close: Cell::new(false), figure_links, clipboard_busy: Cell::new(false), last_paste: RefCell::new(Vec::new()), paste_serial: Cell::new(0) });
-        for (name, accelerator) in [("about",""),("present","F5"),("present-current","<Shift>F5"),("notes","<Control><Shift>n"),("help", "F1"), ("demo", "<Control><Alt>d"), ("new", "<Control>n"), ("open", "<Control>o"), ("save", "<Control>s"),
+        for (name, accelerator) in [("export-zip",""),("own-assets",""),("about",""),("present","F5"),("present-current","<Shift>F5"),("notes","<Control><Shift>n"),("help", "F1"), ("demo", "<Control><Alt>d"), ("new", "<Control>n"), ("open", "<Control>o"), ("save", "<Control>s"),
             ("save-as", "<Control><Shift>s"), ("rename", "F2"), ("export-html", "<Control><Alt>h"), ("export-pdf", "<Control><Alt>p")] {
             let action = gio::SimpleAction::new(name, None);
             let weak = Rc::downgrade(&this);
             action.connect_activate(move |_, _| {
                 if let Some(this) = weak.upgrade() {
-                    let command = match name { "about"=>Command::About,"present"=>Command::Present(false),"present-current"=>Command::Present(true),"notes"=>Command::Notes,"help"=>Command::Help,"demo"=>Command::Demo, "new" => Command::New, "open" => Command::Open,
+                    let command = match name { "export-zip"=>Command::ExportZip,"own-assets"=>Command::Own(true), "about"=>Command::About,"present"=>Command::Present(false),"present-current"=>Command::Present(true),"notes"=>Command::Notes,"help"=>Command::Help,"demo"=>Command::Demo, "new" => Command::New, "open" => Command::Open,
                         "save" => Command::Save, "save-as" => Command::SaveAs, "export-html"=>Command::Export(false), "export-pdf"=>Command::Export(true), _ => Command::Rename };
                     this.start(command);
                 }
@@ -318,6 +320,8 @@ impl ProjectWindow {
                 if relink && this.selected().is_some_and(|(_,element)|matches!(element.content,Content::Video {..})){this.choose_video(true);}else{this.choose_figure(relink);}
             } });
         }
+        let weak=Rc::downgrade(self);
+        workspace.inspector.make_copy.connect_clicked(move |_|{if let Some(this)=weak.upgrade(){this.start(Command::Own(false));}});
         let weak = Rc::downgrade(self);
         workspace.inspector.add_html.connect_clicked(move |_|{if let Some(this)=weak.upgrade(){this.choose_html(false);}});
         let weak=Rc::downgrade(self);
@@ -472,15 +476,17 @@ impl ProjectWindow {
         let mut ready=true;let mut loading=false;let mut details=Vec::new();let mut names=Vec::new();
         for(id_index,id)in ids.iter().enumerate(){
             let Some(asset)=data.assets.iter().find(|a|a.id==*id)else{ready=false;continue;};
-            let source=match &asset.source{AssetSource::External{path}=>path.clone(),AssetSource::Project{path}=>format!("Project: {path}")};
+            let source=match &asset.source{AssetSource::External{path}=>path.clone(),AssetSource::Project{path}=>format!("Project link: {path}"),AssetSource::Owned{path}=>format!("Project copy: {path}")};
             let view=views.get(*id);let valid=view.is_some_and(|v|v.image.is_some()||(asset.media_type==lectern::model::MediaType::Html&&v.message.is_empty()));ready&=valid;
             loading|=view.is_none()||view.is_some_and(|v|v.message.starts_with("Loading"));
             let role=if matches!(element.content,Content::InteractiveHtml{..}){if id_index==0{"HTML"}else{"Preview"}}else{"Source"};
-            let message=if valid{"Linked"}else{view.map(|v|v.message.as_str()).filter(|s|!s.is_empty()).unwrap_or("Loading…")};details.push(format!("{role}\n{source}\n{message}"));
-            names.push(std::path::Path::new(match &asset.source{AssetSource::External{path}|AssetSource::Project{path}=>path}).file_name().and_then(|n|n.to_str()).unwrap_or("Source").to_string());
+            let message=if valid{if matches!(asset.source,AssetSource::Owned{..}){"Project copy"}else{"Linked"}}else{view.map(|v|v.message.as_str()).filter(|s|!s.is_empty()).unwrap_or("Loading…")};details.push(format!("{role}\n{source}\n{message}"));
+            names.push(std::path::Path::new(match &asset.source{AssetSource::External{path}|AssetSource::Project{path}|AssetSource::Owned{path}=>path}).file_name().and_then(|n|n.to_str()).unwrap_or("Source").to_string());
         }
         inspector.figure_source.set_text(&details.join("\n\n"));inspector.source_details.set_tooltip_text(Some(&names.join(" · ")));
-        inspector.figure_status.set_text(if ready{"Linked"}else if loading{"Loading…"}else{"Source unavailable"});
+        let owned=ids.iter().all(|id|data.assets.iter().any(|a|a.id==*id&&matches!(a.source,AssetSource::Owned{..})));
+        inspector.make_copy.set_sensitive(!owned);inspector.make_copy.set_tooltip_text(Some(if owned{"These sources are already project-owned copies"}else{"Copy these sources into the project; shared sources update together. Originals are kept."}));
+        inspector.figure_status.set_text(if ready{if owned{"Project copy"}else{"Linked"}}else if loading{"Loading…"}else{"Source unavailable"});
         inspector.video_hint.set_visible(false);
         if let Content::Video{asset_id,..}=&element.content{let gif=data.assets.iter().any(|a|a.id==*asset_id&&a.media_type==lectern::model::MediaType::Gif);inspector.video_loop.set_visible(!gif);inspector.video_muted.set_visible(!gif);}
         let padded=element.content.poster_id().and_then(|id|views.get(id)).and_then(|v|v.image.as_ref()).is_some_and(|image|{let r=lectern::figures::fitted_rect(image.width,image.height,element.rect);(r.width-element.rect.width).abs()>0.01||(r.height-element.rect.height).abs()>0.01});inspector.fit_figure.set_visible(padded);
@@ -881,6 +887,7 @@ impl ProjectWindow {
         } else { self.after_edit(true); }
     }
 
+    pub(crate) fn project_directory(&self)->Option<PathBuf>{self.location.borrow().as_ref().map(|l|l.directory.clone())}
     pub fn deck_snapshot(&self) -> Deck { self.deck.borrow().clone() }
     pub fn finish_diagnostic(&self) { self.allow_close.set(true); self.window.close(); }
 
@@ -944,6 +951,7 @@ impl ProjectWindow {
         self.title.set_subtitle(&subtitle);
         for action in self.actions.borrow().iter() {
             let enabled = match action.name().as_str() {
+                "own-assets" => lectern::portable::used_ids(&data).iter().any(|id|data.assets.iter().any(|a|a.id==*id&&!matches!(a.source,AssetSource::Owned{..}))),
                 "undo" => self.history.borrow().can_undo(), "redo" => self.history.borrow().can_redo(),
                 "copy-object" => workspace.stage.selection.borrow().is_some(),
                 "paste-object" => !self.clipboard_busy.get() && self.window.clipboard().formats().contain_mime_type(object_clipboard::MIME),
@@ -999,7 +1007,7 @@ impl ProjectWindow {
         }
         if self.busy.replace(true) { return; }
         self.refresh();
-        let this = self.clone();let exporting=matches!(command,Command::Export(_));let presenting=matches!(command,Command::Present(_));
+        let this = self.clone();let exporting=matches!(command,Command::Export(_)|Command::ExportZip);let presenting=matches!(command,Command::Present(_));
         glib::spawn_future_local(async move {
             if let Err(error) = this.execute(command).await { this.message(if exporting {"Export failed"}else if presenting {"Presentation"}else{"Project operation failed"}, &error).await; }
             this.busy.set(false);
@@ -1041,6 +1049,43 @@ impl ProjectWindow {
             Err(error) if error.matches(gtk::DialogError::Dismissed) || error.matches(gtk::DialogError::Cancelled) => Ok(None),
             Err(error) => Err(format!("Could not choose a project folder: {error}")),
         }
+    }
+
+    async fn own_choose(self:&Rc<Self>,all:bool)->Result<(),String>{
+        let ids=if all{lectern::portable::used_ids(&self.deck.borrow())}else{
+            self.selected().ok_or("Select an object with linked sources.")?.1.content.asset_ids().into_iter().map(str::to_owned).collect()
+        };
+        let count=self.deck.borrow().assets.iter().filter(|a|ids.contains(&a.id)&&!matches!(a.source,AssetSource::Owned{..})).count();
+        if count==0{return Ok(());}
+        let prompt=format!("Copy {count} source file(s) into this project and stop following their originals? Shared sources update together. HTML includes its preview. Original files are kept. Undo restores links; copied files remain available for Redo.{}",if self.location.borrow().is_none(){" Save the project first in the next dialog."}else{""});
+        let d=adw::AlertDialog::new(Some("Make project copies?"),Some(&prompt));d.add_responses(&[("cancel","Cancel"),("copy","Make copies")]);d.set_default_response(Some("cancel"));d.set_close_response("cancel");
+        if d.choose_future(Some(&self.window)).await!="copy"{return Ok(());}
+        let needs_save=self.location.borrow().is_none();
+        if needs_save&&!self.save(false).await?{return Ok(());}
+        self.own_ids(ids).await
+    }
+    pub async fn own_ids(self:&Rc<Self>,ids:std::collections::BTreeSet<String>)->Result<(),String>{
+        let directory=self.location.borrow().as_ref().ok_or("Save the project before making project copies.")?.directory.clone();
+        let before=self.deck_snapshot();let snapshot=before.clone();
+        self.workspace.borrow().stage.status().set_label("Copying project assets…");
+        let operation=io(move||{let copies=lectern::portable::copies(&snapshot,&directory,&ids)?;copies.write_to(&directory)?;Ok(copies.operation)}).await?;
+        if self.deck_snapshot()!=before{return Err("The presentation changed while copying; retry. Copies were retained without changing links.".into());}
+        let changed=self.history.borrow_mut().apply(&mut self.deck.borrow_mut(),operation)?;
+        if changed{self.sync_edited_slides_inner(&before,None,true);}
+        Ok(())
+    }
+    async fn zip_choose(self:&Rc<Self>)->Result<(),String>{
+        let filter=gtk::FileFilter::new();filter.set_name(Some("Editable Lectern project ZIP (includes presenter notes)"));filter.add_suffix("zip");let filters=gio::ListStore::new::<gtk::FileFilter>();filters.append(&filter);
+        let name:String=self.deck.borrow().title.chars().take(100).map(|c|if c.is_control()||c=='/'||c=='\\'{'-'}else{c}).collect();
+        let picker=gtk::FileDialog::builder().title("Export editable project ZIP (includes presenter notes)").initial_name(format!("{}.zip",name.trim_matches([' ','.']))).filters(&filters).build();
+        match picker.save_future(Some(&self.window)).await{Ok(file)=>self.zip_path(file.path().ok_or("Choose a local ZIP destination.")?).await,Err(e)if e.matches(gtk::DialogError::Dismissed)||e.matches(gtk::DialogError::Cancelled)=>Ok(()),Err(e)=>Err(e.to_string())}
+    }
+    pub async fn zip_path(self:&Rc<Self>,path:PathBuf)->Result<(),String>{
+        if self.workspace.borrow().inspector.pending.get(){return Err("Correct the pending inspector value before exporting.".into());}
+        let deck=self.deck_snapshot();let directory=self.location.borrow().as_ref().map(|l|l.directory.clone());
+        self.workspace.borrow().stage.status().set_label("Packaging project assets…");
+        let shown=path.clone();io(move||lectern::portable::write_archive(&deck,directory.as_deref(),&path)).await?;
+        self.workspace.borrow().stage.status().set_label(&format!("Exported {}",shown.display()));Ok(())
     }
 
     async fn export_choose(self:&Rc<Self>,pdf:bool)->Result<(),String>{
@@ -1100,6 +1145,8 @@ impl ProjectWindow {
             let Some(parent) = self.choose_folder(true).await? else { return Ok(false); };
             deck.title = name;
             let candidate = deck.clone();
+            let assets=self.history.borrow().owned_assets();let base=previous.as_ref().map(|p|p.directory.clone());let owned_deck=deck.clone();
+            let owned=io(move||lectern::portable::Files::owned(&owned_deck,&assets,base.as_deref())).await?;
             let checked_parent = parent.clone(); let checked_name = deck.title.clone();
             let collision = io(move || project::named_collision(&checked_parent, &checked_name)).await?;
             if let Some(location) = collision {
@@ -1109,8 +1156,8 @@ impl ProjectWindow {
                 dialog.set_response_appearance("replace", adw::ResponseAppearance::Destructive);
                 dialog.set_close_response("cancel"); dialog.set_default_response(Some("cancel"));
                 if dialog.choose_future(Some(&self.window)).await != "replace" { return Ok(false); }
-                io(move || project::replace_confirmed(&location, &candidate)).await?
-            } else { io(move || project::create_named(&parent, &candidate)).await? }
+                io(move || project::replace_confirmed_with_assets(&location, &candidate,&owned)).await?
+            } else { io(move || project::create_named_with_assets(&parent, &candidate,&owned)).await? }
         } else {
             let mut previous = previous.clone().unwrap();
             let renaming = self.rename_folder.get() && previous.directory.file_name().is_none_or(|name| name != deck.title.as_str());
@@ -1172,6 +1219,8 @@ impl ProjectWindow {
     }
     async fn execute(self: &Rc<Self>, command: Command) -> Result<(), String> {
         match command {
+            Command::Own(all)=>self.own_choose(all).await?,
+            Command::ExportZip=>self.zip_choose().await?,
             Command::Interact(id)=>self.interact_html(&id).await?,
             Command::About=>{crate::about_ui::show(&self.window);},
             Command::Present(current)=>self.present(current).await?,

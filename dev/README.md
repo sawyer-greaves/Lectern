@@ -517,3 +517,10 @@ See [export workflow and acceptance](../docs/EXPORT.md). The user approved nativ
 export diagnostics including file printing, generated .cache fixtures, app-only
 captures and muted local media. Physical printers and sound-output checks were
 not requested. Normal build/test commands remain unchanged.
+
+
+1.5 ownership/ZIP checks use `LECTERN_VERIFY_1_5=1` with the existing
+`LECTERN_VERIFY_RENDER=1` opt-in. See [portable project checks](../docs/PORTABLE_PROJECTS.md).
+Fixtures stay in .cache, Python stdlib independently verifies ZIPs, and a fresh
+native child reopens extracted assets without their original links. Offline build,
+muted app-only integration, no concurrent rebuild and no-install boundaries persist.

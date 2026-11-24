@@ -93,10 +93,12 @@ impl Destination {
         let previous=match fs::symlink_metadata(path){Ok(meta) if meta.is_file()=>Some(stamp(&meta)),Ok(_)=>return Err("Export destination must be a regular file, not a link or folder.".into()),Err(e) if e.kind()==std::io::ErrorKind::NotFound=>None,Err(_)=>return Err("Cannot inspect export destination.".into())};
         Ok(Self{path:path.into(),previous})
     }
-    pub fn write(&self,bytes:&[u8])->Result<(),String>{
+    pub fn write(&self,bytes:&[u8])->Result<(),String>{self.write_mode(bytes,0o666)}
+    pub fn write_private(&self,bytes:&[u8])->Result<(),String>{self.write_mode(bytes,0o600)}
+    fn write_mode(&self,bytes:&[u8],mode:u32)->Result<(),String>{
         let parent=self.path.parent().ok_or("Choose an export folder.")?;
         let temporary=parent.join(format!(".lectern-export-{}.tmp",crate::model::new_id()));
-        let mut file=OpenOptions::new().write(true).create_new(true).open(&temporary).map_err(|_|"Cannot create export in this folder.")?;
+        let mut file=OpenOptions::new().write(true).create_new(true).mode(mode).open(&temporary).map_err(|_|"Cannot create export in this folder.")?;
         struct Cleanup(PathBuf);impl Drop for Cleanup{fn drop(&mut self){let _=fs::remove_file(&self.0);}}
         let _cleanup=Cleanup(temporary.clone());
         file.write_all(bytes).and_then(|_|file.sync_all()).map_err(|_|"Cannot finish export. Previous output was preserved.")?;

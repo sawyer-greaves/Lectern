@@ -36,6 +36,10 @@ impl History {
     pub fn externalize_project_links(&mut self, directory: &std::path::Path) {
         for deck in self.undo.iter_mut().chain(self.redo.iter_mut()) { crate::figures::externalize_project_links(deck,directory); }
     }
+    pub fn owned_assets(&self) -> Vec<crate::model::LinkedAsset> {
+        self.undo.iter().chain(self.redo.iter()).flat_map(|d| &d.assets)
+            .filter(|a| matches!(a.source,crate::model::AssetSource::Owned {..})).cloned().collect()
+    }
     pub fn can_undo(&self) -> bool { !self.undo.is_empty() }
     pub fn can_redo(&self) -> bool { !self.redo.is_empty() }
     pub fn undo(&mut self, deck: &mut Deck) -> bool {

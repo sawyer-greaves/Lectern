@@ -2,7 +2,7 @@
 use std::{collections::{BTreeMap, HashSet}, path::{Component, Path}};
 use serde::{Deserialize, Serialize};
 
-pub const SCHEMA_VERSION: u32 = 10;
+pub const SCHEMA_VERSION: u32 = 11;
 pub const MAX_SLIDES: usize = 256;
 pub const MAX_SLIDE_NOTES_BYTES:usize=32_768;
 pub const MAX_NOTES_BYTES:usize=1_048_576;
@@ -177,10 +177,11 @@ impl MediaType {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
-pub enum AssetSource { Project { path: String }, External { path: String } }
+pub enum AssetSource { Project { path: String }, Owned { path: String }, External { path: String } }
 
 #[derive(Clone, Debug)]
 pub enum Operation {
+    SetAssetSources { sources: Vec<(String, AssetSource)> },
     SetAppearances { slide_id: String, order: Vec<RevealStep> },
     SetInteractiveSources {slide_id:String,element_id:String,asset:LinkedAsset,poster:LinkedAsset},
     SetSlideNotes {slide_id:String,notes:String},
@@ -257,6 +258,8 @@ pub fn safe_project_path(value: &str) -> bool {
         && path.starts_with("assets") && path.components().count() >= 2
 }
 
+pub fn safe_owned_path(path:&str)->bool { safe_project_path(path) && path.starts_with("assets/owned/") && path.split('/').count()==3 && Path::new(path).components().count()==3 }
+
 impl Deck {
     pub fn blank() -> Self {
         Self { schema_version: SCHEMA_VERSION, id: new_id(), title: "Untitled presentation".into(), default_font: default_font(), default_code_font:default_code_font(),
@@ -301,6 +304,7 @@ impl Deck {
             add_id(&asset.id)?;
             let valid = match &asset.source {
                 AssetSource::Project { path } => safe_project_path(path),
+                AssetSource::Owned { path } => safe_owned_path(path),
                 AssetSource::External { path } => path.len() <= 4096 && !path.contains('\0') && Path::new(path).is_absolute(),
             };
             if !valid { return Err(format!("Asset {} has an invalid path.", asset.id)); }
@@ -373,6 +377,13 @@ impl Deck {
     pub fn apply(&mut self, operation: Operation) -> Result<(), String> {
         let mut candidate = self.clone();
         match operation {
+            Operation::SetAssetSources { sources } => {
+                let mut changed = HashSet::new();
+                for (id, source) in sources {
+                    if !changed.insert(id.clone()) { return Err("Duplicate asset source update.".into()); }
+                    candidate.assets.iter_mut().find(|a| a.id==id).ok_or("The asset no longer exists.")?.source=source;
+                }
+            }
             Operation::SetAppearances {slide_id,order} => {
                 candidate.slides.iter_mut().find(|s|s.id==slide_id).ok_or("The slide no longer exists.")?.appearances=order;
             }

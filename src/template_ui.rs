@@ -119,7 +119,7 @@ pub async fn edit(window: &adw::ApplicationWindow, deck: &Deck, index: usize, di
         let logo = Rc::new(RefCell::new(None::<LinkedAsset>));
         let logo_id = Rc::new(RefCell::new(deck.template.logo_asset_id.clone()));
         let source = deck.template.logo_asset_id.as_ref().and_then(|id| deck.assets.iter().find(|asset| &asset.id == id))
-            .map(|asset| match &asset.source { lectern::model::AssetSource::Project {path} | lectern::model::AssetSource::External {path} => path.as_str() }).unwrap_or("No logo");
+            .map(|asset| match &asset.source { lectern::model::AssetSource::Owned {path} | lectern::model::AssetSource::Project {path} | lectern::model::AssetSource::External {path} => path.as_str() }).unwrap_or("No logo");
         let status = gtk::Label::new(Some(source)); status.set_wrap(true); status.set_wrap_mode(gtk::pango::WrapMode::WordChar); status.set_xalign(0.0); fields.append(&status);
         let choose = gtk::Button::with_label("Choose / relink logo…"); fields.append(&choose);
         let clear = gtk::Button::with_label("Remove logo"); fields.append(&clear);

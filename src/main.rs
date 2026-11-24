@@ -21,6 +21,7 @@ mod v11_verification;
 mod v12_verification;
 mod v13_verification;
 mod v14_verification;
+mod v15_verification;
 mod template_ui;
 mod project_ui;
 mod workspace;
@@ -83,10 +84,11 @@ fn main() -> adw::glib::ExitCode {
     app.connect_activate(move |app| {
         if let Some(controller) = session.borrow().as_ref() { controller.window.present(); return; }
         let initial = std::env::var_os("LECTERN_VERIFY_PROJECT").map(|path|
-            lectern::project::load(std::path::Path::new(&path)).expect("Load verification project")).or_else(||std::env::var_os("LECTERN_VERIFY_1_4").map(|_|v14_verification::fixture())).or_else(||std::env::var_os("LECTERN_VERIFY_PRESENTER").map(|_|presenter_verification::fixture())).or_else(||std::env::var_os("LECTERN_VERIFY_CUSTOMIZATION").map(|_|template_ui::customization_fixture()));
+            lectern::project::load(std::path::Path::new(&path)).expect("Load verification project")).or_else(||std::env::var_os("LECTERN_VERIFY_1_5").map(|_|v15_verification::fixture())).or_else(||std::env::var_os("LECTERN_VERIFY_1_4").map(|_|v14_verification::fixture())).or_else(||std::env::var_os("LECTERN_VERIFY_PRESENTER").map(|_|presenter_verification::fixture())).or_else(||std::env::var_os("LECTERN_VERIFY_CUSTOMIZATION").map(|_|template_ui::customization_fixture()));
         let controller = project_ui::ProjectWindow::new(app, initial);
         if verify {
-            if std::env::var_os("LECTERN_VERIFY_1_4").is_some(){v14_verification::run(&controller,check_result.clone());}
+            if std::env::var_os("LECTERN_VERIFY_1_5").is_some(){v15_verification::run(&controller,check_result.clone());}
+            else if std::env::var_os("LECTERN_VERIFY_1_4").is_some(){v14_verification::run(&controller,check_result.clone());}
             else if std::env::var_os("LECTERN_VERIFY_1_3").is_some(){v13_verification::run(&controller,check_result.clone());}
             else if std::env::var_os("LECTERN_VERIFY_1_2").is_some(){v12_verification::run(&controller,check_result.clone());}
             else if std::env::var_os("LECTERN_VERIFY_1_1").is_some(){v11_verification::run(&controller,check_result.clone());}

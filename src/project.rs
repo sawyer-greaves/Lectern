@@ -150,6 +150,9 @@ fn encode(deck: &Deck) -> Result<Vec<u8>, String> {
 
 /// Create exactly one named project beneath the user-selected parent; never reuse it.
 pub fn create_named(parent: &Path, deck: &Deck) -> Result<Saved, String> {
+    create_named_with_assets(parent,deck,&crate::portable::Files::default())
+}
+pub fn create_named_with_assets(parent:&Path,deck:&Deck,assets:&crate::portable::Files)->Result<Saved,String>{
     validate_name(&deck.title)?;
     encode(deck)?;
     let parent = folder(parent)?;
@@ -159,6 +162,7 @@ pub fn create_named(parent: &Path, deck: &Deck) -> Result<Saved, String> {
             "A folder with that project name already exists here. Choose another name or location, or open the existing project.".into()
         } else { format!("Could not create the project folder: {error}") }
     })?;
+    assets.write_to(&directory).map_err(|e|format!("{e} The incomplete copy is at {}. The source project is unchanged.",directory.display()))?;
     let mut saved = save(&directory, deck, None).map_err(|error| {
         // Only remove our newly created directory if it is still empty.
         let _ = fs::remove_dir(&directory);
@@ -187,8 +191,14 @@ pub fn named_collision(parent: &Path, name: &str) -> Result<Option<Location>, St
 
 /// Replace only deck.json after explicit UI approval of this exact revision.
 pub fn replace_confirmed(location: &Location, deck: &Deck) -> Result<Saved, String> {
+    replace_confirmed_with_assets(location,deck,&crate::portable::Files::default())
+}
+pub fn replace_confirmed_with_assets(location:&Location,deck:&Deck,assets:&crate::portable::Files)->Result<Saved,String>{
+    encode(deck)?;
     let metadata = fs::symlink_metadata(&location.directory).map_err(|error| format!("Could not inspect destination: {error}"))?;
     if !metadata.file_type().is_dir() { return Err("The destination is no longer a regular project folder.".into()); }
+    require_revision(&location.directory,Some(&location.revision))?;
+    assets.write_to(&location.directory)?;
     save(&location.directory, deck, Some(&location.revision))
 }
 

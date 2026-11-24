@@ -44,7 +44,7 @@ pub fn media_type(path: &Path) -> Result<MediaType, String> {
 pub fn resolve(asset: &LinkedAsset, directory: Option<&Path>) -> Result<PathBuf, String> {
     match &asset.source {
         AssetSource::External { path } if Path::new(path).is_absolute() => Ok(PathBuf::from(path)),
-        AssetSource::Project { path } if crate::model::safe_project_path(path) => {
+        AssetSource::Project { path } | AssetSource::Owned { path } if crate::model::safe_project_path(path) => {
             let directory = directory.ok_or("Save or reopen the project to locate this figure.")?;
             // Project asset links cannot escape through symlinked parent directories.
             let joined = directory.join(path);

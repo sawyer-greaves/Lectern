@@ -191,3 +191,8 @@ Interact appears on hover or keyboard focus in editor, native audience and
 standalone HTML. Selection alone does not keep it visible. Hover/focus never
 runs the imported figure. PDF contains only the companion and no Interact
 label; isolation and explicit activation are unchanged.
+
+
+For explicit project-owned source copies and editable ZIP sharing, see
+[portable projects](PORTABLE_PROJECTS.md). Existing standalone HTML continues to
+include its assets through Export HTML; ZIP is for editable Lectern projects.

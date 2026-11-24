@@ -1,8 +1,8 @@
 # Lectern roadmap
 
-Updated 2026-11-23. Current source version: **1.4.0 development**; see NOTES.md for release/install results. The user accepted
-1.1–1.3 and invoked the narrow 1.4 handoff plus ruler/default-snapping fixes.
-No 1.4 Flatpak installation or publication is requested.
+Updated 2026-11-24. Current source version: **1.5.0 development**; see NOTES.md for release/install results. The user accepted
+1.1–1.4 and authorized 1.5 owned assets and editable project ZIP sharing.
+No 1.4/1.5 Flatpak installation or publication is requested.
 See [canvas development and checks](CANVAS.md). R02 drag ghosting remains
 unreproduced. Later releases remain planning only. SPEC.md is authoritative;
 the roadmap itself does not authorize additional work or release publication.
@@ -83,7 +83,7 @@ the slide area; editor pasteboard/guides remain editor-only. This requires a
 reviewed geometry/schema policy, now defined in SPEC section 50 and the
 [canvas guide](CANVAS.md). Compatibility with older presentations is optional.
 
-## Current development: 1.4 — Ordered whole-object appearances
+## Accepted development: 1.4 — Ordered whole-object appearances
 
 | ID | Work | Intended result |
 | --- | --- | --- |
@@ -97,21 +97,20 @@ The handoff is now invoked; see [implementation and acceptance](APPEARANCES.md).
 Use transient reveal playback in native/HTML, validated saved order and a static
 final state for PDF/thumbnails. Preserve notes privacy and explicit media actions.
 
-## 1.5 — Portable projects and assets
+## Current development: 1.5 — Portable projects and assets
 
 | ID | Work | Intended result |
 | --- | --- | --- |
 | R05 | Unlink an asset into a project-owned copy | Explicitly copy the validated asset into the project and stop following the external original. Preserve the original file, object identity and geometry. |
 | R04 | Export a ZIP with packaged assets | Share a portable archive whose required media does not depend on original paths or document-portal grants. |
 
-Build the asset-collection/ownership operation before ZIP packaging so both use
-one path/identity policy. Confirm whether the ZIP is an editable Lectern project,
-an exported presentation with assets, or two explicitly named options; the
-original request does not settle that distinction. Define behavior for unsaved
-projects, missing sources, name collisions, shared assets, Save As and history.
-Include video and both HTML/companion sources where required. Check portability
-after originals become unavailable. Never silently unlink live sources, delete
-originals or add blanket filesystem permissions to collect media.
+The user invoked 1.5 on 2026-11-24 and clarified that ZIP contains an editable
+Lectern project with its assets. Existing standalone HTML export continues to
+include assets through its current button. See [portable project behavior and
+checks](PORTABLE_PROJECTS.md) and SPEC 55 for ownership, unsaved projects,
+missing sources, shared IDs, Save As/history and archive limits. All 1.x
+compatibility is optional. Stop for testing before installation/publication;
+no new downloads, dependencies, sandbox permissions or 1.6 work.
 
 ## 1.6 — Visual design authoring
 
@@ -152,7 +151,7 @@ combined wishlist order, not priority. The first list is recorded in SPEC.md
 section 45; the additional requests and sequencing decision are in section 46.
 Section 47 adds BibTeX citations and moves animations before asset portability.
 The [1.1 implementation handoff](HANDOFF_1_1.md) is retained as historical scope;
-SPEC section 50 authorizes the current 1.3 work.
+SPEC section 55 authorizes the current 1.5 work.
 Earlier unrelated future ideas are retained in SPEC.md and are not silently added
 to these releases. No dates, effort estimates, new dependencies, installations or
 desktop integrations are promised. Review and authorize each implementation scope

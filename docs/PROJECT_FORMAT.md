@@ -1,4 +1,4 @@
-# Lectern project format, schema 10
+# Lectern project format, schema 11
 
 A project is a named ordinary folder, for example `Gaussian integral/`, with
 `deck.json` inside. First Save and Save As ask for a name and a parent location,
@@ -9,15 +9,16 @@ preserved. Unrelated folders, files and named child symlinks are not overwritten
 The presentation title and new folder name agree. Names support Unicode but
 must fit within 200 UTF-8 bytes and cannot be paths or contain control characters.
 
-`assets/` is optional. Figure sources placed there can use project-relative live
-links; the app does not import/copy figure files automatically.
+`assets/` is optional. Sources placed there can use project-relative live links.
+Explicit Make project copy stores owned files beneath assets/owned/; linking
+alone does not copy files.
 Exports will use a user-chosen destination. Neither empty support folder is
 created on save; existing folders and their contents are retained. `.lectern.lock`
 is a small, persistent hidden advisory lock file, not evidence of a stale
 session; never remove it to bypass a busy-project warning. Opening a project
-does not modify it. Schema-1 projects open through an in-memory migration that
-adds the original default font and inheriting text-box styles, preserving IDs,
-geometry and source. The file stays unchanged until Save. New saves use schema 10;
+does not modify it. Where their structure is supported, older schemas decode
+in memory without rewriting files. Compatibility is optional for all 1.x versions;
+keep originals. The file stays unchanged until Save. New saves use schema 11;
 older Lectern builds that only support schema 1 cannot open those new saves.
 
 Rename stages a new title and folder name, marked as unsaved. Save shows the
@@ -29,12 +30,11 @@ named copy if its old folder contains other work.
 
 This remains a documented JSON schema specific to Lectern, stored in standard,
 readable files. No custom binary container is used. The user chose named
-folders for editing and optional standard ZIP sharing later; archive support is
-not implemented in Milestone 2.
+folders for editing, with standard editable-project ZIP sharing added in 1.5.
 
 `deck.json` contains UTF-8 structured JSON, independent of rendered HTML:
 
-- `schema_version`: currently `10`; earlier schemas have limited in-memory decoding where their structure is supported. Other versions
+- `schema_version`: currently `11`; earlier schemas have limited in-memory decoding where their structure is supported. Other versions
   and unknown fields are rejected without rewriting the project.
 - `default_font`: the presentation font family, initially `Adwaita Sans`.
   Text styles use optional `font_family`: null inherits the default, and a named
@@ -309,3 +309,22 @@ paste into another presentation retains appearance. No fonts are installed.
 The format remains data-only and bounded. Old nonempty schema-9 sequences do not
 have guaranteed compatibility. Keep originals; failed Open never rewrites them.
 Current step, media playback and UI preferences are never saved.
+
+
+## 1.5 development: owned source files (schema 11)
+
+An asset source can be `{"kind":"owned","path":"assets/owned/<filename>"}`.
+The path is relative, safe, directly beneath assets/owned/, never an external path.
+`project` remains a relative LIVE LINK and `external` an absolute LIVE LINK;
+relative placement alone does not imply ownership. Copying explicitly changes
+source metadata without changing IDs/references, geometry or authored content.
+Files are never embedded in deck.json. Open validates data without rewriting it.
+No compatibility/migration guarantee applies to previous 1.x versions.
+
+Save As copies current/history owned files; Rename moves them with the folder.
+Undo/Redo retains file references and never deletes originals or owned files.
+Failed copies may retain unreferenced files, while document updates remain atomic.
+ZIP shares a frozen current deck and referenced sources as owned files, excluding
+unused metadata, history and unrelated files. Includes private notes; font files
+are not bundled. Extract externally, then Open the resulting ordinary folder.
+See [ownership, archive limits and acceptance checks](PORTABLE_PROJECTS.md).

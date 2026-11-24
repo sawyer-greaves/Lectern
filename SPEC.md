@@ -1104,3 +1104,55 @@ subseconds, pause/resume, navigation and reset, plus a native one-hour display.
 Do not wait an hour or alter the system clock. Existing implementation, offline
 checks and normal commit/push authorization continue; stop for testing without
 installation, publication, new integrations or beginning 1.5.
+
+
+## 55. 1.5 authorization: owned assets and editable ZIP — 2026-11-24
+
+User accepted 1.4 and requested 1.5 (R05/R04). Clarified: ZIP contains an EDITABLE
+Lectern project and assets. HTML always includes its assets using the existing
+Export HTML action. Compatibility is optional for ALL 1.x releases; do not add
+migration work, and retain original files on unsupported/invalid Open.
+
+Schema 11 adds asset source kind `owned`, a relative file directly inside
+assets/owned/. Existing `project` and `external` sources remain live links.
+Explicit Make project copy on selected media copies its validated source(s),
+including both HTML and preview, keeping original files, asset/object IDs,
+geometry, style, reveal order, shared references and branding unchanged. Make
+project copies of all assets also includes the logo. Shared IDs update together,
+as stated in confirmation. Unsaved documents must Save before this operation;
+Cancel makes no copies. Prepare all inputs before writing files or applying one
+atomic undoable source update. Undo restores links; Redo restores owned references.
+Retain unreferenced copied files for history; no source deletion or garbage
+collection. Surface missing/corrupt/oversized files with no partial document edit.
+A failed disk operation may leave unreferenced copies, never a partially changed
+deck or overwritten asset. Source details distinguish live links and project copies.
+
+Save As copies owned files needed by the current document AND undo/redo history.
+Relative live links still externalize toward their original location. Rename
+moves the whole project as before. Existing-destination files are never overwritten
+by asset collection: equal bytes can be reused, different data causes an error.
+Same-project object copies reuse owned assets; cross-project clipboard remains
+link-based (to the source project's file), shown as Linked with Make project copy
+available. Clipboard never silently copies/embeds media.
+
+Export project ZIP freezes referenced sources (including video, HTML/preview and
+logo) into an independent schema-11 deck, with embedded designs, editable text,
+notes and reveal groups. Prune unused asset metadata, rewrite every packaged source
+to generated owned paths and retain current deck/geometry/history unchanged.
+Includes private notes, stated in picker/README; archive output uses owner-only
+permissions. Fonts remain named families, not bundled installed font files. HTML
+sources must already be self-contained under existing offline rules; do not crawl
+folders or execute HTML to collect dependencies. ZIP32 STORE needs no new crate
+or executable; use normal external extraction then Open the extracted folder.
+Archive import/direct ZIP editing is outside this scope. No blanket filesystem
+access or retained portal grants are required by the extracted media paths.
+
+Use existing source validation/limits (32 MiB figures/HTML/GIF, 512 MiB MP4/WebM)
+with a 256 MiB aggregate copy/package source budget, bounded 8 MiB deck and existing
+object limits. ZIP cannot replace project data, the owned store/history files, or
+any current source. Freeze errors preserve prior output; final replacement uses
+existing revision-aware atomic export I/O. HTML remains a single self-contained
+file using its current control, media isolation, fonts, privacy and reveal rules;
+PDF remains static. No new dependency, installation, publication, sandbox expansion
+or later-roadmap implementation. Native checks remain generated, app-only, muted
+and offline. Update guides/notes, validate/commit/push main, then stop for testing.

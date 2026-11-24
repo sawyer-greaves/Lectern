@@ -141,7 +141,7 @@ impl ObjectCopy {
                 && (same_folder || matches!(original.source,AssetSource::External { .. }));
             if !can_reuse {
                 let mut asset = original.clone(); asset.id = new_id();
-                if let AssetSource::Project { path } = &asset.source {
+                if let AssetSource::Project { path } | AssetSource::Owned { path } = &asset.source {
                     let base = self.source_directory.as_deref().ok_or("Save the source project before pasting its linked figure into another project.")?;
                     asset.source = AssetSource::External { path:Path::new(base).join(path).to_string_lossy().into_owned() };
                 }

@@ -67,6 +67,7 @@ pub struct Inspector {
     pub figure_source: gtk::Label,
     pub figure_status: gtk::Label,
     pub relink: gtk::Button,
+    pub make_copy: gtk::Button,
     pub fit_figure: gtk::Button,
     pub macros: gtk::Button,
     pub template: gtk::Button,
@@ -193,6 +194,7 @@ impl Inspector {
         let source_details=gtk::MenuButton::builder().label("Source details").build();let popover=gtk::Popover::new();let details=gtk::Box::new(gtk::Orientation::Vertical,8);details.set_margin_start(12);details.set_margin_end(12);details.set_margin_top(12);details.set_margin_bottom(12);details.append(&figure_source);popover.set_child(Some(&details));source_details.set_popover(Some(&popover));figure_fields.append(&source_details);
         let figure_status = gtk::Label::new(None); figure_status.set_wrap(true); figure_status.set_xalign(0.0); figure_fields.append(&figure_status);
         let relink = gtk::Button::with_label("Relink…"); figure_fields.append(&relink);
+        let make_copy=gtk::Button::with_label("Make project copy");make_copy.set_tooltip_text(Some("Copy these sources into this project. Shared sources update together; originals are kept. Save the project first if needed."));figure_fields.append(&make_copy);
         let fit_figure = gtk::Button::with_label("Fit box to image"); fit_figure.set_visible(false); figure_fields.append(&fit_figure);
         fit_figure.set_tooltip_text(Some("Remove empty space around the image without moving its visible content"));
         let interact_html=gtk::Button::with_label("Interact with HTML");interact_html.set_visible(false);figure_fields.append(&interact_html);
@@ -235,7 +237,7 @@ impl Inspector {
         let finish_inline=gtk::Button::from_icon_name("object-select-symbolic");finish_inline.set_tooltip_text(Some("Finish editing · Ctrl+Enter"));finish_inline.update_property(&[gtk::accessible::Property::Label("Finish editing")]);finish_inline.set_focus_on_click(false);actions.append(&finish_inline);
         let cancel_inline=gtk::Button::from_icon_name("process-stop-symbolic");cancel_inline.set_tooltip_text(Some("Cancel editing · Escape"));cancel_inline.update_property(&[gtk::accessible::Property::Label("Cancel editing")]);cancel_inline.set_focus_on_click(false);actions.append(&cancel_inline);
         fields.set_visible(false);
-        Self { default_code_font,appearances,snapping,objects,object_ids:Rc::new(RefCell::new(Vec::new())),object_labels:Rc::new(RefCell::new(Vec::new())),inline_tools,inline_format,inline_alignment,finish_inline,cancel_inline,rich_panel,code_font, paint, preview_video, position_error,reference:Rc::new(Cell::new(Default::default())),reference_buttons,current_rect:Rc::new(Cell::new(None)),source_details,add_html,interact_html,text_preset,reset_text_preset,reset_style:Rc::new(Cell::new(false)),add_video, video_fields, video_loop, video_muted, video_hint, alignment, dimensions, rect_values: Rc::new(Cell::new([0.0;4])), rect_display: Rc::new(RefCell::new(Default::default())), palette, template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
+        Self { default_code_font,appearances,snapping,objects,object_ids:Rc::new(RefCell::new(Vec::new())),object_labels:Rc::new(RefCell::new(Vec::new())),inline_tools,inline_format,inline_alignment,finish_inline,cancel_inline,rich_panel,code_font, paint, preview_video, position_error,reference:Rc::new(Cell::new(Default::default())),reference_buttons,current_rect:Rc::new(Cell::new(None)),source_details,make_copy,add_html,interact_html,text_preset,reset_text_preset,reset_style:Rc::new(Cell::new(false)),add_video, video_fields, video_loop, video_muted, video_hint, alignment, dimensions, rect_values: Rc::new(Cell::new([0.0;4])), rect_display: Rc::new(RefCell::new(Default::default())), palette, template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
     }
     pub fn connect_commits(&self, commit: impl Fn() + 'static) {
         let commit: Rc<dyn Fn()> = Rc::new(commit);

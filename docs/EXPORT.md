@@ -197,3 +197,8 @@ between presentations preserves the source's appearance. No fonts are installed.
 Theme, Template, Math macros and Sections buttons have no ellipses. The selected
 object-type indicator is flat. The two pasteboard/recovery buttons and automatic
 zoom-out are removed; use the object dropdown and X/Y for off-slide objects.
+
+
+For explicit project-owned source copies and editable ZIP sharing, see
+[portable projects](PORTABLE_PROJECTS.md). Existing standalone HTML continues to
+include its assets through Export HTML; ZIP is for editable Lectern projects.
