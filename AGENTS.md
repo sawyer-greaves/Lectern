@@ -4,13 +4,23 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 
 ## Current authorization
 
+- v1.5.0 was published as GitHub Latest on 2026-11-24 under the user's explicit
+  release request. Source tag9f58ce1c78fb9383ba46b90706013dff55c81972; Flatpak
+  commit fabdd4f9fc47b3278271d4e0489475167f8c9f0074d3528285fc6415d448090d;
+  bundle SHA256 ace4ec9eb034ee9c44cb7b8a080eacb2a94a6be5d8c3aaa44a2646ea329d3852.
+  128 Rust/25 JS plus native interaction/ZIP/canvas/startup and uninstalled
+  Platform/bundle/source/digest checks passed. The installed app remains1.3.0,
+  commit5e8e8edb…c1c9d89d; no1.5 installation occurred. Preserve previous releases,
+  user assets/data and pending user ROADMAP edits. 1.6 preferences are recorded
+  only (SPEC57); no1.6 code or installation without a new request.
+
 - On 2026-11-24 the user explicitly requested publishing the finished 1.5 work
   as a GitHub release. This supersedes the 1.5 stop-before-publication gate after
   validation. Build/package using existing offline inputs, normal commit/push,
   publish matching 1.5.0 source/bundle/notices/checksums to the existing GitHub
   repository. NO installation or replacement of installed1.3.0 is requested.
   Preserve previous releases/tags/assets, sandbox and user data; no downloads,
-  new integrations or 1.6 implementation. See SPEC 58 and RELEASE_1_5.md.
+  new integrations or 1.6 implementation. See SPEC 58 and docs/RELEASE_1_5.md.
 
 - On 2026-11-24 the user requested 1.5 testing refinements: flat ZIP root with
   presentation-named ZIP; slide reorder controls at the thumbnail panel bottom;

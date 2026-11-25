@@ -6037,3 +6037,92 @@ gh release list read succeeded: existing latest1.3.0, no1.5.0 release; existing
 GNOME Platform/SDK51 and Rust26.08 commits exactly match prior release inputs.
 Package preparation/build/source/bundle/API-digest checks and publication follow.
 Use a fresh unregistered export repository so the installed origin cannot move.
+
+
+## 2026-11-24 — v1.5.0 GitHub release published; no installation
+
+Validated feature/release source committed and pushed as
+9f58ce1c78fb9383ba46b90706013dff55c81972. New1.6 roadmap wording arrived as
+concurrent user edits after the source freeze. Left those working-file edits
+untouched/unstaged. To verify the frozen release without taking over the draft,
+materialized an exact git archive of9f58ce1 under .cache/v15-frozen-9f58ce1 and
+ran that checkout's prepare.py --check against the prepared inputs. All source/
+vendor/archive/notices hashes and pinned environment checks passed. This is
+validation against the released commit, not a bypass or claim that the user's
+currently edited roadmap equals the frozen copy. Release-source archive matches
+the tag; later planning edits are not1.5 compiled changes.
+
+Offline preparation095cbfbb9305 reused77 cached crates and existing Poppler inputs.
+GNOME Platform51 commit2ec125d2f3248842418f8f25d95d9eb25409c9a932461fcb33bd18a331112663,
+SDK51 commit7e690e58a3e96e81e1344139ef8906cee3cc28e56578a895e7bae91e37098020,
+Rust26.08 commit14774cebefeaa23a41f088a9f8ad61e98c1a32f605a3aee655744d59fe414ebc
+match1.3's inputs. No download/install occurred. Source IDs, exact user SVG and
+unchanged finish-args were checked before build. Flatpak Builder command used
+--sandbox --ccache --disable-rofiles-fuse --disable-download --jobs=2,
+existing builder-state, fresh build-095cbfbb9305 and NEW UNREGISTERED export repo
+repo-v150-095cbfbb9305. Installed origin/local old release repo stayed untouched.
+
+Build passed; .cache/flatpak/build-095cbfbb9305.log. Rust release compilation
+finished in2m09s with no Rust warnings. Two existing upstream Poppler warnings
+about clang diagnostic pragmas remain; no build failure. Export commit:
+fabdd4f9fc47b3278271d4e0489475167f8c9f0074d3528285fc6415d448090d.
+The actual packaged ELF ran --check-project on schema12 under GNOME Platform51
+using flatpak build --runtime --readonly with network/IPC, all desktop sockets,
+host/home access and devices removed, exposing only a generated project read-only.
+Observed Valid project: schema12; 1slides; 0elements, exit0; log
+.cache/v15-release-platform-check.log. This is uninstalled runtime/ABI/data
+validation, NOT installed-app, real portal-picker or physical hardware acceptance.
+
+Packaged identity/AppStream1.5.0 and sandbox Context matched expectations; Context
+exactly equals installed1.3.0. Embedded GResource and launcher SVG hash match
+65aebd9455236f0f3cfed1f9635ca12522fdb06f3a875a0ccfb1c008fa3c6a74. Extracted
+embedded export.js, stage.js and stage.css match the exact prepared source bytes.
+Evidence .cache/v15-release-package-checks.json and v15-release-resource.gresource.
+
+flatpak build-bundle succeeded from the new export repo. Bundle SHA256:
+ace4ec9eb034ee9c44cb7b8a080eacb2a94a6be5d8c3aaa44a2646ea329d3852.
+Independently imported the actual bundle into another unregistered verification
+repo, ran ostree fsck (342objects, no errors), verified exact commit and executable
+bytes against the runtime-checked build. No Flatpak installation/update. Logs
+.cache/v15-release-bundle{,-verify}.log. Matching source helper verified every
+prepared source/vendor/archive hash, licenses/notices and absence of unsafe links/
+private preparation metadata, against the frozen Git commit. dist/v1.5.0 contains
+Flatpak,21MiB matching source archive, BUILD-INFO, INSTALL, RELEASE-NOTES and
+SHA256SUMS. All5 checksum entries passed; no prior release asset was overwritten.
+
+GitHub draft created at exact source9f58ce1 with six explicit assets. Authenticated
+API readback verified target SHA, draft state, names/sizes/uploaded state and each
+GitHub SHA256 digest against local bytes, including the checksums file. Then:
+`gh release edit v1.5.0 --repo sawyer-greaves/Lectern --draft=false
+--prerelease=false --latest` succeeded. Public Latest API confirms v1.5.0 is
+non-draft/non-prerelease with all six verified assets. Published URL:
+https://github.com/sawyer-greaves/Lectern/releases/tag/v1.5.0
+
+Remote tagv1.5.0 exactly matches9f58ce1c78fb9383ba46b90706013dff55c81972.
+Prior v1.3.0 tag remains26659ddfae791015b015cb9c8d564a58f6730b2c. Rechecked all
+public asset digests after publication. Evidence .cache/v15-github-{draft-verified,
+public-release}.json. No prior release/tag was edited or removed. Actual installed
+app remains commit5e8e8edb7028f648e475388e13197c1a39392eaf010e344d192ae53c01c9d89d,
+version1.3.0. The development build remains available separately. No1.6 code,
+software/runtime installation, new remote, signing key, sandbox expansion or
+Flathub publication. User's uncommitted ROADMAP draft remains theirs.
+
+Additional reproducible native commands (existing offline build, generated/muted
+fixtures, no concurrent rebuild):
+`GDK_BACKEND=x11 G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1
+LECTERN_VERIFY_APPEARANCE=light LECTERN_VERIFY_1_5_REFINEMENTS=1 ./target/debug/lectern`
+(repeat dark); expect 1.5 REFINEMENTS CHECK PASSED. Existing1.5 ownership/ZIP uses
+LECTERN_VERIFY_1_5=1; canvas/accent uses LECTERN_VERIFY_1_3=1; grouped video uses
+LECTERN_VERIFY_1_4=1. First-launch checks additionally use
+LECTERN_VERIFY_FIRST_LAUNCH=1, a NEW absolute LECTERN_VERIFY_STARTUP_ROOT under
+.cache and LECTERN_VERIFY_FIRST_EXPECT=demo (then blank on the same profile).
+For cold file-open priority use a fresh root, EXPECT=file and a generated project
+named Requested presentation as the CLI file argument. Never point those profile
+checks at user data. Preserve failed logs/fixtures and rebuild/retry only after
+fixing their reported cause. No additional download/install/permission required.
+
+Release publication is complete under the user's request. Recipients can choose
+whether to install and should run actual picker/portal/muted-media/hardware checks
+with disposable copies; release docs distinguish those manual checks from observed
+automation. All1.x compatibility is optional. Stop here: next1.6 preferences remain
+planning only. An audit-only commit/push follows, without staging the roadmap draft.
