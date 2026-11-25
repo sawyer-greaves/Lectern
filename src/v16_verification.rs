@@ -73,7 +73,9 @@ pub fn run(controller: &Rc<ProjectWindow>, failed: Rc<Cell<bool>>) {
     let c = controller.clone();
     glib::spawn_future_local(async move {
         let result:Result<(),String>=async{
- wait(&c).await?;let original=c.deck_snapshot();
+ wait(&c).await?;
+ // This older component-construction fixture deliberately starts from Blank.
+ c.workspace.borrow().inspector.template.emit_clicked();let blank=dialog(&c,"Template & branding").await?;widgets::<gtk::DropDown>(&blank)[0].set_selected(0);response(&blank,"apply");wait(&c).await?;let original=c.deck_snapshot();
  let b=c.workspace.borrow().inspector.palette.clone();b.emit_clicked();let parent=dialog(&c,"Theme").await?;button(&parent,"Edit")?.emit_clicked();let editor=dialog(&c,"Edit theme").await?;let v=preview(&editor).await?;
  if !widgets::<gtk::DrawingArea>(&editor).is_empty(){return Err("Redundant theme palette legend remains".into());}
  color_chooser(&c,&widgets::<gtk::ColorDialogButton>(&editor)[0],"design").await?;
@@ -352,7 +354,7 @@ async fn fidelity(c: &ProjectWindow) -> Result<(), String> {
     widgets::<gtk::DropDown>(&d)[0].set_selected(0);
     response(&d, "apply");
     wait(c).await?;
-    for name in ["Academic", "Adwaita Clean Layout"] {
+    for name in ["Lectern", "Adwaita Clean Layout"] {
         let button_template = c.workspace.borrow().inspector.template.clone();
         button_template.emit_clicked();
         let d = dialog(c, "Template & branding").await?;

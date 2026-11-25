@@ -6692,3 +6692,82 @@ count was1 before and after test chooser teardown; main window closed normally.
 This establishes a clean rerun, without proving the cause of earlier exit143.
 Final `git diff --check` and staged whitespace checks passed. Installed/published
 versions, selected SVG bytes, packaging and dependency set remain unchanged.
+
+## 2026-11-25 — Accepted 1.7 bundled-design/tutorial refinements
+
+Explained intended files before edits. Kept internal academic ID, renamed the
+selector/copy name Lectern, made it the empty-deck default, and resolved it through
+a validated visual layout: no section indicator, fixed Date and derived Title,
+bottom roadmap. Added Lectern · Top roadmap, Midnight Plum and Warm Sand JSON
+bundles. Missing custom logos use an inline data URI of the exact selected app
+icon; demo copies those same bytes through its existing content-addressed source
+folder. Original SVG/demo artwork files stay untouched. Demo now has15 slides,
+8 sources, grouped reveals, isolated HTML, fictional BibTeX and derived references.
+Updated README/current guides; bibliography source errors gain native error CSS,
+cleared by success/removal. No dependency/install/release/sandbox change.
+
+Planned checks: offline Rust suite/build, existing JS tests, generated native
+bundles verification in light/dark (all demo slides, template/theme captures,
+HTML/PDF/ZIP, error state), inspect captures and exported artifacts. Commands and
+observed results follow; a planned check is not a pass.
+
+The first offline suite passed157 tests. Expanded suite then failed two new
+export assertions because the build container lacks Adwaita Sans (the exact-font
+export check correctly refused its DejaVu fallback). Set only the generated unit
+fixtures' presentation font to the already-installed DejaVu Sans, matching the
+other container export tests; no product fallback or dependency change. Rerun.
+
+Expanded suite passed159 tests after correcting the container-only font fixtures
+(.cache/v17-bundles-rust-2.log); all29 JS checks also passed. Native light walked
+all15 demo slides and exported HTML/PDF/ZIP, then exposed thumbnail resource
+verification rejecting the inline default-logo data URI. Its assertions exited0,
+but retained warning logs mean this is not a clean pass. Changed native default
+artwork to its exact GResource URI (one explicit SVG route; no arbitrary image
+routes), and embed the same bytes only in frozen exports. Keep resource checks
+strict. Added route/export assertions; rerun after offline build. No original
+artwork edited; preserve earlier log .cache/v17-bundles-native-light.log.
+
+Final source checks: `bash dev/cargo.sh test --locked` passed159 Rust tests
+(.cache/v17-bundles-rust-3.log), including exact bundled SVG routing (other SVG
+routes rejected), custom-copy protection, default fields, layout ordering,
+export embedding and real demo references/reveals. `bash dev/cargo.sh build
+--locked` passed (.cache/v17-bundles-build-2.log). Ran all six existing JS files
+with `node dev/tests/<geometry|appearances|inline-editor|math|interactive|citations>.test.cjs`:
+29 tests, zero failures (.cache/v17-bundles-js-*.log).
+
+Native repeat `timeout 600s env GDK_BACKEND=x11 G_DEBUG=fatal-criticals
+LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_APPEARANCE=light LECTERN_VERIFY_BUNDLES=1
+./target/debug/lectern`:exit0, no preview warnings
+(.cache/v17-bundles-native-light-2.log). All15 demo slides passed clipping/image/
+citation checks; all thumbnails were present. Template/theme fixtures passed
+header/roadmap ordering, default logo load, Date/Title, no section indicator,
+branding fit, and error-class assertions; HTML/PDF/ZIP export completed. Viewed
+app-only captures: logo/date/title/roadmaps, grouped reveal cards, Plum/Sand and
+red bibliography message are visible. README receives current actual light/dark
+captures; preserve old screenshot files.
+
+Independent `pdfinfo <fixture>/demo.pdf`:15 pages,16:9. Python zipfile CRC/path/
+flat-root inspection passed, all8 sources owned, reveal steps and final reference
+ID retained. HTML contains the fictional cited reference and excludes private
+notes sentinels; ZIP preserves notes intentionally. Extracted to a fresh .cache
+recipient folder, then `./target/debug/lectern --check-project <folder>` passed
+schema13 /15 slides /42 elements. The first export set is valid despite the
+subsequent native default-logo thumbnail warnings, and is retained as evidence.
+Measured new themes' paper/ink/muted/accent contrast: Plum14.70/8.83/8.43 and
+Sand12.49/5.45/5.89 (ink/muted/accent vs paper); no accessibility conformance claim.
+
+Dark repeat used the same native command with LECTERN_VERIFY_APPEARANCE=dark:
+exit0, no warnings (.cache/v17-bundles-native-dark.log). Viewed its demo and red
+error capture; copied verified current app-only captures to three new README
+screenshot files. Original screenshot files remain. All15 demo slides, every
+thumbnail and all template/theme/error/export assertions passed in both runs.
+
+Final checks: `git diff --check` passed; README local links/images resolve.
+Selected app icon SHA256 remains65aebd9455236f0f3cfed1f9635ca12522fdb06f3a875a0ccfb1c008fa3c6a74.
+No changes under assets/icons, original assets/demo/logo.svg, packaging or Cargo
+manifests/lockfile. Existing native isolation/access boundaries retained; no
+installation, release/tag/publication, download or dependency change. Actual
+picker interaction and user acceptance of the new layouts/themes remain manual
+checks. Normal commit/push then stop for testing. Recovery: retain logs and
+rebuild/rerun the affected documented offline/native command after any fix;
+never install or overwrite user assets to repair a test fixture.

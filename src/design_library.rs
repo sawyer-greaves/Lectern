@@ -8,6 +8,7 @@ const MAX_BYTES:usize=4*1024*1024;
 struct Library {version:u32,designs:Designs}
 pub fn path()->PathBuf {
     if std::env::var_os("LECTERN_VERIFY_RENDER").is_some(){
+        if std::env::var_os("LECTERN_VERIFY_BUNDLES").is_some(){static PATH:std::sync::LazyLock<PathBuf>=std::sync::LazyLock::new(||std::env::current_dir().unwrap().join(format!(".cache/verification-design-library/bundles-{}/designs.json",crate::model::new_id())));return PATH.clone();}
         if std::env::var_os("LECTERN_VERIFY_1_7").is_some(){static PATH:std::sync::LazyLock<PathBuf>=std::sync::LazyLock::new(||std::env::current_dir().unwrap().join(format!(".cache/verification-design-library/1.7-{}/designs.json",crate::model::new_id())));return PATH.clone();}
         if std::env::var_os("LECTERN_VERIFY_1_6").is_some(){static PATH:std::sync::LazyLock<PathBuf>=std::sync::LazyLock::new(||std::env::current_dir().unwrap().join(format!(".cache/verification-design-library/1.6-{}/designs.json",crate::model::new_id())));return PATH.clone();}
         return std::env::current_dir().unwrap().join(".cache/verification-design-library/designs.json");

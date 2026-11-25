@@ -43,7 +43,7 @@ fn catalog_keeps_project_versions_and_kit_is_bundled_and_never_overwrites(){
 }
 #[test]
 fn demo_sources_and_editable_model_are_offline_and_repeatable(){
- let root=dir();let d=lectern::demo::prepare(&root).unwrap();assert_eq!(d.slides.len(),10);d.validate().unwrap();for a in &d.assets{assert!(lectern::figures::resolve(a,None).unwrap().is_file());}let second=lectern::demo::prepare(&root).unwrap();assert_eq!(d.slides,second.slides);
+ let root=dir();let d=lectern::demo::prepare(&root).unwrap();assert_eq!(d.slides.len(),15);d.validate().unwrap();for a in &d.assets{assert!(lectern::figures::resolve(a,None).unwrap().is_file());}let second=lectern::demo::prepare(&root).unwrap();assert_eq!(d.slides,second.slides);
  assert_eq!(project::decode(&serde_json::to_vec(&d).unwrap()).unwrap(),d);std::fs::write(root.join("logo.svg"),b"user content").unwrap();assert!(lectern::demo::prepare(&root).is_err());assert_eq!(std::fs::read(root.join("logo.svg")).unwrap(),b"user content");
 }
 #[test]
@@ -64,7 +64,7 @@ fn busy_library_refuses_a_write_and_keeps_the_previous_catalog(){
 
 #[test]
 fn bundled_designs_are_portable_and_saved_definitions_win_collisions(){
- let bundled=bundled_designs();bundled.validate().unwrap();assert_eq!(bundled.palettes.len(),4);assert_eq!(bundled.templates.len(),1);
+ let bundled=bundled_designs();bundled.validate().unwrap();assert_eq!(bundled.palettes.len(),6);assert_eq!(bundled.templates.len(),2);
  let (catalog,conflict)=design_library::selection_catalog(&Designs::default(),&Designs::default());assert!(!conflict);assert_eq!(catalog,bundled);
  for palette in &bundled.palettes {
   let mut d=Deck::blank();d.default_font="DejaVu Sans".into();let original=d.clone();d.designs.import(Imported::Palette(palette.clone())).unwrap();d.designs.import(Imported::Template(bundled.templates[0].clone())).unwrap();d.theme_id=palette.id.clone();d.template.id=bundled.templates[0].id.clone();
@@ -76,5 +76,34 @@ fn bundled_designs_are_portable_and_saved_definitions_win_collisions(){
  let mut saved=bundled.clone();saved.palettes[0].colors.insert("paper".into(),"#abcdef".into());saved.templates[0].name="My existing layout".into();
  let(all,conflict)=design_library::selection_catalog(&saved,&Designs::default());assert!(!conflict);assert_eq!(all,saved);
  let(all,conflict)=design_library::selection_catalog(&Designs::default(),&saved);assert!(!conflict);assert_eq!(all,saved);
- assert_eq!(Deck::blank().theme_id,"lectern-default");assert_eq!(Deck::blank().template.id,"blank");
+ assert_eq!(Deck::blank().theme_id,"lectern-default");assert_eq!(Deck::blank().template.id,"academic");
+}
+
+#[test]
+fn refreshed_default_and_top_roadmap_keep_branding_derived_and_portable(){
+ use lectern::customization::ComponentKind as K;
+ let mut d=Deck::blank();d.default_font="DejaVu Sans".into();assert_eq!(d.template.id,"academic");
+ d.title="An editable talk".into();d.template.date="November 2026".into();
+ let t=layout(&d).unwrap();assert_eq!(t.name,"Lectern");assert!(Imported::Template(t.clone()).is_bundled());
+ let parts=t.placements.as_ref().unwrap();assert!(!parts.iter().any(|p|p.kind==K::Section));
+ for kind in [K::Title,K::Date,K::Logo,K::Roadmap]{assert!(parts.iter().any(|p|p.kind==kind));}
+ let html=lectern::render::document(&d,0).unwrap();assert!(html.contains("An editable talk"));assert!(html.contains("November 2026"));assert!(html.contains(lectern::render::DEFAULT_LOGO_URI));
+ assert!(d.assets.is_empty()); // Default artwork requires no user source or absolute path.
+ let top=bundled_designs().templates.into_iter().find(|t|t.id=="lectern-top-roadmap").unwrap();
+ let p=top.placements.as_ref().unwrap();let roadmap=p.iter().find(|p|p.kind==K::Roadmap).unwrap();
+ for kind in [K::Logo,K::Institution,K::Date]{let header=p.iter().find(|p|p.kind==kind).unwrap();assert!(roadmap.rect.y+roadmap.rect.height<=header.rect.y);}
+ d.template.id=top.id.clone();d.designs.templates.push(top);
+ let stored=project::decode(&serde_json::to_vec(&d).unwrap()).unwrap();assert_eq!(stored,d);
+ let export=lectern::export::Snapshot::freeze(&stored,None).unwrap().html(false).unwrap();assert!(export.contains("default-app-logo"));assert!(export.contains("data:image/svg+xml;base64,"));assert!(!export.contains(lectern::render::DEFAULT_LOGO_URI));
+}
+
+#[test]
+fn demo_demonstrates_real_reveals_html_and_cited_only_references(){
+ let root=dir();let mut d=lectern::demo::prepare(&root).unwrap();d.default_font="DejaVu Sans".into();
+ assert_eq!(std::fs::read(root.join("logo.svg")).unwrap(),include_bytes!("../assets/icons/candidates/podium-contrasting-edge.svg"));
+ assert!(d.slides.iter().any(|s|s.appearances.iter().any(|step|step.objects.len()==2)));
+ assert!(d.slides.iter().flat_map(|s|&s.elements).any(|e|matches!(e.content,Content::InteractiveHtml{..})));
+ let context=lectern::citations::Context::new(&d,None);context.strict().unwrap();assert_eq!(context.references().len(),1);
+ assert_eq!(d.bibliography.as_ref().unwrap().references_slide.as_ref(),Some(&d.slides.last().unwrap().id));
+ let html=lectern::export::Snapshot::freeze(&d,None).unwrap().html(false).unwrap();assert!(html.contains("A Local First Presentation Workflow"));assert!(!html.contains("Only the fictional tutorial source is cited"));
 }

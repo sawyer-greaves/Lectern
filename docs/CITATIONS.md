@@ -28,7 +28,7 @@ file refresh citations and references automatically using the existing file
 watch/reconciliation mechanism. Refresh waits for active editing/operations to
 settle, preserving caret/geometry and document history. Source changes never
 write back to the original. Invalid, missing or unreadable sources retain the
-last validated display, mark Citations with a source error, and require repair or
+last validated display, mark Citations with a red source error, and require repair or
 **Choose / relink BibTeX** before export. The project saves validated metadata so
 editing remains possible after restart even while a source is unavailable.
 
@@ -84,6 +84,8 @@ inheritance are supported. Duplicate keys/fields, unknown string abbreviations,
 cycles, malformed input and oversized expansions produce useful errors. Common
 TeX text formatting/accents are converted as text; other commands stay literal.
 BibTeX/TeX commands are never executed and URLs do not load remote resources.
+A rejected file displays its error in red in Citations; choosing a valid replacement
+or removing the bibliography clears that error styling.
 
 ## Checks and user testing
 

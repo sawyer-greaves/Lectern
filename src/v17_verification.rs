@@ -463,6 +463,8 @@ async fn local_history(c: &Rc<ProjectWindow>) -> Result<(), String> {
     }
     c.workspace.borrow().inspector.template.emit_clicked();
     let parent = dialog(c, "Template & branding").await?;
+    // Exercise adding Title from an explicitly empty template, independent of the app default.
+    widgets::<gtk::DropDown>(&parent)[0].set_selected(0);
     button(&parent, "New")?.emit_clicked();
     let d = dialog(c, "Edit template").await?;
     let v = preview(&d).await?;

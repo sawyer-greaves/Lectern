@@ -2,13 +2,13 @@
 
 Use **Defaults → Theme** or **Template** to select, create, edit, import or export
 a design, then **Apply**. See the [visual design editor](DESIGN_EDITOR.md). Built-ins are **Lectern Light**, **Lectern Dark**, **Blank** and
-**Academic**. These slide colors are independent of the native app's appearance.
+**Lectern** (the default template). These slide colors are independent of the native app's appearance.
 
 The presentation menu's **Help → Help & authoring guide…** (F1) contains the
 bundled offline [guide](HELP.md). **Save authoring kit…** saves that guide and
 both complete starters into a new folder, without overwriting previous kits.
 You can edit copies or send all three to an AI. **Help → Open demo presentation**
-opens an editable ten-slide tour after protecting any unsaved work.
+opens an editable fifteen-slide tour after protecting any unsaved work.
 
 ## Import and persistence
 
@@ -139,7 +139,7 @@ workflow. Use disposable projects and retained media sources.
    and importable starters. Cancel the chooser. Test an unwritable destination;
    expect a useful error and preserved previous files.
 5. Open the demo while another presentation has unsaved changes: Cancel retains
-   it; Discard or Save permits the demo. Explore all ten slides; edit styles,
+   it; Discard or Save permits the demo. Explore all fifteen slides; edit styles,
    tasks and unique macros, drag/resize figures, preview GIF and muted videos,
    reorder slides/sections and undo. Save/restart/reopen; demo sources must remain
    available without the source repository. Help can open a fresh original demo.
@@ -169,14 +169,16 @@ native callbacks, not physical chooser input, sound or network disconnection.
 ### Additional built-in designs
 
 The selector also includes Adwaita Light, Adwaita Dark, University Red Light,
-University Red Dark, and Adwaita Clean Layout. Existing Lectern/Blank/Academic
-defaults are unchanged. The JSON definitions live in `assets/designs/`; the
+University Red Dark, Midnight Plum, Warm Sand, Adwaita Clean Layout and
+Lectern · Top roadmap. Lectern is the default template, with Date and Presentation
+Title, a bottom roadmap and no separate section indicator; Blank remains available.
+Logos default to the app icon when no presentation logo is chosen. The JSON definitions live in `assets/designs/`; the
 University Red palette names/IDs and descriptions were generalized from the
 user's Utah Crimson files. Color, typography and geometry values are preserved.
 Selecting these designs embeds their validated definitions in the presentation,
 just like an import, so offline reopening and exports do not depend on the
 installed catalog. Existing project/personal definitions win matching IDs;
-their differing versions retain the ID in the selector label.
+their definitions are preserved instead of silently replaced by the bundled catalog.
 
 
 ## 1.2 rich text typography and background

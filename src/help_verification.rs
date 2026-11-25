@@ -40,7 +40,7 @@ pub fn run(controller:&Rc<ProjectWindow>,failed:Rc<Cell<bool>>){let c=controller
         theme(&c,"native-help-theme",true).await?;if c.deck_snapshot().designs.palettes.len()!=1{return Err("Unselected catalog entries leaked into project".into());}
         // Applying a theme dirtied this new document; the demo must protect it too.
         c.window.lookup_action("demo").ok_or("Demo action missing")?.activate(None);adw::glib::timeout_future(Duration::from_millis(200)).await;let confirm=c.window.visible_dialog().and_then(|d|d.downcast::<adw::AlertDialog>().ok()).ok_or("Demo discarded unsaved work without confirmation")?;confirm.emit_by_name::<()>("response",&[&"discard"]);confirm.close();wait(&c).await?;
-        let demo=c.deck_snapshot();if demo.slides.len()!=10 || demo.assets.len()!=6{return Err("Demo content missing".into());}
+        let demo=c.deck_snapshot();if demo.slides.len()!=15 || demo.assets.len()!=8{return Err("Demo content missing".into());}
         for i in 0..demo.slides.len(){let list=c.workspace.borrow().slides.clone();list.select_row(list.row_at_index(i as i32).as_ref());wait(&c).await?;let view=c.workspace.borrow().stage.view.clone();
             let js="let bad=[...document.querySelectorAll('.text-element')].filter(e=>e.scrollHeight>e.parentElement.clientHeight+2).map(e=>e.textContent.slice(0,60));if(bad.length)throw Error('Clipped demo text: '+bad.join(';'));return true;";
             view.call_async_javascript_function_future(js,None,None,None).await.map_err(|e|format!("Slide {}: {e}",i+1))?;

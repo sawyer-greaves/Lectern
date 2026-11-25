@@ -7,7 +7,7 @@ demo can always be opened again from Help.
 
 ## Make your first presentation
 
-1. The very first launch of a new Lectern profile opens the editable demo. Later launches are blank; opening a project always takes precedence. Menu → New Presentation (Ctrl+N) starts a blank deck. Add Slide creates another page.
+1. The very first launch of a new Lectern profile opens the editable demo. Later launches open an empty deck with the Lectern template; opening a project always takes precedence. Menu → New Presentation (Ctrl+N) starts an empty deck with the Lectern template. Add Slide creates another page.
 2. Under Create > Add Object, choose Rich text, Figure, Video / animated GIF or Interactive HTML.
 3. Select an object to edit its properties. Double-click text to type directly.
 4. Save (Ctrl+S) creates a named project folder containing deck.json. Reopen that
@@ -184,8 +184,10 @@ named font in a theme style takes precedence while that property remains bound.
 Cross-project paste freezes the source's resolved text appearance.
 
 Templates own geometry, initial new-object defaults and shared components.
-Changing a template leaves existing objects in place. Academic derives a shared
-header, logo, footer, numbering and section roadmap; Blank hides decorations.
+Changing a template leaves existing objects in place. Lectern is the default:
+shared app-icon logo, institution, department, presentation title, fixed date,
+numbering and a bottom section roadmap, without a separate section indicator.
+Lectern · Top roadmap places the roadmap above the header. Blank hides decorations.
 Create > Sections orders/names sections; Edit > Assign Section assigns a slide.
 Changing a shared logo updates every applicable slide. None are repeated editable
 objects. Custom templates can reposition these components and choose new-object

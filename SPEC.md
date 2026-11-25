@@ -1426,3 +1426,30 @@ uncited bibliography records in HTML/PDF. All 1.x compatibility remains optional
 
 Validate/document/normal commit/push main, then stop for testing. No1.7 release,
 tag/install, dependency/download, integration/sandbox expansion or later work.
+
+## 64. Accepted 1.7 refinements: bundled designs and current tutorial
+
+On 2026-11-25 the user accepted 1.7 testing and requested renaming Academic to
+Lectern, making it the default for empty decks, and using the exact app icon as
+the default logo in templates and demo. Retain Blank. Lectern removes the separate
+section indicator and includes derived Presentation Title and fixed Date. Keep
+its bottom roadmap. Add a bundled Lectern · Top roadmap layout with Date/Title.
+Use existing optional component kinds and keep existing authored geometry intact.
+The internal academic ID remains an implementation identifier, not a UI name.
+Default artwork uses its exact bundled app URI natively and embedded bytes in
+exports, without a user-file link;
+explicit custom logos still override it. Preserve original artwork/source assets.
+
+Refresh the editable demo and README for current capabilities: visual design
+management and local draft history, reference-aware snapping/Alt bypass, grouped
+reveals, media/HTML interaction, source ownership/ZIP, citation link/copy/automatic
+refresh and common IEEE/APA formatting with a cited-only References slide. Demo
+examples stay self-contained, local, muted and safe to edit; bibliography is
+fictional. Protect existing generated/demo source modifications using the existing
+content-addressed directory and no-overwrite behavior. Add two discretionary
+bundled themes, Midnight Plum and Warm Sand, with all semantic color/text roles.
+
+Show invalid bibliography selection/source errors in native error red; clear
+error styling on successful replacement/removal. Retain status text and Cancel.
+Validate, document, normal commit/push, then stop for testing. No release/tag,
+installation, new dependencies/downloads/integrations or sandbox expansion.

@@ -1,0 +1,44 @@
+{
+  "format": "lectern-design",
+  "kind": "palette",
+  "id": "midnight-plum",
+  "name": "Midnight Plum",
+  "description": "Deep plum paper with warm lavender highlights.",
+  "colors": {
+    "paper": "#211c2b",
+    "ink": "#f5effa",
+    "muted": "#c6b8d1",
+    "accent": "#d7a7ef",
+    "divider": "#51435f",
+    "surface": "#30283d",
+    "surface_border": "#5f4c70",
+    "code_surface": "#382e46",
+    "code_border": "#695478",
+    "task_border": "#bd9bcf",
+    "task_fill": "#d7a7ef",
+    "task_mark": "#211c2b"
+  },
+  "version": 2,
+  "text_styles": {
+    "title": {
+      "font_family": null,
+      "font_size": 48,
+      "color_role": "ink"
+    },
+    "heading": {
+      "font_family": null,
+      "font_size": 32,
+      "color_role": "ink"
+    },
+    "body": {
+      "font_family": null,
+      "font_size": 24,
+      "color_role": "ink"
+    },
+    "caption": {
+      "font_family": null,
+      "font_size": 16,
+      "color_role": "muted"
+    }
+  }
+}

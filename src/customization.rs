@@ -154,7 +154,13 @@ pub fn color<'a>(deck:&'a Deck, role:&str)->&'a str{
     match role {"paper"=>"#fffefb","ink"=>"#223a3c","muted"=>"#63706c","accent"|"task_fill"=>"#3f796b","divider"=>"#dfe5de","surface"=>"#f3f6ef","surface_border"=>"#e3e8df","code_surface"=>"#edf2ef","code_border"=>"#cfdbd4","task_border"=>"#839a8e","task_mark"=>"#ffffff",_=>"#223a3c"}
 }
 pub fn paint<'a>(deck:&'a Deck,value:&'a str)->&'a str{value.strip_prefix("role:").map_or(value,|r|color(deck,r))}
-pub fn layout(deck:&Deck)->Option<&Layout>{deck.designs.templates.iter().find(|t|t.id==deck.template.id)}
+fn lectern_layout()->&'static Layout {
+    static LECTERN: std::sync::LazyLock<Layout> = std::sync::LazyLock::new(||match decode(include_bytes!("../assets/designs/lectern-layout.json")).expect("Valid Lectern layout"){Imported::Template(t)=>t,_=>unreachable!()});
+    &LECTERN
+}
+pub fn layout(deck:&Deck)->Option<&Layout>{
+    deck.designs.templates.iter().find(|t|t.id==deck.template.id).or_else(||(deck.template.id=="academic").then(lectern_layout))
+}
 pub fn new_element(deck:&Deck,equation:bool)->Element{
     let (w,h)=(deck.dimensions.width as f64,deck.dimensions.height as f64);
     let mut e=Element{id:new_id(),rect:Rect{x:w/16.0,y:h/4.0,width:480.0_f64.min(w*0.6),height:160.0_f64.min(h/3.0)},content:if equation {Content::Math{latex:"E = mc^2".into(),caption:String::new(),style:MathStyle{font_size:32.0,color:"role:ink".into(),panel:false,align:Alignment::Center,background_role:"surface".into()}}}else{Content::Text{text:"Your text".into(),style:TextStyle{color:"role:ink".into(),..Default::default()}}}};
@@ -201,6 +207,9 @@ pub fn bundled_designs() -> Designs {
             include_bytes!("../assets/designs/university-red-light.json").as_slice(),
             include_bytes!("../assets/designs/university-red-dark.json").as_slice(),
             include_bytes!("../assets/designs/adwaita-layout.json").as_slice(),
+            include_bytes!("../assets/designs/lectern-top-roadmap.json").as_slice(),
+            include_bytes!("../assets/designs/midnight-plum.json").as_slice(),
+            include_bytes!("../assets/designs/warm-sand.json").as_slice(),
         ] {
             designs.import(decode(bytes).expect("Valid bundled design")).expect("Unique bundled design");
         }
@@ -242,7 +251,7 @@ pub fn component_color<'a>(deck:&'a Deck,value:&'a str)->&'a str{if crate::model
 impl Imported {
  pub fn id(&self)->&str {match self{Self::Palette(p)=>&p.id,Self::Template(t)=>&t.id}}
  pub fn name(&self)->&str {match self{Self::Palette(p)=>&p.name,Self::Template(t)=>&t.name}}
- pub fn is_bundled(&self)->bool {let bundled=bundled_designs();match self{Self::Palette(p)=>bundled.palettes.contains(p),Self::Template(t)=>bundled.templates.contains(t)}}
+ pub fn is_bundled(&self)->bool {let bundled=bundled_designs();match self{Self::Palette(p)=>bundled.palettes.contains(p),Self::Template(t)=>t==lectern_layout()||bundled.templates.contains(t)}}
 }
 /// An explicitly reviewed replacement, kept separate from conflict-refusing imports.
 #[derive(Clone,Debug,PartialEq)]

@@ -39,7 +39,7 @@ fn refresh_choices(
             .chain(data.palettes.iter().map(|p| p.name.clone()))
             .collect()
     } else {
-        ["Blank".into(), "Academic".into()]
+        ["Blank".into(), "Lectern".into()]
             .into_iter()
             .chain(data.templates.iter().map(|p| p.name.clone()))
             .collect()

@@ -1,0 +1,44 @@
+{
+  "format": "lectern-design",
+  "kind": "palette",
+  "id": "warm-sand",
+  "name": "Warm Sand",
+  "description": "Warm ivory paper with deep terracotta accents.",
+  "colors": {
+    "paper": "#fbf3e5",
+    "ink": "#352b26",
+    "muted": "#706056",
+    "accent": "#9b432c",
+    "divider": "#d9c8b5",
+    "surface": "#f3e7d6",
+    "surface_border": "#d9c8b5",
+    "code_surface": "#eee0cc",
+    "code_border": "#cfbaa1",
+    "task_border": "#977b61",
+    "task_fill": "#9b432c",
+    "task_mark": "#ffffff"
+  },
+  "version": 2,
+  "text_styles": {
+    "title": {
+      "font_family": null,
+      "font_size": 48,
+      "color_role": "ink"
+    },
+    "heading": {
+      "font_family": null,
+      "font_size": 32,
+      "color_role": "ink"
+    },
+    "body": {
+      "font_family": null,
+      "font_size": 24,
+      "color_role": "ink"
+    },
+    "caption": {
+      "font_family": null,
+      "font_size": 16,
+      "color_role": "muted"
+    }
+  }
+}

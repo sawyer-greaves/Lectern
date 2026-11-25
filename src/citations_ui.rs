@@ -140,6 +140,9 @@ pub async fn edit(
     status.set_wrap_mode(gtk::pango::WrapMode::WordChar);
     status.set_max_width_chars(65);
     status.set_widget_name("citations-source-status");
+    if !source_error.is_empty() {
+        status.add_css_class("error");
+    }
     let path = asset
         .borrow()
         .as_ref()
@@ -320,6 +323,7 @@ pub async fn edit(
             rows(&l, &None, "");
         }
         if let Some(p) = p.upgrade() {
+            p.remove_css_class("error");
             p.set_text("No bibliography selected");
         }
         if let Some(c) = c.upgrade() {
@@ -405,6 +409,7 @@ pub async fn edit(
                                 );
                             }
                             if let Some(label) = label.upgrade() {
+                                label.remove_css_class("error");
                                 label.set_tooltip_text(Some(&path.display().to_string()));
                                 label.set_text(&format!(
                                     "Selected bibliography · {}",
@@ -419,6 +424,7 @@ pub async fn edit(
                         }
                         Err(e) => {
                             if let Some(label) = label.upgrade() {
+                                label.add_css_class("error");
                                 label.set_text(&e);
                             }
                         }
@@ -432,6 +438,7 @@ pub async fn edit(
                 }
                 Err(e) => {
                     if let Some(label) = label.upgrade() {
+                        label.add_css_class("error");
                         label.set_text(&e.to_string());
                     }
                 }

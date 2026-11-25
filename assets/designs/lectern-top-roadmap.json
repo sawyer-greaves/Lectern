@@ -1,0 +1,232 @@
+{
+  "format": "lectern-design",
+  "kind": "template",
+  "id": "lectern-top-roadmap",
+  "name": "Lectern \u00b7 Top roadmap",
+  "description": "A top section roadmap with Lectern branding, fixed date and presentation title.",
+  "slide": {
+    "aspect_ratio": [
+      16,
+      9
+    ],
+    "reference_size": [
+      1280,
+      720
+    ]
+  },
+  "coordinate_system": "fractional-top-left",
+  "content_area": {
+    "x": 0.0625,
+    "y": 0.26,
+    "width": 0.875,
+    "height": 0.6
+  },
+  "shared_components": {
+    "header": {
+      "visible": true,
+      "rect": {
+        "x": 0.05,
+        "y": 0.055,
+        "width": 0.9,
+        "height": 0.1
+      },
+      "institution_binding": "deck.template.institution",
+      "section_binding": "current_section.title",
+      "logo_binding": "deck.template.logo_asset_id",
+      "logo_size": {
+        "width": 0.0375,
+        "height": 0.055
+      },
+      "font_size": 14,
+      "color_role": "ink",
+      "divider_role": "divider"
+    },
+    "footer": {
+      "visible": true,
+      "rect": {
+        "x": 0.05,
+        "y": 0.94,
+        "width": 0.9,
+        "height": 0.025
+      },
+      "department_binding": "deck.template.department",
+      "number_binding": "derived_slide_index_and_count",
+      "font_size": 12,
+      "color_role": "muted"
+    },
+    "roadmap": {
+      "visible": true,
+      "rect": {
+        "x": 0.05,
+        "y": 0.875,
+        "width": 0.9,
+        "height": 0.045
+      },
+      "sections_binding": "deck.sections",
+      "active_binding": "slide.section_id",
+      "font_size": 12,
+      "past_color_role": "muted",
+      "current_color_role": "accent",
+      "future_color_role": "muted"
+    }
+  },
+  "new_object_defaults": {
+    "text": {
+      "width": 0.375,
+      "height": 0.2222222222222222,
+      "font_size": 28,
+      "color_role": "ink"
+    },
+    "equation": {
+      "width": 0.375,
+      "height": 0.2222222222222222,
+      "font_size": 34,
+      "background_role": "surface",
+      "color_role": "ink"
+    },
+    "figure": {
+      "max_width": 0.6,
+      "max_height": 0.5,
+      "fit": "contain",
+      "preserve_aspect": true
+    },
+    "video": {
+      "max_width": 0.6,
+      "max_height": 0.5,
+      "fit": "contain",
+      "preserve_aspect": true
+    }
+  },
+  "version": 2,
+  "academic_edge": false,
+  "placements": [
+    {
+      "kind": "logo",
+      "rect": {
+        "x": 0.05,
+        "y": 0.13,
+        "width": 0.035,
+        "height": 0.055
+      },
+      "font_size": 14,
+      "align": "left",
+      "vertical_align": "center",
+      "color_role": "muted",
+      "background": null,
+      "font_weight": 400,
+      "letter_spacing": 0
+    },
+    {
+      "kind": "institution",
+      "rect": {
+        "x": 0.1,
+        "y": 0.13,
+        "width": 0.6,
+        "height": 0.055
+      },
+      "font_size": 14,
+      "align": "left",
+      "vertical_align": "center",
+      "color_role": "ink",
+      "background": null,
+      "font_weight": 750,
+      "letter_spacing": 1
+    },
+    {
+      "kind": "date",
+      "rect": {
+        "x": 0.76,
+        "y": 0.13,
+        "width": 0.19,
+        "height": 0.055
+      },
+      "font_size": 14,
+      "align": "right",
+      "vertical_align": "center",
+      "color_role": "muted",
+      "background": null,
+      "font_weight": 400,
+      "letter_spacing": 0
+    },
+    {
+      "kind": "divider",
+      "rect": {
+        "x": 0.05,
+        "y": 0.215,
+        "width": 0.9,
+        "height": 0.01
+      },
+      "font_size": 14,
+      "align": "left",
+      "vertical_align": "center",
+      "color_role": "divider",
+      "background": null,
+      "font_weight": 400,
+      "letter_spacing": 0
+    },
+    {
+      "kind": "department",
+      "rect": {
+        "x": 0.05,
+        "y": 0.94,
+        "width": 0.3,
+        "height": 0.03
+      },
+      "font_size": 12,
+      "align": "left",
+      "vertical_align": "center",
+      "color_role": "muted",
+      "background": null,
+      "font_weight": 400,
+      "letter_spacing": 0
+    },
+    {
+      "kind": "title",
+      "rect": {
+        "x": 0.37,
+        "y": 0.94,
+        "width": 0.4,
+        "height": 0.03
+      },
+      "font_size": 12,
+      "align": "center",
+      "vertical_align": "center",
+      "color_role": "muted",
+      "background": null,
+      "font_weight": 400,
+      "letter_spacing": 0
+    },
+    {
+      "kind": "slide_number",
+      "rect": {
+        "x": 0.82,
+        "y": 0.94,
+        "width": 0.13,
+        "height": 0.03
+      },
+      "font_size": 12,
+      "align": "right",
+      "vertical_align": "center",
+      "color_role": "muted",
+      "background": null,
+      "font_weight": 400,
+      "letter_spacing": 0
+    },
+    {
+      "kind": "roadmap",
+      "rect": {
+        "x": 0.05,
+        "y": 0.035,
+        "width": 0.9,
+        "height": 0.065
+      },
+      "font_size": 12,
+      "align": "left",
+      "vertical_align": "center",
+      "color_role": "muted",
+      "background": null,
+      "font_weight": 400,
+      "letter_spacing": 0
+    }
+  ]
+}

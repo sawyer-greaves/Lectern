@@ -32,6 +32,7 @@ fn route(uri: &str, count: usize) -> Option<Route<'_>> {
             .then_some(Route::Slide(index));
     }
     let mime = match path {
+        "icons/candidates/podium-contrasting-edge.svg" => "image/svg+xml",
         "stage/stage.css" | "vendor/katex/katex.min.css" => "text/css",
         "stage/stage.js" | "stage/geometry.js" | "stage/math.js" | "stage/inline-editor.js" | "vendor/katex/katex.min.js" => "application/javascript",
         _ => {
@@ -539,6 +540,8 @@ mod tests {
     #[test]
     fn routing_allows_only_the_known_stage_assets_and_sample_indices() {
         assert_eq!(route("lectern://app/slides/0", 3), Some(Route::Slide(0)));
+        assert_eq!(route(render::DEFAULT_LOGO_URI,3),Some(Route::Asset("icons/candidates/podium-contrasting-edge.svg","image/svg+xml")));
+        assert!(route("lectern://app/icons/other.svg",3).is_none());
         assert_eq!(route("lectern://app/slides/0", 0), None);
         assert_eq!(route("lectern://app/slides/1", 1), None);
         assert_eq!(route("lectern://app/slides/3", 4), Some(Route::Slide(3)));

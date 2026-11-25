@@ -57,7 +57,7 @@ fn design_selector(fields:&gtk::Box,window:&adw::ApplicationWindow,dialog:&adw::
     let data=Rc::new(RefCell::new(catalog));let imported=Rc::new(RefCell::new(Vec::<lectern::customization::DesignChange>::new()));
     let choice=gtk::DropDown::new(None::<gtk::StringList>,None::<gtk::Expression>);
     let refill=move |choice:&gtk::DropDown,d:&lectern::customization::Designs|{
-        let names=lectern::customization::display_names(if palette {lectern::customization::THEMES.iter().map(|(_,name)|name.to_string()).chain(d.palettes.iter().map(|p|p.name.clone())).collect()}else{["Blank".into(),"Academic".into()].into_iter().chain(d.templates.iter().map(|t|t.name.clone())).collect()});
+        let names=lectern::customization::display_names(if palette {lectern::customization::THEMES.iter().map(|(_,name)|name.to_string()).chain(d.palettes.iter().map(|p|p.name.clone())).collect()}else{["Blank".into(),"Lectern".into()].into_iter().chain(d.templates.iter().map(|t|t.name.clone())).collect()});
         choice.set_model(Some(&gtk::StringList::new(&names.iter().map(String::as_str).collect::<Vec<_>>())));
     };refill(&choice,&data.borrow());
     choice.set_selected(if palette {lectern::customization::THEMES.iter().position(|(id,_)|*id==deck.theme_id).map(|i|i as u32).unwrap_or_else(||data.borrow().palettes.iter().position(|p|p.id==deck.theme_id).map_or(0,|i|i as u32+2))}else{data.borrow().templates.iter().position(|t|t.id==deck.template.id).map_or(u32::from(deck.template.id=="academic"),|i|i as u32+2)});
@@ -215,10 +215,10 @@ fn branding_image(
 
 pub async fn edit(window: &adw::ApplicationWindow, deck: &Deck, index: usize, directory: Option<PathBuf>, kind: u8) -> Option<Operation> {
     let (heading, body) = match kind {
-        0 => ("Template & branding", "Academic adds shared branding and a section roadmap to every slide. Blank hides these decorations. Slide objects stay in place; keep content clear of the header and footer."),
+        0 => ("Template & branding", "Lectern adds shared branding, date, presentation title and a bottom section roadmap. Blank hides these decorations. Slide objects stay in place; keep content clear of the header and footer."),
         1 => ("Presentation sections", "Rename and reorder sections below. Removing a section clears its slide assignments. Apply is one undo step."),
         3 => ("Theme", "Themes supply slide colors and Title, Heading, Body and Caption text defaults. Only explicitly bound properties follow theme text styles; existing overrides and object geometry stay intact."),
-        _ => ("Slide section", "Assign the current slide to a section. Academic roadmaps highlight this section; unassigned slides have no highlighted step."),
+        _ => ("Slide section", "Assign the current slide to a section. Roadmaps highlight this section; unassigned slides have no highlighted step."),
     };
     let dialog = adw::AlertDialog::new(Some(heading), Some(body));
     let fields = gtk::Box::new(gtk::Orientation::Vertical, 8);

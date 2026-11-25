@@ -1,7 +1,7 @@
 # Visual design authoring (1.6)
 
 Open **Defaults → Theme** or **Template**. Select a design and choose **Edit**, or
-**New** for a fresh theme/blank template. **Save** returns to the selector;
+**New** to start from the selected design (select Blank for an empty template). **Save** returns to the selector;
 **Apply** uses/remembers the changes as one document undo step. Cancel either
 level to discard drafts. Friendly names are shown, with short numeric suffixes
 only for duplicates. **Delete** shares the action row, uses destructive styling,
@@ -97,7 +97,7 @@ Use disposable decks and local sources. Check:
    over unfocused numeric fields, focus one and wheel, then click blank space.
    Color choosers should stay compact, with the full custom editor visible
    without scrolling and no added header swatch. Cancel a color choice.
-3. Copy Academic and Adwaita: compare branding alignment/fonts/roadmap. Select,
+3. Copy Lectern and Adwaita: compare branding alignment/fonts/roadmap. Select,
    drag and resize components repeatedly; inspect for trails. Try snapping to
    paper and other components, different references, on/off and Alt bypass.
 4. Add/remove all nine components, including derived title and a fixed date.
@@ -143,3 +143,21 @@ parent selector and Apply remains one document change. Snapping guides are solid
 retaining their existing contrasting colors and widths.
 Field-focus changes flush pending edits before a new field or drag begins, so
 quick actions remain separate Undo steps.
+
+## Bundled starting designs (1.7 refinements)
+
+New empty decks use **Lectern**, with the app-icon logo, institution, fixed Date,
+bottom roadmap, department, Presentation title and slide number. It omits the
+separate section indicator. **Lectern · Top roadmap** puts the roadmap above the
+header and retains Date/Title. **Blank** and **Adwaita Clean Layout** remain
+available. Custom presentation logos override the default icon. Dates remain
+fixed presentation text entered through Template & branding. Editing a bundled
+design makes a custom copy. Midnight Plum and Warm Sand add two complete palettes.
+
+The generated app-only check uses `LECTERN_VERIFY_RENDER=1
+LECTERN_VERIFY_BUNDLES=1 LECTERN_VERIFY_APPEARANCE=light` with the existing native
+launch setup; repeat with `dark`. Expect `BUNDLES CHECK PASSED`, exit0 and no
+preview warnings. It writes disposable projects/captures under `.cache`, checks
+all15 demo slides and thumbnails, then exports HTML/PDF/ZIP and inspects native
+error styling. Build offline first with `bash dev/cargo.sh build --locked`.
+Keep a failed log, fix/rebuild, and rerun; installation is not a recovery step.

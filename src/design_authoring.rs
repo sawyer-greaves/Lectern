@@ -211,7 +211,7 @@ pub fn template(deck: &Deck) -> Layout {
         if deck.template.id == "blank" {
             "Blank"
         } else if deck.template.id == "academic" {
-            "Academic"
+            "Lectern"
         } else {
             &t.name
         }

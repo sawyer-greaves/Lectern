@@ -44,7 +44,7 @@ fn every_builtin_can_be_edited_without_modifying_its_source() {
         if d.template.id == "blank" {
             assert!(t.placements.unwrap().is_empty());
         } else {
-            assert_eq!(t.placements.unwrap().len(), 7);
+            assert_eq!(t.placements.as_ref().unwrap().len(), if d.template.id=="academic" || d.template.id=="lectern-top-roadmap" {8}else{7});
         }
     }
     assert_eq!(d.designs, builtins);
@@ -117,7 +117,8 @@ fn visual_rendering_is_derived_theme_aware_and_all_off_is_valid() {
         "Institution",
         "Department",
         "Roadmap",
-        "Section indicator",
+        "Presentation title",
+        "Date",
         "Slide number",
         "Divider",
         "Logo",

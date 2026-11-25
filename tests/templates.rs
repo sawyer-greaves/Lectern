@@ -34,7 +34,7 @@ fn section_order_and_removal_update_derived_states_and_restore_assignments() {
     let mut sections = deck.sections.clone(); sections.reverse();
     let mut history = History::default(); history.apply(&mut deck,Operation::SetSections {sections}).unwrap();
     let html = render::document(&deck,0).unwrap();
-    assert!(html.contains("roadmap-section past\">Results")); assert!(html.contains("aria-current=\"step\">Introduction"));
+    assert!(html.contains("roadmap-section past\" style=") && html.contains(">Results</span>")); assert!(html.contains("aria-current=\"step\">Introduction"));
     assert_eq!(deck.slides,before.slides);
     history.apply(&mut deck,Operation::SetSections {sections:vec![]}).unwrap();
     assert!(deck.slides.iter().all(|slide|slide.section_id.is_none()));

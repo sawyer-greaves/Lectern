@@ -301,3 +301,12 @@ only cited entries. Numbered default confirmed; user additionally requested name
 styles such as APA/IEEE. Implement/check/document/normal commit/push, stop for
 testing; existing offline/native/muted boundaries, no new dependencies/downloads,
 release/install or sandbox expansion. Preserve installed1.3, published1.5, assets.
+
+## Accepted 1.7 follow-up — 2026-11-25
+
+User accepted 1.7; implement SPEC64 bundled/default Lectern template and app-icon
+logo, Date/Title instead of section indicator, second top-roadmap layout, current
+editable demo/README, two discretionary themes and red bibliography errors.
+Validate/document/normal commit/push, stop for testing. Preserve installed and
+published versions, exact source artwork and user files. No install/publication,
+new dependencies/downloads/integrations or sandbox change.

@@ -147,7 +147,7 @@ pub fn slide_body(deck: &Deck, index: usize, figures: &crate::figures::Views) ->
                 let message = figures.get(id).map(|view| view.message.as_str()).unwrap_or("Loading logo…");
                 format!("<span class=\"logo-placeholder\" title=\"{}\">Logo unavailable</span>", escape(message))
             }
-        }).unwrap_or_else(|| "<span class=\"brand-mark\" aria-hidden=\"true\"></span>".into());
+        }).unwrap_or_else(|| format!("<span style=\"display:block;flex:none;width:var(--logo-width,48px);height:var(--logo-height,40px)\">{}</span>",default_logo()));
         let header_style=layout.map(|t|{let h=&t.shared_components.header;let header_color=crate::customization::color(deck,&h.color_role);format!("{}padding-bottom:0;border-color:{};--header-font:{}px;--header-color:{header_color};--logo-width:{}px;--logo-height:{}px;{}",component_style(h.rect,h.font_size,&h.color_role),crate::customization::color(deck,&h.divider_role),h.font_size,h.logo_size.width*deck.dimensions.width as f64,h.logo_size.height*deck.dimensions.height as f64,if h.visible {""}else{"display:none;"})}).unwrap_or_default();
         let footer_style=layout.map(|t|{let f=&t.shared_components.footer;format!("{}{}",component_style(f.rect,f.font_size,&f.color_role),if f.visible {""}else{"display:none;"})}).unwrap_or_default();
         write!(body, "<header style=\"{header_style}\" class=\"slide-header\"><span class=\"wordmark\">{logo}<span>{}</span></span><span class=\"section\">{}</span></header>", escape(brand), escape(section)).ok()?;
@@ -248,6 +248,15 @@ mod tests {
     }
 }
 
+/// This exact bundled artwork is the default; custom logos still take precedence.
+pub const DEFAULT_LOGO_URI:&str="lectern://app/icons/candidates/podium-contrasting-edge.svg";
+pub(crate) fn default_logo_export_uri()->String {
+    format!("data:image/svg+xml;base64,{}",adw::glib::base64_encode(include_bytes!("../assets/icons/candidates/podium-contrasting-edge.svg")))
+}
+fn default_logo()->String {
+    format!("<img class=\"template-logo default-app-logo\" style=\"width:100%;height:100%;object-fit:contain\" src=\"{DEFAULT_LOGO_URI}\" alt=\"Lectern\">")
+}
+
 fn visual_components(deck:&Deck,index:usize,figures:&crate::figures::Views,parts:&[crate::customization::PlacedComponent])->String {
     use crate::customization::{ComponentKind as K,color,VerticalAlign};
     let mut out=String::new();let section=deck.sections.iter().find(|s|Some(&s.id)==deck.slides[index].section_id.as_ref());
@@ -263,7 +272,7 @@ fn visual_components(deck:&Deck,index:usize,figures:&crate::figures::Views,parts
             K::Department=>escape(&deck.template.department),K::Section=>escape(section.map(|s|s.title.as_str()).unwrap_or("")),
             K::SlideNumber=>format!("{:02} / {:02}",index+1,deck.slides.len()),
             K::Divider=>"<span style=\"display:block;width:100%;border-top:1px solid currentColor\"></span>".into(),
-            K::Logo=>deck.template.logo_asset_id.as_ref().map(|id|figures.get(id).and_then(|v|v.image.as_ref()).map(|image|format!("<img style=\"width:100%;height:100%;object-fit:contain\" src=\"lectern://app/figures/asset-{}/{}.png\" alt=\"Institution logo\">",escape(id),escape(&image.revision))).unwrap_or_else(||"<span>Logo unavailable</span>".into())).unwrap_or_else(||"<span class=\"brand-mark\" style=\"display:block;width:100%;height:100%\"></span>".into()),
+            K::Logo=>deck.template.logo_asset_id.as_ref().map(|id|figures.get(id).and_then(|v|v.image.as_ref()).map(|image|format!("<img class=\"template-logo\" style=\"width:100%;height:100%;object-fit:contain\" src=\"lectern://app/figures/asset-{}/{}.png\" alt=\"Institution logo\">",escape(id),escape(&image.revision))).unwrap_or_else(||"<span>Logo unavailable</span>".into())).unwrap_or_else(||default_logo()),
             K::Roadmap=>{
                 let t=crate::customization::layout(deck).unwrap();let r=&t.shared_components.roadmap;
                 let past=color(deck,&r.past_color_role);let current=color(deck,&r.current_color_role);let future=crate::customization::component_color(deck,&p.color_role);

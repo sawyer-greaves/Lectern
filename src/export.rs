@@ -64,6 +64,7 @@ impl Snapshot {
         let mut slides=String::new();
         for index in 0..self.deck.slides.len(){
             let mut body=render::slide_body(&self.deck,index,&self.views).ok_or("Cannot render export slide.")?;
+            body=body.replace(&format!("src=\"{}\"",render::DEFAULT_LOGO_URI),&format!("src=\"{}\"",render::default_logo_export_uri()));
             for (id,view) in &self.views {
                 let Some(image)=view.image.as_ref() else {continue;};
                 let old=format!("lectern://app/figures/asset-{id}/{}.png",image.revision);

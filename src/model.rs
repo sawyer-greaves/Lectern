@@ -268,7 +268,7 @@ impl Deck {
     pub fn blank() -> Self {
         Self { schema_version: SCHEMA_VERSION, id: new_id(), title: "Untitled presentation".into(), default_font: default_font(), default_code_font:default_code_font(),
             dimensions: Dimensions { width: 1280, height: 720 }, designs: Default::default(), theme_id: "lectern-default".into(),
-            template: Template { id: "blank".into(), institution: String::new(), department: String::new(), date:String::new(), logo_asset_id: None, background_asset_id:None },
+            template: Template { id: "academic".into(), institution: String::new(), department: String::new(), date:String::new(), logo_asset_id: None, background_asset_id:None },
             sections: Vec::new(), assets: Vec::new(), math_macros: BTreeMap::new(), bibliography:None,
             slides: vec![Slide { appearances:Vec::new(), notes:String::new(),id: new_id(), title: "Blank slide".into(), section_id: None, elements: Vec::new() }] }
     }

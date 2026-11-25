@@ -7,43 +7,63 @@ without relying on a cloud service.
 This software is in active development and is not intended for production use.
 Presentation-format compatibility across development versions is not guaranteed.
 
-- Freeform slide editing with Markdown-style text, equations and offline KaTeX.
-- Linked images, SVGs, single-page PDFs and video, with refresh and relinking.
-- Importable themes and templates, named text styles and shared academic branding.
-- Self-contained interactive HTML figures with explicit interaction and static PDF companions.
-- Private presenter notes, next-slide preview, stopwatch and separate audience display.
-- Self-contained HTML and 16:9 PDF export. Presenter notes stay private to the app.
-- Editable projects stored as ordinary folders with versioned JSON data.
-- Local BibTeX citations with IEEE/APA-style formatting and generated cited references.
+The current source version is **1.7.0 development**. Published downloads are
+listed on [GitHub Releases](https://github.com/sawyer-greaves/Lectern/releases);
+source features below may be newer than the latest published build.
 
-## Development screenshots
+- **Edit visually:** move, resize, reorder and nudge whole objects; use rulers,
+  nine-point position references and snapping with an Alt-drag bypass. Undo/Redo
+  tracks document edits. Text supports Markdown lists, tasks, code, inline/display
+  mathematics, offline KaTeX and presentation-wide math macros.
+- **Keep design consistent:** named text styles, shared fonts including monospace,
+  theme-bound colors, logos, fixed dates, backgrounds and derived slide numbers.
+  Lectern is the default template; Blank, Adwaita Clean Layout and a Lectern
+  layout with its roadmap at the top are also bundled. Light/dark Lectern,
+  Adwaita, University Red, Midnight Plum and Warm Sand palettes are included.
+- **Make reusable designs:** create, edit, import, export and delete custom themes
+  and templates. The visual template editor places optional shared components;
+  live previews, snapping, keyboard nudging and local Undo/Redo help refine them.
+  Bundled designs are protected and can be copied. See the
+  [design editor guide](docs/DESIGN_EDITOR.md).
+- **Work with local sources:** linked PNG/JPEG/SVG, single-page PDF, GIF, MP4 and
+  WebM with refresh, relinking and project-copy options. Self-contained HTML
+  figures offer explicit interaction and a static PDF companion.
+- **Reveal at your pace:** group objects into ordered steps; optionally reveal
+  and play a video or reveal and interact with an HTML figure. Whole objects
+  appear without fades, motion, transitions or timed effects. See
+  [reveal order](docs/APPEARANCES.md).
+- **Cite local research:** link a BibTeX file for automatic refresh or keep a
+  project copy; search and insert editable `\cite{key}` commands. IEEE numbered
+  and APA author–year formats include a preview and an optional cited-only
+  References slide. These are common-entry formatters, not a complete CSL engine.
+  See [citations](docs/CITATIONS.md).
+- **Present privately:** audience display plus private notes, next-slide preview
+  and a pausable timer. F5 starts presenting; Escape ends the whole mode.
+- **Save and share offline:** ordinary editable project folders, portable ZIPs
+  with assets, self-contained interactive HTML and 16:9 PDF. Extract a project
+  ZIP before opening its folder. ZIP includes private notes; HTML/PDF exclude
+  them. See [portable projects](docs/PORTABLE_PROJECTS.md).
 
-These actual app captures show the **1.1.0-dev** checkout with a disposable sample
-presentation from the accepted 1.1 work, before the 1.3 canvas changes.
-Version 1.4 adds [grouped reveal steps and optional video playback](docs/APPEARANCES.md),
-shared text/monospace defaults, compact rulers and clearer assignment controls.
+A genuinely new profile opens an editable demo covering these workflows.
+**Help → Demo presentation** opens a fresh copy later; New creates an empty deck
+with the Lectern template. Each project embeds its selected custom definitions.
 
-Version 1.5 adds [project-owned sources and editable ZIP sharing](docs/PORTABLE_PROJECTS.md),
-optional HTML reveal interaction, a first-launch demo and refined editor controls.
+## App screenshots
 
-See the [1.5.0 release notes](docs/RELEASE_1_5.md).
-Version 1.7 adds [citations](docs/CITATIONS.md), local design-editor Undo/Redo,
-solid snapping guides and clearer ZIP-opening instructions.
+Actual **1.7.0 development** captures, using the bundled demo and generated
+sample content. Slide themes are independent of the app's light/dark appearance.
 
-The current source version is **1.7.0 development**; see the [design editor guide](docs/DESIGN_EDITOR.md), [canvas guide](docs/CANVAS.md) and
-[rich text guide](docs/RICH_TEXT.md).
+![Lectern with its default template and refreshed demo](docs/screenshots/editor-1.7-light.png)
 
-![Lectern editor with academic slides and positioning controls](docs/screenshots/editor-1.1-light.png)
+The default Lectern template, app-icon logo, date, presentation title and bottom roadmap.
 
-Visual editing, offline mathematics, slide thumbnails and responsive position controls.
+![Top roadmap template with the Midnight Plum theme](docs/screenshots/top-roadmap-1.7.png)
 
-![Lectern native foreground color controls](docs/screenshots/colors-1.1-light.png)
+The bundled top-roadmap layout in Midnight Plum.
 
-Named theme colors remain bound to the palette alongside fixed custom colors.
+![Lectern demo in dark app appearance](docs/screenshots/editor-1.7-dark.png)
 
-![Lectern sample presentation in dark app appearance](docs/screenshots/editor-1.1-dark.png)
-
-The same sample presentation in dark app appearance.
+The same editing workspace in dark app appearance.
 
 Lectern’s application code and documentation are **100% AI-generated**, with
 human direction and testing. The app uses third-party open-source libraries,
