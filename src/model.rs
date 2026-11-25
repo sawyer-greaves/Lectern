@@ -2,7 +2,7 @@
 use std::{collections::{BTreeMap, HashSet}, path::{Component, Path}};
 use serde::{Deserialize, Serialize};
 
-pub const SCHEMA_VERSION: u32 = 12;
+pub const SCHEMA_VERSION: u32 = 13;
 pub const MAX_SLIDES: usize = 256;
 pub const MAX_SLIDE_NOTES_BYTES:usize=32_768;
 pub const MAX_NOTES_BYTES:usize=1_048_576;
@@ -28,6 +28,7 @@ pub struct Deck {
     pub sections: Vec<Section>,
     pub assets: Vec<LinkedAsset>,
     pub math_macros: BTreeMap<String, String>,
+    #[serde(default)] pub bibliography:Option<crate::citations::Bibliography>,
     pub slides: Vec<Slide>,
 }
 
@@ -169,12 +170,12 @@ pub struct LinkedAsset {
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum MediaType { Png, Jpeg, Svg, Pdf, Mp4, Gif, Webm, Html }
+pub enum MediaType { Png, Jpeg, Svg, Pdf, Mp4, Gif, Webm, Html, Bibtex }
 impl MediaType {
-    pub fn is_static(self)->bool{!self.is_video() && self!=Self::Html}
+    pub fn is_static(self)->bool{!self.is_video() && !matches!(self,Self::Html|Self::Bibtex)}
     pub fn is_video(self) -> bool {matches!(self,Self::Mp4|Self::Gif|Self::Webm)}
-    pub fn extension(self) -> &'static str {match self {Self::Html=>"html",Self::Mp4=>"mp4",Self::Gif=>"gif",Self::Webm=>"webm",Self::Png=>"png",Self::Jpeg=>"jpg",Self::Svg=>"svg",Self::Pdf=>"pdf"}}
-    pub fn mime(self) -> &'static str {match self {Self::Html=>"text/html",Self::Mp4=>"video/mp4",Self::Gif=>"image/gif",Self::Webm=>"video/webm",Self::Png=>"image/png",Self::Jpeg=>"image/jpeg",Self::Svg=>"image/svg+xml",Self::Pdf=>"application/pdf"}}
+    pub fn extension(self) -> &'static str {match self {Self::Bibtex=>"bib",Self::Html=>"html",Self::Mp4=>"mp4",Self::Gif=>"gif",Self::Webm=>"webm",Self::Png=>"png",Self::Jpeg=>"jpg",Self::Svg=>"svg",Self::Pdf=>"pdf"}}
+    pub fn mime(self) -> &'static str {match self {Self::Bibtex=>"application/x-bibtex",Self::Html=>"text/html",Self::Mp4=>"video/mp4",Self::Gif=>"image/gif",Self::Webm=>"video/webm",Self::Png=>"image/png",Self::Jpeg=>"image/jpeg",Self::Svg=>"image/svg+xml",Self::Pdf=>"application/pdf"}}
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -183,6 +184,7 @@ pub enum AssetSource { Project { path: String }, Owned { path: String }, Externa
 
 #[derive(Clone, Debug)]
 pub enum Operation {
+    SetBibliography {bibliography:Option<crate::citations::Bibliography>,asset:Option<LinkedAsset>,references:bool},
     SetAssetSources { sources: Vec<(String, AssetSource)> },
     SetAppearances { slide_id: String, order: Vec<RevealStep> },
     SetInteractiveSources {slide_id:String,element_id:String,asset:LinkedAsset,poster:LinkedAsset},
@@ -267,7 +269,7 @@ impl Deck {
         Self { schema_version: SCHEMA_VERSION, id: new_id(), title: "Untitled presentation".into(), default_font: default_font(), default_code_font:default_code_font(),
             dimensions: Dimensions { width: 1280, height: 720 }, designs: Default::default(), theme_id: "lectern-default".into(),
             template: Template { id: "blank".into(), institution: String::new(), department: String::new(), date:String::new(), logo_asset_id: None, background_asset_id:None },
-            sections: Vec::new(), assets: Vec::new(), math_macros: BTreeMap::new(),
+            sections: Vec::new(), assets: Vec::new(), math_macros: BTreeMap::new(), bibliography:None,
             slides: vec![Slide { appearances:Vec::new(), notes:String::new(),id: new_id(), title: "Blank slide".into(), section_id: None, elements: Vec::new() }] }
     }
 
@@ -311,6 +313,11 @@ impl Deck {
                 AssetSource::External { path } => path.len() <= 4096 && !path.contains('\0') && Path::new(path).is_absolute(),
             };
             if !valid { return Err(format!("Asset {} has an invalid path.", asset.id)); }
+        }
+        if let Some(b)=&self.bibliography {
+            crate::citations::validate(&b.entries)?;
+            if !self.assets.iter().any(|a|a.id==b.asset_id&&a.media_type==MediaType::Bibtex){return Err("Bibliography source asset is missing or has the wrong type.".into());}
+            if let Some(id)=&b.references_slide {if !self.slides.iter().any(|s|s.id==*id){return Err("References slide is missing.".into());}}
         }
         let asset_exists = |id: &str| self.assets.iter().any(|asset| asset.id == id);
         if let Some(id)=&self.template.background_asset_id {
@@ -385,6 +392,27 @@ impl Deck {
     pub fn apply(&mut self, operation: Operation) -> Result<(), String> {
         let mut candidate = self.clone();
         match operation {
+            Operation::SetBibliography{mut bibliography,asset,references}=>{
+                if let Some(asset)=asset {
+                    if asset.media_type!=MediaType::Bibtex||bibliography.as_ref().is_none_or(|b|b.asset_id!=asset.id){return Err("Bibliography and source do not match.".into());}
+                    if let Some(old)=candidate.assets.iter_mut().find(|a|a.id==asset.id){*old=asset;}else{candidate.assets.push(asset);}
+                }
+                let old=candidate.bibliography.take();let existing=old.as_ref().and_then(|b|b.references_slide.clone());
+                if let Some(b)=&mut bibliography {
+                    b.references_slide=if references {
+                        Some(if let Some(id)=existing.clone(){id}else{
+                            let id=new_id();candidate.slides.push(Slide{id:id.clone(),title:"References".into(),notes:String::new(),section_id:None,elements:vec![],appearances:vec![]});id
+                        })
+                    }else{None};
+                }
+                if existing.as_ref().is_some_and(|id|bibliography.as_ref().and_then(|b|b.references_slide.as_ref())!=Some(id)) {
+                    candidate.slides.retain(|s|Some(&s.id)!=existing.as_ref()||!s.elements.is_empty()||!s.notes.is_empty());
+                    if candidate.slides.is_empty(){candidate.slides=Deck::blank().slides;}
+                }
+                if let Some(id)=old.as_ref().map(|b|&b.asset_id) {if bibliography.as_ref().is_none_or(|b|b.asset_id!=*id){candidate.assets.retain(|a|a.id!=*id);}}
+                candidate.bibliography=bibliography;
+            }
+
             Operation::SetAssetSources { sources } => {
                 let mut changed = HashSet::new();
                 for (id, source) in sources {
@@ -403,8 +431,10 @@ impl Deck {
                 if candidate.slides.len() == 1 { return Err("Keep at least one slide in the presentation.".into()); }
                 let index = candidate.slides.iter().position(|slide| slide.id == slide_id).ok_or("The slide no longer exists.")?;
                 candidate.slides.remove(index);
+                if let Some(b)=&mut candidate.bibliography {if b.references_slide.as_ref()==Some(&slide_id){b.references_slide=None;}}
             }
             Operation::DuplicateSlide { slide_id } => {
+                if candidate.bibliography.as_ref().and_then(|b|b.references_slide.as_ref())==Some(&slide_id){return Err("The References slide is generated. Manage it in Citations.".into());}
                 let index = candidate.slides.iter().position(|slide| slide.id == slide_id).ok_or("The slide no longer exists.")?;
                 let mut slide = candidate.slides[index].clone(); slide.id = new_id();
                 let mut remapped = BTreeMap::new();

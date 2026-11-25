@@ -25,6 +25,7 @@ fitSlide();
 // Native code awaits bundled fonts and mathematics before enabling editing.
 const renderSlide = async () => {
   document.documentElement.dataset.renderState = "loading";
+  document.getElementById("render-error").hidden=true;
   document.getElementById("render-error").hidden = true;
   try {
     const macros = JSON.parse(slide.dataset.macros);
@@ -35,6 +36,9 @@ const renderSlide = async () => {
       message.textContent = `${errors} equation${errors === 1 ? ' needs' : 's need'} attention. Select the object to edit its source.`;
     }
     await document.fonts.ready;
+    if(!LecternFitReferences(slide)){
+      const warning=document.getElementById('render-error');warning.hidden=false;warning.textContent='References do not fit. Open Citations and turn off the generated slide or reduce the cited list before exporting.';
+    }
     if ([...document.fonts].some(font => font.family.startsWith('KaTeX_') && font.status === 'error')) {
       throw new Error('The bundled mathematics fonts did not load.');
     }
@@ -52,7 +56,7 @@ const renderSlide = async () => {
   } catch (error) {
     const message = document.getElementById("render-error");
     message.hidden = false;
-    message.textContent = `This equation could not be displayed: ${error.message}`;
+    message.textContent = `This slide could not be displayed: ${error.message}`;
     document.documentElement.dataset.renderState = "error";
     return false;
   }
@@ -161,7 +165,7 @@ window.editorRender = async (html, session) => {
   // Copy the validated article's colors, typography and dimensions as well as its
   // children. Draft theme/template previews must not retain the previous palette.
   slide.style.cssText = paper.style.cssText;
-  for (const name of ['data-macros', 'data-width', 'data-height', 'data-reveal-steps', 'aria-label']) {
+  for (const name of ['data-macros', 'data-width', 'data-height', 'data-reveal-steps', 'data-citation-labels', 'aria-label']) {
     slide.setAttribute(name, paper.getAttribute(name));
   }
   fitSlide();
@@ -361,6 +365,6 @@ window.updateTemplateGuides=()=>{
  const box=r=>({x:paper.left+r.x*paper.width,y:paper.top+r.y*paper.height,width:r.width*paper.width,height:r.height*paper.height});
  nodes.push(aidNode('rect',{...box(state.area),fill:'none',stroke:'#888','stroke-width':1,'stroke-dasharray':'4 4'}));
  for(const p of state.parts){const b=box(p.rect),active=p.name===state.selected;nodes.push(aidNode('rect',{...b,fill:'none',stroke:'var(--editor-accent,#3584e4)','stroke-width':active?2:1,opacity:active?1:.5}));if(active)nodes.push(aidNode('rect',{x:b.x+b.width-5,y:b.y+b.height-5,width:10,height:10,fill:'var(--editor-accent,#3584e4)'}));}
- for(const[axis,value]of state.guides){const c=axis?paper.top+value*paper.height:paper.left+value*paper.width;const line=axis?{x1:paper.left,x2:paper.right,y1:c,y2:c}:{x1:c,x2:c,y1:paper.top,y2:paper.bottom};nodes.push(aidNode('line',{...line,stroke:'#fff','stroke-width':5}));nodes.push(aidNode('line',{...line,stroke:'var(--editor-snap,#e66100)','stroke-width':3,'stroke-dasharray':'6 4'}));}
+ for(const[axis,value]of state.guides){const c=axis?paper.top+value*paper.height:paper.left+value*paper.width;const line=axis?{x1:paper.left,x2:paper.right,y1:c,y2:c}:{x1:c,x2:c,y1:paper.top,y2:paper.bottom};nodes.push(aidNode('line',{...line,stroke:'#fff','stroke-width':5}));nodes.push(aidNode('line',{...line,stroke:'var(--editor-snap,#e66100)','stroke-width':3}));}
  templateAids.replaceChildren(...nodes);
 };

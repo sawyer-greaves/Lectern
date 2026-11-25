@@ -67,6 +67,8 @@ pub fn css(deck:&Deck)->Result<String,String>{
     if families.len()>32{return Err("Export supports up to 32 font families.".into());}
     let mut characters:BTreeSet<u32>="0123456789 /LECTRNInstitution logox•☐☑".chars().map(u32::from).collect();
     let mut add=|text:&str|{characters.extend(text.chars().filter(|ch|!ch.is_control()).map(u32::from));};
+    for (_,reference) in crate::citations::Context::new(deck,None).references(){add(&reference);}
+    add(&deck.template.date);add(&deck.title);
     add(&deck.template.institution);add(&deck.template.department);
     for section in &deck.sections {add(&section.title);}
     for element in deck.slides.iter().flat_map(|slide|&slide.elements){match &element.content {

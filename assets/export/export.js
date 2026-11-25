@@ -94,6 +94,7 @@
     for(const slide of slides){slide.hidden=false;slide.getBoundingClientRect();}
     await Promise.all([...document.images].map(image=>image.decode()));await document.fonts.ready;
     if([...document.fonts].some(font=>font.status==='error'))throw Error('An embedded font could not be loaded. Choose a supported font.');
+    for(const slide of slides)LecternFitReferences(slide,true);
     if(errors)throw Error(`${errors} equation(s) could not be typeset. Correct them before exporting.`);
     show(0);await new Promise(resolve=>setTimeout(resolve,30));return true;
   })().catch(error=>{window.exportError=String(error.message||error);document.querySelector('#export-status').textContent=window.exportError;throw error;});

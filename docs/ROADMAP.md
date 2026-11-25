@@ -1,7 +1,7 @@
 # Lectern roadmap
 
-Updated 2026-11-24. Current source version: **1.6.0 development**; see NOTES.md for release/install results. The user accepted 1.5 and invoked 1.6 visual design authoring.
-1.5.0 is published; installed 1.3.0 is preserved. No 1.6 installation or publication is requested.
+Updated 2026-11-25. Current source version: **1.7.0 development**; see NOTES.md for release/install results. The user accepted 1.6 and invoked 1.7 citations.
+1.5.0 is published; installed 1.3.0 is preserved. No 1.7 installation or publication is requested.
 See [canvas development and checks](CANVAS.md). R02 drag ghosting remains
 unreproduced. Later releases remain planning only. SPEC.md is authoritative;
 the roadmap itself does not authorize additional work or release publication.
@@ -109,10 +109,9 @@ include assets through its current button. See [portable project behavior and
 checks](PORTABLE_PROJECTS.md) and SPEC 55 for ownership, unsaved projects,
 missing sources, shared IDs, Save As/history and archive limits. All 1.x
 compatibility is optional. Implementation/refinements were accepted and v1.5.0
-published under SPEC 58; installed 1.3.0 remains unchanged. Current 1.6
-authorization follows below. No new dependencies, downloads or sandbox permissions.
+published under SPEC 58; installed 1.3.0 remains unchanged. The later development authorizations follow below. No new dependencies, downloads or sandbox permissions.
 
-## Current development: 1.6 — Visual design authoring
+## Accepted implementation: 1.6 — Visual design authoring
 
 | ID | Work | Intended result |
 | --- | --- | --- |
@@ -137,24 +136,20 @@ Retain JSON import/export and portable embedded definitions. Themes, templates
 and presentation content remain separate; applying a template must not silently
 move/resize existing objects. Shared logos, numbering and roadmaps stay derived.
 
-## 1.7 — BibTeX citations
+## Current development: 1.7 — BibTeX citations
 
 | ID | Work | Intended result |
 | --- | --- | --- |
 | R24 | Import/link a BibTeX file and easily insert citations | Select a local `.bib` file, find an entry and insert its citation into the presentation without manually retyping bibliographic information. |
 
-This is the last currently requested roadmap feature. Keep the default workflow
-local/offline: “upload” means choosing a file in the app, not sending it to a
-cloud service. Define imported versus live-linked bibliography behavior, saved
-metadata and missing/replaced-source recovery before implementation. Use bounded
-data parsing, stable citation keys and useful duplicate/unknown-key errors; never
-execute BibTeX/LaTeX commands from a file. Plan durable reopen and portable project
-behavior using the earlier asset work, and citation insertion using the unified
-rich text model. Resolve citation styling (for example author–year or numbered),
-refresh behavior and whether/how a bibliography is generated during design.
-Preserve citations consistently in editor, presenter, thumbnails and offline
-HTML/PDF; specific citation styles or a full bibliography engine are not yet
-committed scope. No automatic online lookup or new dependency is authorized.
+The user invoked this final roadmap feature and confirmed automatic linked-source
+refresh, a numbered default, and named styles such as APA/IEEE. The implementation
+uses local BibTeX assets, project copies, cached validated metadata, Create →
+Citations entry search/preview, prose \\cite commands, IEEE/APA-style formatting
+and an optional derived References slide with cited entries only. See SPEC63 and
+[citations behavior and checks](CITATIONS.md). Preserve offline rendering,
+portability, notes privacy and all source files; no new parser dependency,
+online lookup, installation or publication is authorized.
 
 ## Planning boundaries
 
@@ -163,7 +158,7 @@ combined wishlist order, not priority. The first list is recorded in SPEC.md
 section 45; the additional requests and sequencing decision are in section 46.
 Section 47 adds BibTeX citations and moves animations before asset portability.
 The [1.1 implementation handoff](HANDOFF_1_1.md) is retained as historical scope;
-SPEC section 59 authorizes the current 1.6 work; section 58 records the completed 1.5 publication.
+SPEC section 63 authorizes current 1.7 work; section 59 records 1.6 and section 58 the completed 1.5 publication.
 Earlier unrelated future ideas are retained in SPEC.md and are not silently added
 to these releases. No dates, effort estimates, new dependencies, installations or
 desktop integrations are promised. Review and authorize each implementation scope
@@ -176,3 +171,9 @@ Latest 1.6 checks cover a resizable right inspector, live preview trails/snappin
 unchanged-name custom updates and shared native color chooser usability (SPEC61).
 Presentation-specific backgrounds and focused-component arrow movement are also
 approved for 1.6 (SPEC62). No additional component types or 1.7 work are included.
+
+1.7 is invoked under SPEC63: automatic linked-source refresh or project copies,
+IEEE/APA-style citations in prose, Create → Citations and an optional derived
+References slide. See [citations behavior and checks](CITATIONS.md). Also include
+local design-editor Undo/Redo, solid snap guides and explained ZIP rejection.
+Validate/document/normal commit/push, then user testing; no release/install.

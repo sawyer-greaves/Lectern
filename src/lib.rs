@@ -31,3 +31,6 @@ pub mod portable;
 pub mod startup;
 
 pub mod design_authoring;
+
+pub mod draft_history;
+pub mod citations;

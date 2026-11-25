@@ -223,6 +223,7 @@ pub fn representative(deck: &Deck) -> Deck {
     use crate::model::*;
     let mut d = deck.clone();
     d.slides.truncate(1);
+    if let Some(b)=&mut d.bibliography{b.references_slide=None;}
     d.slides[0].elements.clear();
     d.slides[0].appearances.clear();
     d.slides[0].notes.clear();

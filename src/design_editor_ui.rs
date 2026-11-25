@@ -42,7 +42,7 @@ fn roles(fields: &gtk::Box, title: &str, value: &str) -> gtk::DropDown {
     fields.append(&c);
     c
 }
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 enum Draft {
     Theme(Palette),
     Template(Layout),
@@ -230,10 +230,12 @@ pub async fn edit(
                     .and_then(|p| lectern::figures::load(&p, a.media_type))
                 {
                     Ok(image) => lectern::figures::View {
+                        bibliography: None,
                         image: Some(image),
                         message: String::new(),
                     },
                     Err(message) => lectern::figures::View {
+                        bibliography: None,
                         image: None,
                         message,
                     },
@@ -267,6 +269,64 @@ pub async fn edit(
     right.append(&caption);
 
     let dirty = Rc::new(Cell::new(true));
+    let dragging = Rc::new(Cell::new(false));
+    let bindings: Rc<RefCell<Vec<Rc<dyn Fn()>>>> = Rc::new(RefCell::new(vec![]));
+    let history = Rc::new(RefCell::new(lectern::draft_history::History::new(
+        draft.borrow().clone(),
+    )));
+    let undo = gtk::Button::from_icon_name("edit-undo-symbolic");
+    undo.set_widget_name("design-undo");
+    undo.set_tooltip_text(Some("Undo · Ctrl+Z"));
+    undo.set_sensitive(false);
+    header.pack_start(&undo);
+    let redo = gtk::Button::from_icon_name("edit-redo-symbolic");
+    redo.set_widget_name("design-redo");
+    redo.set_tooltip_text(Some("Redo · Ctrl+Shift+Z"));
+    redo.set_sensitive(false);
+    header.pack_start(&redo);
+    let restoring = Rc::new(Cell::new(false));
+    let capture_restoring = restoring.clone();
+    let last_group = Rc::new(Cell::new((0usize, std::time::Instant::now())));
+    let capture: Rc<dyn Fn()> = {
+        let (data, h, u, r, dialog, last_group, dragging) = (
+            draft.clone(),
+            history.clone(),
+            undo.downgrade(),
+            redo.downgrade(),
+            dialog.downgrade(),
+            last_group.clone(),
+            dragging.clone(),
+        );
+        Rc::new(move || {
+            if dragging.get() || capture_restoring.get() {
+                return;
+            }
+            let group = dialog
+                .upgrade()
+                .and_then(|d| d.focus())
+                .filter(|w| w.is::<gtk::Editable>() || w.is::<gtk::TextView>())
+                .map_or(0, |w| w.as_ptr() as usize);
+            let previous = last_group.get();
+            let now = std::time::Instant::now();
+            let merge = group != 0
+                && group == previous.0
+                && now.duration_since(previous.1).as_millis() < 750;
+            if h.borrow_mut().record(data.borrow().clone(), merge) {
+                last_group.set((group, now));
+            }
+            let (can_undo, can_redo) = {
+                let history = h.borrow();
+                (history.can_undo(), history.can_redo())
+            };
+            if let Some(u) = u.upgrade() {
+                u.set_sensitive(can_undo);
+            }
+            if let Some(r) = r.upgrade() {
+                r.set_sensitive(can_redo);
+            }
+        })
+    };
+    let capture_tick = capture.clone();
     let measuring = Rc::new(Cell::new(measure));
     let measuring_tick = measuring.clone();
     let tick_dirty = dirty.clone();
@@ -284,6 +344,9 @@ pub async fn edit(
             return glib::ControlFlow::Break;
         };
         if tick_dirty.get() {
+            if !measuring_tick.get() {
+                capture_tick();
+            }
             if let Some(r) = draw.upgrade() {
                 r.queue_draw();
             }
@@ -317,6 +380,28 @@ pub async fn edit(
         ("Description", description, false, 2048),
     ] {
         let e = entry(&fields, title, &value, max);
+        let (data, input) = (draft.clone(), e.downgrade());
+        bindings.borrow_mut().push(Rc::new(move || {
+            let value = match &*data.borrow() {
+                Draft::Theme(p) => {
+                    if is_name {
+                        p.name.clone()
+                    } else {
+                        p.description.clone()
+                    }
+                }
+                Draft::Template(t) => {
+                    if is_name {
+                        t.name.clone()
+                    } else {
+                        t.description.clone()
+                    }
+                }
+            };
+            if let Some(input) = input.upgrade() {
+                input.set_text(&value);
+            }
+        }));
         let data = draft.clone();
         let dirty = dirty.clone();
         e.connect_changed(move |e| {
@@ -340,7 +425,7 @@ pub async fn edit(
         });
     }
     let refresh: Rc<dyn Fn()> = if palette {
-        theme_fields(&fields, draft.clone(), dirty.clone());
+        theme_fields(&fields, draft.clone(), dirty.clone(), &bindings);
         Rc::new(|| {})
     } else {
         template_fields(
@@ -350,8 +435,92 @@ pub async fn edit(
             dirty.clone(),
             base.clone(),
             &preview.view,
+            dragging.clone(),
+            capture.clone(),
         )
     };
+    let restoring_travel = restoring.clone();
+    let travel: Rc<dyn Fn(bool)> = {
+        let (h, data, dirty, refresh, bindings, capture, dragging, last_group, u, r) = (
+            history.clone(),
+            draft.clone(),
+            dirty.clone(),
+            refresh.clone(),
+            bindings.clone(),
+            capture.clone(),
+            dragging.clone(),
+            last_group.clone(),
+            undo.downgrade(),
+            redo.downgrade(),
+        );
+        Rc::new(move |redo| {
+            if dragging.get() {
+                return;
+            }
+            capture();
+            let value = if redo {
+                h.borrow_mut().redo()
+            } else {
+                h.borrow_mut().undo()
+            };
+            if let Some(value) = value {
+                restoring_travel.set(true);
+                *data.borrow_mut() = value.clone();
+                for bind in bindings.borrow().iter() {
+                    bind();
+                }
+                *data.borrow_mut() = value.clone();
+                refresh();
+                *data.borrow_mut() = value;
+                restoring_travel.set(false);
+                dirty.set(true);
+            }
+            last_group.set((0, std::time::Instant::now()));
+            let (can_undo, can_redo) = {
+                let history = h.borrow();
+                (history.can_undo(), history.can_redo())
+            };
+            if let Some(u) = u.upgrade() {
+                u.set_sensitive(can_undo);
+            }
+            if let Some(r) = r.upgrade() {
+                r.set_sensitive(can_redo);
+            }
+        })
+    };
+    let t = travel.clone();
+    undo.connect_clicked(move |_| t(false));
+    let t = travel.clone();
+    redo.connect_clicked(move |_| t(true));
+    let keys = gtk::EventControllerKey::new();
+    keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+    keys.connect_key_pressed(move |_, key, _, mods| {
+        use gtk::gdk::{Key, ModifierType as M};
+        if mods.intersects(M::CONTROL_MASK | M::META_MASK) && !mods.intersects(M::ALT_MASK) {
+            if key == Key::z || key == Key::Z {
+                travel(mods.contains(M::SHIFT_MASK));
+                return glib::Propagation::Stop;
+            }
+            if key == Key::y || key == Key::Y {
+                travel(true);
+                return glib::Propagation::Stop;
+            }
+        }
+        glib::Propagation::Proceed
+    });
+    root.add_controller(keys);
+    let (observe, group, measuring_focus, restoring_focus) = (
+        capture.clone(),
+        last_group.clone(),
+        measuring.clone(),
+        restoring.clone(),
+    );
+    dialog.connect_focus_widget_notify(move |_| {
+        if !measuring_focus.get() && !restoring_focus.get() {
+            observe();
+            group.set((0, std::time::Instant::now()));
+        }
+    });
     let blur = gtk::GestureClick::new();
     blur.set_propagation_phase(gtk::PropagationPhase::Capture);
     let weak = root.downgrade();
@@ -436,6 +605,7 @@ pub async fn edit(
             }
         }
         root.set_sensitive(true);
+        history.borrow_mut().reset(draft.borrow().clone());
         measuring.set(false);
         dirty.set(true);
     }
@@ -458,7 +628,12 @@ pub async fn edit(
         None
     }
 }
-fn theme_fields(fields: &gtk::Box, data: Rc<RefCell<Draft>>, dirty: Rc<Cell<bool>>) {
+fn theme_fields(
+    fields: &gtk::Box,
+    data: Rc<RefCell<Draft>>,
+    dirty: Rc<Cell<bool>>,
+    bindings: &Rc<RefCell<Vec<Rc<dyn Fn()>>>>,
+) {
     let Draft::Theme(p) = data.borrow().clone() else {
         return;
     };
@@ -473,6 +648,17 @@ fn theme_fields(fields: &gtk::Box, data: Rc<RefCell<Draft>>, dirty: Rc<Cell<bool
         }
         c.connect(Rc::new(Cell::new(false)), Rc::new(|| {}), Rc::new(|| {}));
         fields.append(&c.root);
+        let (d, input) = (data.clone(), c.entry.downgrade());
+        bindings.borrow_mut().push(Rc::new(move || {
+            let value = if let Draft::Theme(p) = &*d.borrow() {
+                p.colors[role].clone()
+            } else {
+                return;
+            };
+            if let Some(input) = input.upgrade() {
+                input.set_text(&value);
+            }
+        }));
         let d = data.clone();
         let dirty = dirty.clone();
         c.entry.connect_changed(move |e| {
@@ -541,6 +727,35 @@ fn theme_fields(fields: &gtk::Box, data: Rc<RefCell<Draft>>, dirty: Rc<Cell<bool
             }
             dirty1.set(true);
         });
+        let (d, font, inherit, size, role) = (
+            data.clone(),
+            font.downgrade(),
+            inherit.downgrade(),
+            size.downgrade(),
+            role.downgrade(),
+        );
+        bindings.borrow_mut().push(Rc::new(move || {
+            let p = if let Draft::Theme(p) = &*d.borrow() {
+                p.text_styles[kind].clone()
+            } else {
+                return;
+            };
+            if let Some(font) = font.upgrade() {
+                font.set_font_desc(&gtk::pango::FontDescription::from_string(
+                    p.font_family.as_deref().unwrap_or("Sans"),
+                ));
+                font.set_sensitive(p.font_family.is_some());
+            }
+            if let Some(inherit) = inherit.upgrade() {
+                inherit.set_active(p.font_family.is_none());
+            }
+            if let Some(size) = size.upgrade() {
+                size.set_value(p.font_size);
+            }
+            if let Some(role) = role.upgrade() {
+                role.set_selected(ROLES.iter().position(|r|*r==p.color_role).unwrap_or(1) as u32);
+            }
+        }));
     }
 }
 fn paper_size(width: f64, height: f64) -> (f64, f64, f64, f64) {
@@ -557,6 +772,8 @@ fn template_fields(
     dirty: Rc<Cell<bool>>,
     base: Deck,
     view: &webkit6::WebView,
+    dragging: Rc<Cell<bool>>,
+    capture_before_drag: Rc<dyn Fn()>,
 ) -> Rc<dyn Fn()> {
     label(fields, "Component library");
     let choice = gtk::DropDown::from_strings(&ComponentKind::ALL.map(|k| k.label()));
@@ -1054,7 +1271,10 @@ fn template_fields(
         sync.clone(),
     );
     let active = selection.clone();
+    let drag_active = dragging.clone();
     drag.connect_drag_begin(move |_, x, y| {
+        capture_before_drag();
+        drag_active.set(true);
         let Some(ca) = ca.upgrade() else {
             return;
         };
@@ -1162,9 +1382,12 @@ fn template_fields(
             update();
         }
     });
+    let cancelled = dragging.clone();
+    drag.connect_cancel(move |_, _| cancelled.set(false));
     let lines = guides.clone();
     let redraw = sync.clone();
     drag.connect_drag_end(move |_, _, _| {
+        dragging.set(false);
         lines.borrow_mut().clear();
         redraw();
     });

@@ -1390,3 +1390,39 @@ within the slide, retain input-field arrow behavior and modifier shortcuts, and
 update properties/live preview. Save/Apply retains the existing draft/history
 boundaries. All prior 1.6 validation/commit/push/testing limits remain; no install,
 publication, new dependencies/downloads/integrations, sandbox or later work.
+
+## 63. 1.6 accepted; 1.7 citations and final editor refinements
+
+On2026-11-24 user accepted 1.6 testing and invoked1.7/R24. Explain ZIP rejection
+with extraction/folder instructions. Add bounded editor-local Undo/Redo with
+header icons and Ctrl+Z/Ctrl+Shift+Z; isolate it from document/library history,
+group one drag, restore fields and preview, retain preference state and Cancel.
+Make snap guides solid in both canvases, retaining contrasting colors/thickness.
+
+Create → Citations manages one local BibTeX bibliography, linked or project-owned.
+User confirmed automatic refresh for linked file changes and numbered default,
+then requested named styles (APA/IEEE). Offer IEEE numbered by first use and APA
+author–year with reference preview. Support \\cite{key1,key2} in prose outside
+math/code. Preserve raw authored citation source and resolve consistently in
+native views, thumbnails, presenter and frozen HTML/PDF. Missing keys are visible
+in the editor and stop export with useful details. Parse bounded local data only;
+never execute BibTeX/TeX, load network resources or add a parser dependency.
+
+Keep a validated bibliography snapshot in the project for durable editing;
+watch the selected source using existing asset mechanisms. Invalid/missing linked
+sources retain last validated citations with an explicit source error and relink,
+while export/ZIP require readable validated sources. Refresh changes rendering,
+not authored objects/geometry or document history. Save captures current valid
+bibliography metadata. Copies carry original bytes in assets/owned, detach from
+the original, survive Save As/history and portable ZIP; originals remain intact.
+
+Optionally generate one derived References slide, initially last, listing only
+cited entries in the selected style. Preserve a stable slide ID; update references
+as citations, source or style change. Generated content remains derived; ordinary
+slide operations, cancellation and settings Apply/Undo stay validated/atomic.
+Use the current theme/template and fit reference text into the slide; report
+unfit reference lists rather than silently clipping output. No private notes or
+uncited bibliography records in HTML/PDF. All 1.x compatibility remains optional.
+
+Validate/document/normal commit/push main, then stop for testing. No1.7 release,
+tag/install, dependency/download, integration/sandbox expansion or later work.

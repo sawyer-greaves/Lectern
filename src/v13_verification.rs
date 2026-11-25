@@ -83,7 +83,7 @@ pub fn run(controller:&Rc<ProjectWindow>,failed:Rc<Cell<bool>>){let c=controller
   drag(&c,717.,447.,false,false).await?;
   js(&c,"const e=document.querySelector('.element.selected');if(Math.abs(parseFloat(e.style.left)-720)>0.001||Math.abs(parseFloat(e.style.top)-450)>0.001||document.querySelectorAll('.snap-guides .snap-line').length!==2)throw Error('Real pointer reference snapping failed: '+JSON.stringify({rect:e.style.cssText,guides:document.querySelectorAll('.snap-guides .snap-line').length,options:canvasOptions,others:[...document.querySelectorAll('.element')].map(n=>n.style.cssText)}));return true;").await?;
   if c.deck_snapshot()!=before{return Err("Drag preview wrote history before release".into());}
-  js(&c,"for(const line of document.querySelectorAll('.snap-guides .snap-line')){const s=getComputedStyle(line);if(s.strokeWidth!=='3px'||s.strokeDasharray==='none')throw Error('Snap guide lacks thickness/dash contrast');}return true;").await?;
+  js(&c,"for(const line of document.querySelectorAll('.snap-guides .snap-line')){const s=getComputedStyle(line);if(s.strokeWidth!=='3px'||s.strokeDasharray!=='none')throw Error('Snap guide lacks solid thickness contrast');}return true;").await?;
   // Exercise another accent in this app's page only; desktop settings stay untouched.
   js(&c,"window.setEditorAccent('#e66100',[230,97,0]);return true;").await?;rulers(&c).await?;
   js(&c,"if(getComputedStyle(document.querySelector('.snap-line')).stroke!=='rgb(28, 113, 216)'||getComputedStyle(document.querySelector('.snap-halo')).strokeWidth!=='5px')throw Error('Orange accent has no contrasting blue snap/halo');return true;").await?;

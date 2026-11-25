@@ -6559,3 +6559,136 @@ expand the sandbox. Previous failure/timeout logs above are retained as failures
 Normal source checkpoint/push follows. Stop for user testing: real picker choices,
 custom backgrounds/cropping/readability, physical dragging/nudging/wheel and GPU
 trail acceptance. No1.6 release/tag/install or later work performed/authorized.
+
+## 2026-11-25 — 1.7 citations and accepted-editor refinements
+
+User accepted1.6 and authorized1.7, editor-local Undo/Redo, solid snap guides with
+unchanged colors and clearer ZIP-opening behavior. Confirmed numbered default,
+automatic linked-file refresh, and named citation styles such as APA/IEEE.
+Explained intended files before edits. Using IEEE/APA7 common-entry formatting,
+data-only bounded BibTeX parsing (strings/concatenation/crossrefs/nested fields),
+existing asset ownership/watch/export machinery, cached validated metadata and
+one optional derived References slide at the end. Authored \\cite source remains
+editable; code/math/notes do not create citations. No new dependencies or downloads.
+
+Initial `bash dev/cargo.sh check --locked` failed at a wrong new_element namespace
+(the function lives in customization); corrected. check-2 passed, .cache/v17-check-2.log.
+The first focused test build then caught incorrectly escaped Rust test-string
+syntax; converted that generated test string to a raw string. These are failures,
+not passing test evidence. Existing five JS files passed before adding new citation
+token checks; expanded checks and native verification follow. Source assets,
+installed stable app and published releases remain outside modification scope.
+
+Focused citation/history checks passed11 tests (.cache/v17-focused-5.log). New
+native suites passed citations/source watching/corrupt-source fallback, project
+copy detachment, insertion, format/history, references toggling and HTML/PDF/ZIP
+in both appearances, then failed a drag-redo assertion. The test expected x=.18
+for a width=.84 title, beyond the template's on-slide limit x=.16; retained the
+existing clamping policy and corrected the expected clamped position. Add the
+actual coordinate to any future error. This was an incorrect fixture expectation,
+not evidence to loosen geometry bounds. Logs .cache/v17-native-{light,dark}.log
+are incomplete failures until rerun. Full Rust test build also found one legacy
+View literal in tests/figures.rs missing the new optional bibliography cache field;
+updated that constructor. No source assets were changed.
+
+Full Rust suite passed156 tests (.cache/v17-rust-all-2.log). All six JS files then
+ran directly with node,29 tests total (.cache/v17-js-*-final.log), including
+citation UTF-16 offsets/code/math/escaping and recoverable/strict reference fitting.
+Native light/dark -2 suites passed all1.7 checks and the main light canvas passed
+solid3px snaps/5px halo with accent contrast and existing ruler/geometry/status
+regressions. Both parallel1.7 logs also reported one preview-preparation timeout
+before recovering; do not call these warning-free passes. Rerun serially with the
+final UI to distinguish renderer contention from a reproducible issue.
+
+Capture inspection found AdwAlertDialog still forced a narrow column despite
+requested sizes. Switched this newly introduced form to existing AdwDialog /
+ToolbarView APIs (no minimum-version/dependency bump),640px requested width,
+header actions and a pinned reference preview. Short linked/copy filename status
+retains the full path in its tooltip. Source-picker cancellation now restores
+Insert sensitivity, and clearing/searching away a selection clears the preview.
+
+The regular-dialog light suite exited0 cleanly (.cache/v17-native-light-3.log),
+and its capture shows the list and pinned preview at a readable640px width. Dark
+-3 passed assertions/exited0 but logged a recovered preview-preparation timeout.
+The earlier parallel -2 processes eventually reported exit143 despite completed
+assertions; retain those as non-clean runs, not final zero-exit evidence.
+
+Final review added separate history boundaries for focus changes and drag start,
+a restore guard and GTK-safe sensitivity updates (history borrows are released
+before focus callbacks). Native checks now include focused Undo buttons and rapid
+name/font edits. Added append_source tests so citation insertion after a completed
+fence preserves it, while unfinished blocks return a useful error. These changes
+need the final build/test/native runs below; do not infer a pass from earlier
+binaries. No source-file bytes or document geometry are changed by preferences.
+
+The native thumbnail path could await WebKit's fallback snapshot without a local
+deadline while its outer preparer timed out. Bound that GioFuture to2s (the
+existing GLib future_with_timeout drops/cancels it), and bound the readiness
+callback to3s via its existing Gio Cancellable. Retain retry/outer bounds and add
+indices/ready/busy state to any future timeout message. This is a targeted
+response to the recovered preview-timeout logs, not a claim that the cause was
+fully proven or that the new checks have passed yet. No new dependencies,
+rendering privileges or background processes. Updated README source-version and
+feature links; retain historical screenshots/release links unchanged.
+
+Final157 Rust tests passed (.cache/v17-rust-final.log). The final rapid-history
+light check passed/exited0 (.cache/v17-history-final.log), including immediate
+field switches, focused Undo controls and a drag begun before the debounce tick.
+Full final dark1.7 passed/exited0 without preview warnings
+(.cache/v17-native-dark-final.log). Independent zipfile checks passed CRCs/flat
+root, BibTeX ownership, matching2030 snapshot/source bytes, and actual fresh-process
+recipient validation. Opening that generated ZIP directly returned extraction
+instructions. HTML excluded uncited fields/private notes/source paths; PDF had4
+pages. Inspected first/reference-page renders: visible citations, only2 cited
+references, italic venue/book text, theme branding and no editor guides.
+
+Legacy design-regression assertions all passed, but its process returned143
+(.cache/v17-design-regression.log), so this is not recorded as a clean full run.
+Instrument its own app-window counts and explicitly destroy its test-only GTK
+color choosers after Cancel, then allow one main-loop turn before closing its
+main window. This changes only diagnostic teardown, not normal chooser behavior;
+recheck clean process exit rather than forcing application.quit.
+
+### Final validation commands and testing gate (2026-11-25)
+
+- `bash dev/cargo.sh test --locked`:157 Rust tests passed, zero failures
+  (`.cache/v17-rust-final.log`). `bash dev/cargo.sh build --locked`:passed;
+  latest diagnostic-cleanup rebuild also passed (`.cache/v17-build-teardown.log`).
+- `node dev/tests/<name>.test.cjs`, for geometry, appearances, inline-editor,
+  math, interactive and citations:29 checks passed, zero failures
+  (`.cache/v17-js-*-final.log`). Stage/math/export JS syntax checks also passed.
+- `timeout 600s env GDK_BACKEND=x11 G_DEBUG=fatal-criticals
+  LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_APPEARANCE=dark LECTERN_VERIFY_1_7=1
+  ./target/debug/lectern`:exit0, citations/automatic refresh/copy/export/history
+  and local editor Undo/Redo passed (`.cache/v17-native-dark-final.log`).
+  Light complete suite passed before the final history/thumbnail refinements
+  (`.cache/v17-native-light-3.log`); final light history-only repeat passed
+  with `LECTERN_VERIFY_1_7_HISTORY_ONLY=1` (`.cache/v17-history-final.log`).
+- Main canvas light1.3 regression exited0 (`.cache/v17-canvas-light.log`):
+  solid guides, contrast, ruler/window/panel geometry, snapping/reference/Alt
+  behavior, history and slide-creation status. Container isolation checks passed
+  (`.cache/v17-isolation.log`); this does not isolate the desktop chat itself.
+- Fresh extracted-recipient `./target/debug/lectern --check-project <folder>`
+  passed; opening the generated ZIP gave the intended extraction instructions.
+  Independent Python zipfile inspection and pdfinfo/render review passed as
+  described above. Do not distribute generated private-notes test fixtures.
+
+The first shutdown rerun in the restricted execution environment failed before
+launch with `Failed to open display` (exit1). Repeated via the already-authorized
+app-only desktop exception; no display/system settings or permissions changed.
+
+Actual portal/file-picker behavior and the user's real bibliography/style edge
+cases remain user acceptance checks in docs/CITATIONS.md. The built-in APA/IEEE
+common-entry formatters are not a full CSL/BibLaTeX engine. Stop for testing after
+normal commit/push; no1.7 install, release/tag/publication or later work.
+
+Final legacy design repeat: `timeout 600s env GDK_BACKEND=x11
+G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_APPEARANCE=light
+LECTERN_VERIFY_1_6=1 ./target/debug/lectern` passed all assertions and exited0
+(`.cache/v17-design-regression-final.log`). Includes design-copy fidelity,
+unchanged-name updates, native color choosers, template arrows, nine components,
+solid snapping, background preview/HTML/PDF/remove/Undo. Owned application window
+count was1 before and after test chooser teardown; main window closed normally.
+This establishes a clean rerun, without proving the cause of earlier exit143.
+Final `git diff --check` and staged whitespace checks passed. Installed/published
+versions, selected SVG bytes, packaging and dependency set remain unchanged.

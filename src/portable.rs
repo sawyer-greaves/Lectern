@@ -47,13 +47,14 @@ impl Files {
 }
 pub fn used_ids(deck:&Deck)->BTreeSet<String>{
     deck.slides.iter().flat_map(|s|&s.elements).flat_map(|e|e.content.asset_ids()).map(str::to_owned)
-        .chain(deck.template.logo_asset_id.iter().cloned()).chain(deck.template.background_asset_id.iter().cloned()).collect()
+        .chain(deck.template.logo_asset_id.iter().cloned()).chain(deck.template.background_asset_id.iter().cloned()).chain(deck.bibliography.iter().map(|b|b.asset_id.clone())).collect()
 }
 fn read(asset:&LinkedAsset,directory:Option<&Path>,remaining:usize)->Result<Vec<u8>,String>{
     let path=crate::figures::resolve(asset,directory)?;
-    let limit=if asset.media_type.is_video(){crate::video::MAX_SOURCE_BYTES}else if asset.media_type==MediaType::Html{crate::interactive::MAX_BYTES}else{crate::figures::MAX_SOURCE_BYTES};
+    let limit=if asset.media_type==MediaType::Bibtex{crate::citations::MAX_BYTES}else if asset.media_type.is_video(){crate::video::MAX_SOURCE_BYTES}else if asset.media_type==MediaType::Html{crate::interactive::MAX_BYTES}else{crate::figures::MAX_SOURCE_BYTES};
     let bytes=crate::export::read_regular(&path,limit.min(remaining)).map_err(|e|format!("Cannot copy asset {}: {e} (256 MiB package budget).",asset.id))?;
-    if asset.media_type==MediaType::Html{crate::interactive::validate(&bytes)?;}
+    if asset.media_type==MediaType::Bibtex{crate::citations::parse(&bytes)?;}
+    else if asset.media_type==MediaType::Html{crate::interactive::validate(&bytes)?;}
     else if asset.media_type.is_video(){crate::video::load(&path,asset.media_type)?;if crate::export::read_regular(&path,limit)?!=bytes{return Err("Video changed while copying; retry the operation.".into());}}
     else{crate::figures::decode(&bytes,asset.media_type)?;}
     Ok(bytes)
@@ -85,9 +86,10 @@ pub fn archive(deck:&Deck,directory:Option<&Path>)->Result<Vec<u8>,String>{
         let path=format!("assets/owned/source-{}.{}",index+1,asset.media_type.extension());
         files.insert(path.clone(),bytes)?;asset.source=AssetSource::Owned{path};
     }
+    if let Some(b)=&mut frozen.bibliography {let asset=frozen.assets.iter().find(|a|a.id==b.asset_id).ok_or("Bibliography source is missing.")?;if let AssetSource::Owned{path}=&asset.source {b.entries=crate::citations::parse(&files.entries[path])?;}}
     frozen.validate()?;let mut json=serde_json::to_vec_pretty(&frozen).map_err(|e|e.to_string())?;json.push(b'\n');
     if json.len()>crate::project::MAX_DECK_BYTES{return Err("Packaged deck exceeds 8 MiB.".into());}
-    let mut entries=vec![("deck.json".to_string(),json),("README.txt".to_string(),b"Lectern editable project\nExtract into a folder named for your presentation, then open that folder in Lectern 1.6.\nIncludes presenter notes. Font families are saved; install matching fonts separately if needed.\nHTML objects retain their existing offline isolation and require explicit interaction.\n".to_vec())];
+    let mut entries=vec![("deck.json".to_string(),json),("README.txt".to_string(),b"Lectern editable project\nExtract into a folder named for your presentation, then open that folder in Lectern 1.7.\nIncludes presenter notes. Font families are saved; install matching fonts separately if needed.\nHTML objects retain their existing offline isolation and require explicit interaction.\n".to_vec())];
     entries.extend(files.entries);
     zip(entries)
 }

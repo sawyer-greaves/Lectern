@@ -18,6 +18,7 @@ mod export_verification;
 mod inspector;
 mod color_control;
 mod color_dialogs;
+mod citations_ui;
 mod v11_verification;
 mod v12_verification;
 mod v13_verification;
@@ -25,6 +26,7 @@ mod v14_verification;
 mod v15_verification;
 mod v15_refinements_verification;
 mod v16_verification;
+mod v17_verification;
 mod template_ui;
 mod design_editor_ui;
 mod design_manager_ui;
@@ -91,14 +93,15 @@ fn main() -> adw::glib::ExitCode {
     app.connect_activate(move |app| {
         if let Some(controller) = session.borrow().as_ref() { controller.window.present(); return; }
         let initial = std::env::var_os("LECTERN_VERIFY_PROJECT").map(|path|
-            lectern::project::load(std::path::Path::new(&path)).expect("Load verification project")).or_else(||std::env::var_os("LECTERN_VERIFY_1_5_REFINEMENTS").map(|_|v15_refinements_verification::fixture())).or_else(||std::env::var_os("LECTERN_VERIFY_1_5").map(|_|v15_verification::fixture())).or_else(||std::env::var_os("LECTERN_VERIFY_1_4").map(|_|v14_verification::fixture())).or_else(||std::env::var_os("LECTERN_VERIFY_PRESENTER").map(|_|presenter_verification::fixture())).or_else(||std::env::var_os("LECTERN_VERIFY_CUSTOMIZATION").map(|_|template_ui::customization_fixture()));
+            lectern::project::load(std::path::Path::new(&path)).expect("Load verification project")).or_else(||std::env::var_os("LECTERN_VERIFY_1_7").map(|_|v17_verification::fixture())).or_else(||std::env::var_os("LECTERN_VERIFY_1_5_REFINEMENTS").map(|_|v15_refinements_verification::fixture())).or_else(||std::env::var_os("LECTERN_VERIFY_1_5").map(|_|v15_verification::fixture())).or_else(||std::env::var_os("LECTERN_VERIFY_1_4").map(|_|v14_verification::fixture())).or_else(||std::env::var_os("LECTERN_VERIFY_PRESENTER").map(|_|presenter_verification::fixture())).or_else(||std::env::var_os("LECTERN_VERIFY_CUSTOMIZATION").map(|_|template_ui::customization_fixture()));
         let controller = project_ui::ProjectWindow::new(app, initial);
         if !verify||std::env::var_os("LECTERN_VERIFY_FIRST_LAUNCH").is_some(){
             let root=if verify{std::path::PathBuf::from(std::env::var_os("LECTERN_VERIFY_STARTUP_ROOT").expect("Use an isolated first-launch test profile"))}else{lectern::design_library::path().parent().unwrap().to_path_buf()};
             controller.initialize_startup(root,opening_activate.get());
         }
         if verify {
-            if std::env::var_os("LECTERN_VERIFY_1_6").is_some(){v16_verification::run(&controller,check_result.clone());}
+            if std::env::var_os("LECTERN_VERIFY_1_7").is_some(){v17_verification::run(&controller,check_result.clone());}
+            else if std::env::var_os("LECTERN_VERIFY_1_6").is_some(){v16_verification::run(&controller,check_result.clone());}
             else if std::env::var_os("LECTERN_VERIFY_FIRST_LAUNCH").is_some(){v15_refinements_verification::first_launch(&controller,check_result.clone());}
             else if std::env::var_os("LECTERN_VERIFY_1_5_REFINEMENTS").is_some(){v15_refinements_verification::run(&controller,check_result.clone());}
             else if std::env::var_os("LECTERN_VERIFY_1_5").is_some(){v15_verification::run(&controller,check_result.clone());}

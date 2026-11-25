@@ -137,3 +137,9 @@ In 1.6, presentation backgrounds are included like logos and object assets, even
 when the selected template is Blank. They remain presentation-specific rather
 than part of an exported reusable theme/template. Open 1.6 projects with 1.6;
 backward compatibility between development 1.x versions is not guaranteed.
+
+1.7 adds BibTeX bibliography assets. Project copies and ZIPs carry the complete
+source file, including uncited records, and preserve validated citation settings
+and generated-reference identity. HTML/PDF emit only cited reference records and
+resolved labels. Open these projects with Lectern 1.7. ZIP archives must first be
+extracted; Open now explains choosing the folder containing deck.json.

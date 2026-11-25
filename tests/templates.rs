@@ -15,7 +15,7 @@ fn shared_branding_is_derived_for_all_slides_and_blank_hides_it() {
     let mut history = History::default();
     history.apply(&mut deck,Operation::SetTemplate {template,logo:Some(asset.clone()),background:None}).unwrap();
     let image = lectern::figures::load(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"),"/assets/stage/gaussian.svg")),MediaType::Svg).unwrap();
-    let mut views = lectern::figures::Views::new(); views.insert(asset.id.clone(),lectern::figures::View {image:Some(image),message:String::new()});
+    let mut views = lectern::figures::Views::new(); views.insert(asset.id.clone(),lectern::figures::View {bibliography:None,image:Some(image),message:String::new()});
     for i in 0..2 {
         let html = render::document_with_figures(&deck,i,&views).unwrap();
         assert!(html.contains("University &lt;script&gt;")); assert!(html.contains("Physics &amp; Math"));
@@ -81,7 +81,7 @@ fn presentation_background_is_shared_undoable_and_independent_of_reusable_design
     let mut template=deck.template.clone();template.background_asset_id=Some(asset.id.clone());
     history.apply(&mut deck,Operation::SetTemplate{template,logo:None,background:Some(asset.clone())}).unwrap();
     assert_eq!(deck.slides,before.slides);assert_eq!(deck.designs,before.designs);
-    let mut views=lectern::figures::Views::new();views.insert(asset.id.clone(),lectern::figures::View{image:Some(lectern::figures::load(&lectern::figures::resolve(&asset,None).unwrap(),asset.media_type).unwrap()),message:String::new()});
+    let mut views=lectern::figures::Views::new();views.insert(asset.id.clone(),lectern::figures::View{bibliography:None,image:Some(lectern::figures::load(&lectern::figures::resolve(&asset,None).unwrap(),asset.media_type).unwrap()),message:String::new()});
     for i in 0..deck.slides.len(){let html=render::slide_body(&deck,i,&views).unwrap();assert_eq!(html.matches("class=\"slide-background\"").count(),1);assert!(html.contains("object-fit:cover"));}
     let snapshot=lectern::export::Snapshot::freeze(&deck,None).unwrap();
     for pdf in [false,true]{let html=snapshot.html(pdf).unwrap();assert!(html.contains("slide-background"));assert!(html.contains("data:image/svg+xml;base64,"));assert!(!html.contains("src=\"lectern://"));}
@@ -89,7 +89,7 @@ fn presentation_background_is_shared_undoable_and_independent_of_reusable_design
     assert!(lectern::portable::used_ids(&deck).contains(&asset.id));
     let mut unavailable=deck.clone();unavailable.assets[0].source=AssetSource::External{path:format!("/tmp/lectern-missing-{}.svg",new_id())};
     assert!(lectern::export::Snapshot::freeze(&unavailable,None).is_err());
-    let mut missing=lectern::figures::Views::new();missing.insert(asset.id.clone(),lectern::figures::View{image:None,message:"Missing source".into()});assert!(render::slide_body(&unavailable,0,&missing).unwrap().contains("Background unavailable"));
+    let mut missing=lectern::figures::Views::new();missing.insert(asset.id.clone(),lectern::figures::View{bibliography:None,image:None,message:"Missing source".into()});assert!(render::slide_body(&unavailable,0,&missing).unwrap().contains("Background unavailable"));
 
     let folder=std::env::temp_dir().join(format!("lectern-background-{}",new_id()));std::fs::create_dir(&folder).unwrap();
     project::save(&folder,&deck,None).unwrap();assert_eq!(project::load(&folder).unwrap().deck,deck);

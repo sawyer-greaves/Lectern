@@ -365,3 +365,11 @@ including Blank. It crops to fill behind content. Remove background clears it;
 Apply and Undo work normally. Backgrounds belong to this presentation, not the
 reusable theme/template. Portable ZIP and HTML/PDF include the image. In the
 visual template editor, click a component and use arrow keys for one-unit moves.
+
+**Citations** in Create links a local BibTeX file or keeps a project copy. Use
+`\cite{key}` or `\cite{key1,key2}` in ordinary text outside math/code. Choose IEEE
+(numbered) or APA 7 (author–year), search/preview entries, and optionally generate
+a References slide with only cited entries. Linked sources refresh automatically;
+use Choose / relink for source errors. See [citations](CITATIONS.md) for ownership,
+formatting limits, history, export and testing details. Theme/template editors
+also have their own Undo/Redo buttons and Ctrl+Z/Ctrl+Shift+Z.

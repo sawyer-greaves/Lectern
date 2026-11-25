@@ -28,6 +28,12 @@
         output.push({type:'text',text:'$',start:base+i,end:base+i+2});
         i += 2; plain = i; continue;
       }
+      if(source.startsWith('\\\\',i)){i+=2;continue;}
+      const cite=/^\\cite\{([^{}\n]{1,8192})\}/u.exec(source.slice(i));
+      if(cite&&cite[1].split(',').length<=32&&cite[1].split(',').every(k=>/^[\p{L}\p{N}_.:/+\-]{1,256}$/u.test(k.trim()))){
+        if(i>plain)output.push({type:'text',text:source.slice(plain,i),start:base+plain,end:base+i});
+        output.push({type:'cite',text:cite[0],keys:cite[1].split(',').map(k=>k.trim()),start:base+i,end:base+i+cite[0].length,children:[{type:'text',text:cite[0],start:base+i,end:base+i+cite[0].length}]});i+=cite[0].length;plain=i;continue;
+      }
       if (source.startsWith('$$',i)) { i += 2; continue; }
       const marker = ['***','**','*','`','$'].find(marker => source.startsWith(marker, i));
       const end = marker ? closingMarker(source,i+marker.length,marker) : -1;
@@ -151,6 +157,12 @@
       for (const token of parts) {
         if (token.type === 'text') { leaf(parent,token.text,token.start,token.end); continue; }
         const marker = token.type;
+        if(marker==='cite'){
+          if(active(token)){leaf(parent,token.text,token.start,token.end);}else{
+            const labels=JSON.parse(document.querySelector('.slide').dataset.citationLabels||'{}');
+            const label=labels[token.keys.join(',')]||token.keys.map(k=>labels[k]||`[?${k}]`).join(', ');const span=document.createElement('span');span.className='citation';parent.append(span);leaf(span,label,token.start,token.end);
+          }continue;
+        }
         if (marker === '$') {
           if (active(token)) {
             syntax(parent,'$',token.start); leaf(parent,token.children[0].text,token.start+1,token.end-1); syntax(parent,'$',token.end-1);
@@ -334,6 +346,7 @@
     render();
     return {
       root,
+      refresh(){render();},
       format(marker) {read();const next=toggle(source,Math.min(a,b),Math.max(a,b),marker);change(next.source,next.a,next.b);root.focus();render();},
       get value() { return source; },
       set value(text) { change(text,Math.min(b,text.length)); },

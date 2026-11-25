@@ -22,7 +22,7 @@ fn png_jpeg_svg_decode_offline_and_only_bounded_png_previews_reach_html() {
     assert_eq!((svg.width,svg.height),(2048,1024));assert!(svg.png.starts_with(b"\x89PNG\r\n\x1a\n"));
     let mut deck=Deck::blank();let asset=figures::asset_for_path(Path::new("/tmp/private-picture.svg"),None).unwrap();
     let object=element(&asset);deck.apply(Operation::AddFigure{slide_id:deck.slides[0].id.clone(),element:object,asset:asset.clone()}).unwrap();
-    let views=BTreeMap::from([(asset.id.clone(),View{image:Some(svg),message:String::new()})]);
+    let views=BTreeMap::from([(asset.id.clone(),View{bibliography:None,image:Some(svg),message:String::new()})]);
     let html=render::document_with_figures(&deck,0,&views).unwrap();
     assert!(html.contains("class=\"linked-figure\""));assert!(!html.contains("private-picture"));assert!(!html.contains("alert('bad')"));
     assert!(html.contains("lectern://app/figures/"));

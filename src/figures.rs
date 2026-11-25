@@ -15,7 +15,7 @@ pub struct Image {
     pub revision: String,
 }
 #[derive(Clone, Debug, PartialEq, Default)]
-pub struct View { pub image: Option<Image>, pub message: String }
+pub struct View { pub image: Option<Image>, pub message: String, pub bibliography:Option<Vec<crate::citations::Entry>> }
 pub type Views = std::collections::BTreeMap<String, View>;
 
 #[derive(Clone, Debug, PartialEq, Eq)]

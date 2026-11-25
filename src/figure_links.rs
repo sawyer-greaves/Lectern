@@ -57,6 +57,7 @@ impl Links {
     pub fn poll(self: &Rc<Self>, deck: &Deck, directory: Option<PathBuf>) {
         let mut used: BTreeSet<&str> = deck.slides.iter().flat_map(|slide| &slide.elements)
             .flat_map(|element| element.content.asset_ids()).collect();
+        if let Some(b)=&deck.bibliography{used.insert(&b.asset_id);}
         if let Some(id)=deck.template.background_asset_id.as_deref() {used.insert(id);}
         if let Some(id) = deck.template.logo_asset_id.as_deref() { used.insert(id); }
         let assets: Vec<_> = deck.assets.iter().filter(|asset| used.contains(asset.id.as_str())).cloned().collect();
@@ -71,7 +72,7 @@ impl Links {
             self.seen.borrow_mut().retain(|id,_| used.contains(id.as_str()));
             for asset in &assets {
                 if old.1 != directory || !old.0.contains(asset) {
-                    views.insert(asset.id.clone(),View {image:None,message:"Loading figure…".into()});
+                    views.insert(asset.id.clone(),View {bibliography:None,image:None,message:if asset.media_type==lectern::model::MediaType::Bibtex{"Loading bibliography…".into()}else{"Loading figure…".into()}});
                     self.seen.borrow_mut().remove(&asset.id);
                 }
             }
@@ -94,14 +95,19 @@ impl Links {
                     let seen = Seen {asset:asset.clone(),path:path.clone(),stamp:stamp.clone()};
                     if !force && previous.get(&asset.id) == Some(&seen) { continue; }
                     budget = budget.saturating_sub(sizes.remove(&asset.id).unwrap_or(0));
-                    if asset.media_type==lectern::model::MediaType::Html {let message=stamp.and_then(|_|path.and_then(|p|lectern::interactive::load(&p))).err().unwrap_or_default();updates.push((asset.id,seen,View{image:None,message}));continue;}
+                    if asset.media_type==lectern::model::MediaType::Bibtex {
+                        let result=stamp.and_then(|_|path.and_then(|p|lectern::citations::load(&p)));
+                        let view=match result {Ok(entries)=>View{bibliography:Some(entries),image:None,message:String::new()},Err(e)=>View{bibliography:None,image:None,message:format!("Bibliography: {e}")}};
+                        updates.push((asset.id,seen,view));continue;
+                    }
+                    if asset.media_type==lectern::model::MediaType::Html {let message=stamp.and_then(|_|path.and_then(|p|lectern::interactive::load(&p))).err().unwrap_or_default();updates.push((asset.id,seen,View{bibliography:None,image:None,message}));continue;}
                     let loaded = stamp.and_then(|_| path.and_then(|path| if asset.media_type.is_video(){lectern::video::load(&path,asset.media_type)}else{figures::load(&path,asset.media_type)}));
                     let view = match loaded {
                         Ok(image) if budget + image.png.len() <= figures::MAX_CACHE_BYTES => {
-                            budget += image.png.len(); View { image:Some(image),message:String::new() }
+                            budget += image.png.len(); View {bibliography:None, image:Some(image),message:String::new() }
                         }
-                        Ok(_) => View { image:None,message:"Figure preview cache is full (128 MiB).".into() },
-                        Err(message) => View {image:None,message},
+                        Ok(_) => View {bibliography:None, image:None,message:"Figure preview cache is full (128 MiB).".into() },
+                        Err(message) => View {bibliography:None,image:None,message},
                     };
                     updates.push((asset.id,seen,view));
                 }
@@ -113,9 +119,10 @@ impl Links {
             match result {
                 Ok(updates) => {
                     let mut views = this.views.borrow_mut();
-                    for (id,seen,view) in updates {
+                    for (id,seen,mut view) in updates {
+                        if view.bibliography.is_none()&&seen.asset.media_type==lectern::model::MediaType::Bibtex {view.bibliography=views.get(&id).and_then(|v|v.bibliography.clone());}
                         this.seen.borrow_mut().insert(id.clone(),seen);
-                        let differs = views.get(&id).is_none_or(|old| old.message != view.message
+                        let differs = views.get(&id).is_none_or(|old| old.message != view.message || old.bibliography!=view.bibliography
                             || old.image.as_ref().map(|image| &image.revision) != view.image.as_ref().map(|image| &image.revision));
                         if differs { views.insert(id,view); this.changed.set(true); }
                     }

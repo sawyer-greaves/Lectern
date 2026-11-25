@@ -19,7 +19,7 @@ pub fn prepare(stage: &Stage, pictures: Vec<gtk::Picture>, list: &gtk::ListBox,
         if stage.epoch() != epoch || stage.view.root().is_none() { return glib::ControlFlow::Break; }
         ticks += 1;
         if ticks > 300 + pictures.len() * 30 {
-            eprintln!("Slide preview preparation timed out");
+            eprintln!("Slide preview preparation timed out (slide={}, next={}, capture_busy={}, ready={}, failed={})",stage.index(),next.get(),busy.get(),stage.is_ready(),stage.has_failed());
             complete.set(true);
             cover.set_visible(false);
             list.set_sensitive(true);

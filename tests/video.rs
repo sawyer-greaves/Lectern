@@ -30,7 +30,7 @@ fn video_settings_links_clipboard_history_and_roundtrip_are_atomic(){
     let mut deck=Deck::blank();let slide_id=deck.slides[0].id.clone();let asset=video::asset_for_path(&fixture("video.webm"),None).unwrap();let image=video::load(&fixture("video.webm"),MediaType::Webm).unwrap();
     let element=Element{id:new_id(),rect:lectern::figures::initial_rect(&image,&deck),content:Content::Video {asset_id:asset.id.clone(),playback:VideoPlayback{looping:true,muted:true}}};let id=element.id.clone();let rect=element.rect;
     let mut history=History::default();history.apply(&mut deck,Operation::AddVideo{slide_id:slide_id.clone(),element,asset:asset.clone()}).unwrap();let original=deck.clone();
-    let mut views=lectern::figures::Views::new();views.insert(asset.id.clone(),lectern::figures::View{image:Some(image),message:String::new()});
+    let mut views=lectern::figures::Views::new();views.insert(asset.id.clone(),lectern::figures::View{bibliography:None,image:Some(image),message:String::new()});
     let html=render::document_with_figures(&deck,0,&views).unwrap();assert!(html.contains("Preview video"));assert!(html.contains("lectern://app/media/asset-"));assert!(!html.contains("/tests/fixtures/"));
     let copy=ObjectCopy::capture(&deck,&deck.slides[0].elements[0],None).unwrap();
     let mut destination=Deck::blank();let target=destination.slides[0].id.clone();

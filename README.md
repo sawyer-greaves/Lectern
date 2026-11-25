@@ -14,6 +14,7 @@ Presentation-format compatibility across development versions is not guaranteed.
 - Private presenter notes, next-slide preview, stopwatch and separate audience display.
 - Self-contained HTML and 16:9 PDF export. Presenter notes stay private to the app.
 - Editable projects stored as ordinary folders with versioned JSON data.
+- Local BibTeX citations with IEEE/APA-style formatting and generated cited references.
 
 ## Development screenshots
 
@@ -26,7 +27,10 @@ Version 1.5 adds [project-owned sources and editable ZIP sharing](docs/PORTABLE_
 optional HTML reveal interaction, a first-launch demo and refined editor controls.
 
 See the [1.5.0 release notes](docs/RELEASE_1_5.md).
-The current source version is **1.6.0 development**; see the [design editor guide](docs/DESIGN_EDITOR.md), [canvas guide](docs/CANVAS.md) and
+Version 1.7 adds [citations](docs/CITATIONS.md), local design-editor Undo/Redo,
+solid snapping guides and clearer ZIP-opening instructions.
+
+The current source version is **1.7.0 development**; see the [design editor guide](docs/DESIGN_EDITOR.md), [canvas guide](docs/CANVAS.md) and
 [rich text guide](docs/RICH_TEXT.md).
 
 ![Lectern editor with academic slides and positioning controls](docs/screenshots/editor-1.1-light.png)

@@ -289,3 +289,15 @@ alongside logo, with existing validated static asset/ZIP/export behavior, plus
 one-slide-unit unmodified arrow nudging for focused template components matching
 the main editor. See SPEC62. Retain all current refinements; implement, validate,
 document, normal commit/push then stop for testing. No install or publication.
+
+## 1.7 authorization — 2026-11-24
+
+User accepted current 1.6 work and requested: explained ZIP rejection on Open;
+local Undo/Redo in theme/template editors; solid snap guides retaining colors;
+and implementation of R24 citations. Add Create → Citations, local BibTeX link
+or project copy, automatic linked-source refresh (confirmed), ordinary-text
+\\cite{key}, optional derived references slide initially at the end containing
+only cited entries. Numbered default confirmed; user additionally requested named
+styles such as APA/IEEE. Implement/check/document/normal commit/push, stop for
+testing; existing offline/native/muted boundaries, no new dependencies/downloads,
+release/install or sandbox expansion. Preserve installed1.3, published1.5, assets.

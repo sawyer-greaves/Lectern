@@ -29,3 +29,14 @@
   }
   globalThis.LecternMath = {message,options,displaySource,render,renderAll};
 })();
+
+// Fonts have settled before callers fit the derived, single references slide.
+globalThis.LecternFitReferences=(slide,strict=false)=>{
+ let fits=true;
+ for(const frame of slide.querySelectorAll('.references-slide')){
+  const list=frame.querySelector('.reference-list');let size=22;list.style.fontSize=`${size}px`;
+  while((frame.scrollHeight>frame.clientHeight+1||frame.scrollWidth>frame.clientWidth+1)&&size>10){size-=.5;list.style.fontSize=`${size}px`;}
+  if(frame.scrollHeight>frame.clientHeight+1||frame.scrollWidth>frame.clientWidth+1){fits=false;if(strict)throw Error('References do not fit on one slide. Reduce the cited list or turn off the generated References slide in Citations.');}
+ }
+ return fits;
+};

@@ -57,6 +57,10 @@ pub fn existing_revision(directory: &Path) -> Result<Option<Vec<u8>>, String> {
 }
 
 pub fn load(path: &Path) -> Result<Loaded, String> {
+    if path.extension().and_then(|s|s.to_str()).is_some_and(|s|s.eq_ignore_ascii_case("zip")) && !path.is_dir() {
+        return Err("Lectern opens extracted project folders, not ZIP archives. Extract the ZIP first, then open the folder containing deck.json.".into());
+    }
+
     let directory = folder(path)?;
     let revision = existing_revision(&directory)?.ok_or("This folder does not contain deck.json.")?;
     let deck = decode(&revision)?;

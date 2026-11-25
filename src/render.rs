@@ -11,8 +11,8 @@ pub fn escape(text: &str) -> String {
 
 /// Deliberately small syntax: **bold**, *italic*, `code`, $math$, and newlines.
 /// Raw HTML and links stay literal. Unmatched delimiters stay literal too.
-pub(crate) fn inline_markdown(source: &str) -> String { inline_at_depth(source, 0) }
-fn math_end(source: &str) -> Option<usize> {
+pub(crate) fn inline_citations(source:&str,citations:Option<&crate::citations::Context>)->String{inline_at_depth(source,0,citations)}
+pub(crate) fn math_end(source: &str) -> Option<usize> {
     source.char_indices().find(|(i, ch)| *ch == '$'
         && source[..*i].bytes().rev().take_while(|ch| *ch == b'\\').count() % 2 == 0)
         .map(|(i, _)| i).filter(|end| *end > 0 && !source[..*end].contains('\n') && !source[*end..].starts_with("$$"))
@@ -31,11 +31,17 @@ fn closing_marker(source: &str, marker: &str) -> Option<usize> {
     }
     None
 }
-fn inline_at_depth(source: &str, depth: usize) -> String {
+fn inline_at_depth(source: &str, depth: usize,citations:Option<&crate::citations::Context>) -> String {
     if depth > 8 { return escape(source); }
     let mut result = String::new();
     let mut rest = source;
     while !rest.is_empty() {
+        if rest.starts_with("\\\\") {result.push_str("\\\\");rest=&rest[2..];continue;}
+        if let (Some(context),Some((n,keys)))=(citations,crate::citations::token(rest)) {
+            let missing=keys.iter().any(|k|context.missing.contains(k));
+            result.push_str(&format!("<span class=\"citation{}\" title=\"{}\">{}</span>",if missing{" citation-missing"}else{""},escape(&keys.join(", ")),escape(&context.label(&keys))));rest=&rest[n..];continue;
+        }
+
         if rest.starts_with("\\$") {
             result.push('$'); rest = &rest[2..]; continue;
         }
@@ -53,7 +59,7 @@ fn inline_at_depth(source: &str, depth: usize) -> String {
             if let Some(end) = closing_marker(&rest[marker.len()..], marker).filter(|end| *end > 0) {
                 let content = &rest[marker.len()..marker.len() + end];
                 let tag = match marker { "**" | "***" => "strong", "*" => "em", _ => "code" };
-                let content = if marker == "`" { escape(content) } else { inline_at_depth(content, depth+1) };
+                let content = if marker == "`" { escape(content) } else { inline_at_depth(content, depth+1,citations) };
                 if marker == "***" { result.push_str(&format!("<strong><em>{content}</em></strong>")); }
                 else { result.push_str(&format!("<{tag}>{content}</{tag}>")); }
                 rest = &rest[marker.len() * 2 + end..];
@@ -70,9 +76,9 @@ fn inline_at_depth(source: &str, depth: usize) -> String {
 /// Flat unordered lists and non-interactive task lists; all content is escaped.
 pub fn markdown(source: &str) -> String { crate::rich_text::render(source) }
 
-pub(crate) fn markdown_flat(source: &str) -> String {
+pub(crate) fn markdown_flat_citations(source:&str,citations:Option<&crate::citations::Context>)->String {
     if !source.lines().any(|line| line.starts_with("- ") || line.starts_with("* ")) {
-        return inline_markdown(source);
+        return inline_citations(source,citations);
     }
     let mut output = String::new();
     let mut list = false;
@@ -83,11 +89,11 @@ pub(crate) fn markdown_flat(source: &str) -> String {
                 .or_else(|| item.strip_prefix("[x] ").or_else(|| item.strip_prefix("[X] ")).map(|text| (true, text)));
             if let Some((checked, text)) = task {
                 output.push_str(&format!("<li class=\"task-item\"><span class=\"task-check\" role=\"checkbox\" aria-checked=\"{checked}\" aria-disabled=\"true\">{}</span><span>{}</span></li>",
-                    if checked { "☑" } else { "☐" }, inline_markdown(text)));
-            } else { output.push_str(&format!("<li>{}</li>", inline_markdown(item))); }
+                    if checked { "☑" } else { "☐" }, inline_citations(text,citations)));
+            } else { output.push_str(&format!("<li>{}</li>", inline_citations(item,citations))); }
         } else {
             if list { output.push_str("</ul>"); list = false; }
-            output.push_str(&format!("<div class=\"text-line\">{}</div>", inline_markdown(line)));
+            output.push_str(&format!("<div class=\"text-line\">{}</div>", inline_citations(line,citations)));
         }
     }
     if list { output.push_str("</ul>"); }
@@ -107,6 +113,7 @@ pub fn document_with_figures(deck: &Deck, index: usize, figures: &crate::figures
 pub fn slide_body(deck: &Deck, index: usize, figures: &crate::figures::Views) -> Option<String> {
     deck.validate().ok()?;
     let slide = deck.slides.get(index)?;
+    let citations=crate::citations::Context::new(deck,crate::citations::resolved(deck,figures));
     let reveal_steps=slide.appearances.len();
     let macros = escape(&serde_json::to_string(&deck.math_macros).ok()?);
     let mut body = format!("<article class=\"slide\" data-reveal-steps=\"{reveal_steps}\" aria-label=\"{}\" data-macros=\"{macros}\" data-width=\"{}\" data-height=\"{}\" style=\"width:{}px;height:{}px;font-family:&quot;{}&quot;,sans-serif\">",
@@ -123,6 +130,8 @@ pub fn slide_body(deck: &Deck, index: usize, figures: &crate::figures::Views) ->
             body.push_str("<div class=\"figure-placeholder\" style=\"position:absolute;inset:0;pointer-events:none\">Background unavailable. Choose / relink background in Template.</div>");
         }
     }
+    let labels=serde_json::to_string(&crate::citations::labels_for(deck,&citations)).ok()?;
+    body=body.replacen("data-reveal-steps=",&format!("data-citation-labels=\"{}\" data-reveal-steps=",escape(&labels)),1);
     let layout=crate::customization::layout(deck);
     let component_style=|r:crate::model::Rect,size:f64,role:&str|format!("left:{}%;top:{}%;width:{}%;height:{}%;right:auto;bottom:auto;font-size:{size}px;color:{};",r.x*100.0,r.y*100.0,r.width*100.0,r.height*100.0,crate::customization::color(deck,role));
     if let Some(parts)=layout.and_then(|t|t.placements.as_ref()) {
@@ -156,6 +165,13 @@ pub fn slide_body(deck: &Deck, index: usize, figures: &crate::figures::Views) ->
             body.push_str("</nav>");
         }
     }
+    if deck.bibliography.as_ref().and_then(|b|b.references_slide.as_ref())==Some(&slide.id) {
+        let area=layout.map(|t|t.content_area).unwrap_or(crate::model::Rect{x:0.08,y:0.18,width:0.84,height:0.68});
+        write!(body,"<section class=\"references-slide\" style=\"left:{}%;top:{}%;width:{}%;height:{}%\"><h1>References</h1><div class=\"reference-list\">",area.x*100.0,area.y*100.0,area.width*100.0,area.height*100.0).ok()?;
+        let refs=citations.references();if refs.is_empty(){body.push_str("<p>No cited references yet.</p>");}
+        for (label,reference) in refs {write!(body,"<p class=\"reference-entry\"><span class=\"reference-number\">{}</span><span>{reference}</span></p>",escape(&label)).ok()?;}
+        body.push_str("</div></section>");
+    }
     let appearances:std::collections::BTreeMap<_,_>=slide.appearances.iter().enumerate().flat_map(|(n,step)|step.objects.iter().map(move |r|(&r.object_id,(n+1,r.play,r.interact)))).collect();
     for element in &slide.elements {
         let r = element.rect;
@@ -168,7 +184,7 @@ pub fn slide_body(deck: &Deck, index: usize, figures: &crate::figures::Views) ->
                 let align = alignment(style.align);
                 write!(body, "<div class=\"text-element rich-text\" data-source=\"{}\" style=\"--code-font:&quot;{}&quot;,monospace;{}font-family:&quot;{}&quot;,sans-serif;font-size:{}px;font-weight:{};color:{};line-height:{};letter-spacing:{}px;text-align:{align};font-style:{}\">{}</div>",
                     escape(text), escape(style.code_font_family.as_deref().unwrap_or(&deck.default_code_font)), if style.panel {format!("padding:16px;border:1px solid var(--surface-border);border-radius:14px;background:{};",if crate::model::valid_color(&style.background_role){&style.background_role}else{crate::customization::color(deck,&style.background_role)})}else{String::new()}, escape(style.font_family.as_deref().unwrap_or(&deck.default_font)), style.font_size, style.weight, crate::customization::paint(deck,&style.color), style.line_height, style.letter_spacing,
-                    if style.italic { "italic" } else { "normal" }, markdown(text)).ok()?;
+                    if style.italic { "italic" } else { "normal" }, crate::rich_text::render_citations(text,Some(&citations))).ok()?;
             }
             Content::Math { latex, caption, style } => {
                 write!(body, "<section class=\"math-element {}\" style=\"color:{};text-align:{};background-color:{}\"><div data-equation=\"{}\" style=\"font-size:{}px\"></div><p>{}</p></section>",

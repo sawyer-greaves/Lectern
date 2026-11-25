@@ -5,7 +5,7 @@ use lectern::{object_clipboard::{self, ObjectCopy}, editor::{History, Request}, 
 use crate::workspace::Workspace;
 use webkit6::prelude::WebViewExt;
 
-enum Command { Startup(PathBuf), Own(bool), ExportZip, Interact(String), About, Present(bool), Notes, Help, Demo, New, Open, Save, SaveAs, Rename, Close, OpenPath(PathBuf), Export(bool) }
+enum Command { Citations, Startup(PathBuf), Own(bool), ExportZip, Interact(String), About, Present(bool), Notes, Help, Demo, New, Open, Save, SaveAs, Rename, Close, OpenPath(PathBuf), Export(bool) }
 
 pub struct ProjectWindow {
     pub window: adw::ApplicationWindow,
@@ -162,6 +162,10 @@ impl ProjectWindow {
             let directory = this.location.borrow().as_ref().map(|location| location.directory.clone());
             this.figure_links.poll(&this.deck.borrow(),directory);
             this.refresh_figure_inspector();
+            let workspace=this.workspace.borrow();let views=workspace.stage.figures.borrow();let id=this.deck.borrow().bibliography.as_ref().map(|b|b.asset_id.clone());
+            let error=id.as_ref().and_then(|id|views.get(id)).map(|v|v.message.as_str()).unwrap_or("");
+            workspace.inspector.citations.set_tooltip_text(Some(if error.is_empty(){"Manage bibliography, citation format and generated references"}else{error}));
+            if error.is_empty()||error.starts_with("Loading "){workspace.inspector.citations.remove_css_class("error");}else{workspace.inspector.citations.add_css_class("error");}
             glib::ControlFlow::Continue
         });
         let weak = Rc::downgrade(&this);
@@ -266,6 +270,8 @@ impl ProjectWindow {
             let weak = Rc::downgrade(self);
             button.connect_clicked(move |_| { if let Some(this) = weak.upgrade() { this.edit_template_settings(kind); } });
         }
+        let citation_button=self.workspace.borrow().inspector.citations.clone();let weak=Rc::downgrade(self);
+        citation_button.connect_clicked(move |_|{if let Some(this)=weak.upgrade(){this.start(Command::Citations);}});
         let workspace = self.workspace.borrow().clone();
         let weak = Rc::downgrade(self);
         workspace.set_slide_handler(move |action| { if let Some(this) = weak.upgrade() { this.slide_action(action); } });
@@ -532,8 +538,8 @@ impl ProjectWindow {
             let mut views = self.figure_links.views.borrow_mut();
             let used:usize = views.values().filter_map(|view|view.image.as_ref()).map(|image|image.png.len()).sum();
             let view = if used + image.png.len() <= lectern::figures::MAX_CACHE_BYTES {
-                lectern::figures::View {image:Some(image),message:String::new()}
-            } else { lectern::figures::View {image:None,message:"Figure preview cache is full (128 MiB).".into()} };
+                lectern::figures::View {bibliography:None,image:Some(image),message:String::new()}
+            } else { lectern::figures::View {bibliography:None,image:None,message:"Figure preview cache is full (128 MiB).".into()} };
             views.insert(asset.id,view); drop(views);
             self.after_edit(true);
         }
@@ -849,7 +855,7 @@ impl ProjectWindow {
     fn sync_edited_slides_inner(self: &Rc<Self>, before: &Deck, target: Option<usize>, force_previews: bool) {
         let after = self.deck.borrow().clone();
         let current = self.workspace.borrow().stage.index();
-        let structural = force_previews || before.designs != after.designs || before.theme_id != after.theme_id || before.template != after.template || before.sections != after.sections || before.math_macros != after.math_macros || before.default_font != after.default_font || before.default_code_font!=after.default_code_font || before.slides.iter().map(|slide| &slide.id).ne(after.slides.iter().map(|slide| &slide.id));
+        let structural = force_previews || before.bibliography!=after.bibliography || (after.bibliography.is_some()&&before.slides!=after.slides) || before.designs != after.designs || before.theme_id != after.theme_id || before.template != after.template || before.sections != after.sections || before.math_macros != after.math_macros || before.default_font != after.default_font || before.default_code_font!=after.default_code_font || before.slides.iter().map(|slide| &slide.id).ne(after.slides.iter().map(|slide| &slide.id));
         let changed = after.slides.iter().enumerate().find(|(_, slide)| before.slides.iter()
             .find(|old| old.id == slide.id).is_none_or(|old| old != *slide)).map(|(index, _)| index);
         let retained = before.slides.get(current).and_then(|slide| after.slides.iter().position(|item| item.id == slide.id));
@@ -1051,7 +1057,7 @@ impl ProjectWindow {
             }
         }
         match dialog.select_folder_future(Some(&self.window)).await {
-            Ok(file) => file.path().map(Some).ok_or("Choose a local folder for this project.".into()),
+            Ok(file) => file.path().map(Some).ok_or("Choose an extracted project folder containing deck.json. ZIP archives must be extracted first.".into()),
             Err(error) if error.matches(gtk::DialogError::Dismissed) || error.matches(gtk::DialogError::Cancelled) => Ok(None),
             Err(error) => Err(format!("Could not choose a project folder: {error}")),
         }
@@ -1141,6 +1147,7 @@ impl ProjectWindow {
     async fn save(&self, save_as: bool) -> Result<bool, String> {
         let previous = self.location.borrow().clone();
         let mut deck = self.deck.borrow().clone();
+        lectern::citations::sync_snapshot(&mut deck,&self.workspace.borrow().stage.figures.borrow());
         let saved = if save_as || previous.is_none() {
             let Some(name) = self.choose_name("Name the project folder", "Lectern will create a folder with this name in the location you choose next.", "Choose Location…").await else { return Ok(false); };
             project::validate_name(&name)?;
@@ -1220,12 +1227,46 @@ impl ProjectWindow {
             let session=crate::presenter_ui::Session::prepare(&self.window,deck,snapshot,start).await?;let phase=self.keys.borrow().propagation_phase();self.keys.borrow().set_propagation_phase(gtk::PropagationPhase::None);self.presentation.replace(Some(session.clone()));let result=session.run().await;self.presentation.borrow_mut().take();self.keys.borrow().set_propagation_phase(phase);result
         }.await;status.set_label(&previous);result
     }
+    async fn edit_citations(self:&Rc<Self>)->Result<(),String>{
+        let mut before=self.deck_snapshot();let views=self.workspace.borrow().stage.figures.borrow().clone();
+        let source_error=before.bibliography.as_ref().and_then(|b|views.get(&b.asset_id)).map(|v|v.message.clone()).unwrap_or_default();
+        lectern::citations::sync_snapshot(&mut before,&views);
+        let selected=self.selected().filter(|(_,e)|matches!(e.content,Content::Text{..})).map(|(s,e)|(s,e.id));
+        let directory=self.location.borrow().as_ref().map(|l|l.directory.clone());
+        let Some(mut draft)=crate::citations_ui::edit(&self.window,&before,directory,source_error).await else{return Ok(());};
+        if draft.copy&&draft.bibliography.is_some()&&self.location.borrow().is_none()&&!self.save(false).await? {return Ok(());}
+        let directory=self.location.borrow().as_ref().map(|l|l.directory.clone());
+        if let(Some(b),Some(asset))=(&mut draft.bibliography,&draft.asset){
+            let a=asset.clone();let d=directory.clone();b.entries=io(move||lectern::figures::resolve(&a,d.as_deref()).and_then(|p|lectern::citations::load(&p))).await?;
+        }
+        let previous=self.deck_snapshot();let mut candidate=previous.clone();
+        candidate.apply(Operation::SetBibliography{bibliography:draft.bibliography,asset:draft.asset,references:draft.references})?;
+        if draft.copy {if let Some(b)=&candidate.bibliography{
+            let ids=std::collections::BTreeSet::from([b.asset_id.clone()]);let dir=directory.clone().ok_or("Save the project before copying bibliography.")?;let snapshot=candidate.clone();
+            let operation=io(move||{let plan=lectern::portable::copies(&snapshot,&dir,&ids)?;plan.write_to(&dir)?;Ok(plan.operation)}).await?;candidate.apply(operation)?;
+        }}
+        if let Some(key)=draft.insert {
+            let citation=format!("\\cite{{{key}}}");
+            if let Some((slide_id,id))=selected {
+                let old=candidate.slides.iter().find(|s|s.id==slide_id).and_then(|s|s.elements.iter().find(|e|e.id==id)).and_then(|e|if let Content::Text{text,..}=&e.content{Some(text.clone())}else{None}).ok_or("The selected text object no longer exists.")?;
+                candidate.apply(Operation::SetText{slide_id,element_id:id,text:lectern::citations::append_source(&old,&key)?})?;
+            }else{
+                let slide_id=candidate.slides[self.workspace.borrow().stage.index()].id.clone();let mut e=lectern::customization::new_element(&candidate,false);if let Content::Text{text,..}=&mut e.content{*text=citation;}candidate.apply(Operation::Add{slide_id,element:e})?;
+            }
+        }
+        candidate.validate()?;if candidate!=previous {
+            self.history.borrow_mut().record_session(previous.clone(),&candidate);*self.deck.borrow_mut()=candidate;self.sync_edited_slides_inner(&previous,None,true);
+        }
+        Ok(())
+    }
+
     async fn edit_notes(self:&Rc<Self>){
         let before=self.deck_snapshot();let index=self.workspace.borrow().stage.index();if let Some(op)=crate::notes_ui::edit(&self.window,&before,index).await{let result=self.history.borrow_mut().apply(&mut self.deck.borrow_mut(),op);match result{Ok(true)=>self.sync_edited_slides(&before,Some(index)),Err(e)=>self.message("Notes were not applied",&e).await,_=>()}}
     }
     async fn execute(self: &Rc<Self>, command: Command) -> Result<(), String> {
         match command {
             Command::Startup(root)=>{if let Some(deck)=io(move||lectern::startup::prepare(&root,false)).await?{self.replace(deck,None);}},
+            Command::Citations=>self.edit_citations().await?,
             Command::Own(all)=>self.own_choose(all).await?,
             Command::ExportZip=>self.zip_choose().await?,
             Command::Interact(id)=>self.interact_html(&id).await?,

@@ -130,3 +130,16 @@ use project copies or a portable ZIP to carry originals. HTML/PDF embed them.
 Click a template component to focus the preview, then use unmodified arrow keys
 to move it one slide unit per press. Nudging bypasses snapping and stops at the
 slide edge. Arrow keys in text/numeric fields keep their normal editing behavior.
+
+## Local Undo and Redo (1.7)
+
+Both editors have Undo/Redo header icons and Ctrl+Z/Ctrl+Shift+Z (also Ctrl+Y).
+History stays inside the open draft, independent of document/library history.
+Typing in one field coalesces briefly; one complete drag is one step. Undo/Redo
+restores controls and the live preview. A new edit clears Redo. Component
+selection, reference point, snapping preference and pane width remain viewport
+choices. Cancel discards the draft and its history; Save still returns to the
+parent selector and Apply remains one document change. Snapping guides are solid,
+retaining their existing contrasting colors and widths.
+Field-focus changes flush pending edits before a new field or drag begins, so
+quick actions remain separate Undo steps.

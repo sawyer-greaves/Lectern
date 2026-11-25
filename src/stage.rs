@@ -352,8 +352,11 @@ impl Stage {
     }
     pub fn preview_text(&self, id: &str, text: &str) {
         let args = glib::VariantDict::new(None);
-        args.insert("id", id); args.insert("source", text); args.insert("html", render::markdown(text));
-        self.view.call_async_javascript_function("window.editorPreview(id, source, html); return true;", Some(&args.end()), None, None, gio::Cancellable::NONE, |_| {});
+        args.insert("id", id); args.insert("source", text); let context=lectern::citations::Context::new(&self.deck.borrow(),lectern::citations::resolved(&self.deck.borrow(),&self.figures.borrow()));
+        args.insert("html", lectern::rich_text::render_citations(text,Some(&context)));
+        let labels=lectern::citations::labels_for(&self.deck.borrow(),&context);
+        args.insert("labels",serde_json::to_string(&labels).unwrap());
+        self.view.call_async_javascript_function("document.querySelector('.slide').dataset.citationLabels=labels; window.activeTextEditor?.refresh();window.editorPreview(id, source, html); return true;", Some(&args.end()), None, None, gio::Cancellable::NONE, |_| {});
     }
     pub fn focus_text(&self) {
         self.view.grab_focus();
@@ -441,7 +444,9 @@ impl Stage {
     /// actual rendered surface; the same crop keeps editor chrome out of previews.
     pub async fn thumbnail_async(&self) -> Result<gdk::Texture, String> {
         if let Ok(texture) = self.thumbnail() { return Ok(texture); }
-        let texture = self.view.snapshot_future(webkit6::SnapshotRegion::Visible,webkit6::SnapshotOptions::NONE).await.map_err(|error|error.to_string())?;
+        // Dropping the timed-out GioFuture cancels the pending WebKit snapshot.
+        let texture = glib::future_with_timeout(std::time::Duration::from_secs(2),self.view.snapshot_future(webkit6::SnapshotRegion::Visible,webkit6::SnapshotOptions::NONE)).await
+            .map_err(|_|"Slide snapshot timed out; retry capture.".to_string())?.map_err(|error|error.to_string())?;
         let snapshot = gtk::Snapshot::new();
         snapshot.append_texture(&texture,&gtk::graphene::Rect::new(0.0,0.0,self.view.width() as f32,self.view.height() as f32));
         self.crop_snapshot(snapshot)
@@ -494,9 +499,11 @@ impl Stage {
         drop(data);
         let epoch = self.epoch.clone();
         let expected_epoch = epoch.get();
+        let cancellable=gio::Cancellable::new();let deadline=cancellable.clone();
+        glib::timeout_add_local_once(std::time::Duration::from_secs(3),move||deadline.cancel());
         self.view.call_async_javascript_function(
             include_str!("../assets/stage/verify.js"), Some(&arguments), None,
-            Some("lectern://app/verification"), gio::Cancellable::NONE,
+            Some("lectern://app/verification"), Some(&cancellable),
             move |result| {
                 let result = if epoch.get() != expected_epoch { Err("The document changed during verification.".into()) }
                     else { result.map(|value| value.to_str().to_string()).map_err(|error| error.to_string()) };

@@ -122,13 +122,17 @@ pub fn run(controller: &Rc<ProjectWindow>, failed: Rc<Cell<bool>>) {
                 break;
             }
         }
+        let application=c.window.application();
+        eprintln!("1.6 OWNED APP WINDOWS BEFORE TEARDOWN: {}",application.as_ref().map_or(0,|app|app.windows().len()));
         #[allow(deprecated)]
         for widget in gtk::Window::list_toplevels() {
             if let Ok(chooser) = widget.downcast::<gtk::ColorChooserDialog>() {
                 chooser.response(gtk::ResponseType::Cancel);
-                chooser.close();
+                chooser.destroy();
             }
         }
+        delay().await;
+        eprintln!("1.6 OWNED APP WINDOWS AFTER TEARDOWN: {}",application.as_ref().map_or(0,|app|app.windows().len()));
         c.finish_diagnostic();
     });
 }
@@ -701,7 +705,7 @@ async fn components(c: &Rc<ProjectWindow>) -> Result<(), String> {
         glib::timeout_future(Duration::from_millis(25)).await;
     }
     delay().await;
-    js(&view,"const e=document.querySelector('[data-component=\"Presentation title\"]');if(Math.abs(parseFloat(e.style.left)-8)>0.01||Math.abs(parseFloat(e.style.top)-45)>0.01)throw Error('component snapping');if(document.querySelectorAll('.template-guides').length!==1||document.querySelectorAll('.template-guides rect').length!==11)throw Error('accumulating preview guides');if(document.querySelectorAll('.template-guides line[stroke-dasharray]').length!==2)throw Error('snap guides missing');return true;").await?;
+    js(&view,"const e=document.querySelector('[data-component=\"Presentation title\"]');if(Math.abs(parseFloat(e.style.left)-8)>0.01||Math.abs(parseFloat(e.style.top)-45)>0.01)throw Error('component snapping');if(document.querySelectorAll('.template-guides').length!==1||document.querySelectorAll('.template-guides rect').length!==11)throw Error('accumulating preview guides');if(document.querySelectorAll('.template-guides line[stroke-width=\"3\"]').length!==2)throw Error('snap guides missing');return true;").await?;
     crate::verification::snapshot_after_frame(
         &c.window,
         &format!(

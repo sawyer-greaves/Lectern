@@ -24,13 +24,20 @@ impl Snapshot {
         for object in deck.slides.iter().flat_map(|slide|&slide.elements){for id in object.content.asset_ids(){used.insert(id);}}
         if let Some(id)=&deck.template.logo_asset_id {if deck.template.id=="academic" || crate::customization::layout(deck).is_some_and(|t|t.shared_components.header.visible){used.insert(id);}}
         if let Some(id)=&deck.template.background_asset_id {used.insert(id);}
+        if let Some(b)=&deck.bibliography{used.insert(&b.asset_id);}
+        let mut frozen_deck=deck.clone();
         let mut views=Views::new();let mut images=BTreeMap::new();let mut media=BTreeMap::new();let mut total=0;let mut encoded=0;let mut html_figures=BTreeMap::new();
         for id in used {
             let asset=deck.assets.iter().find(|asset|asset.id==id).ok_or("Export asset is missing.")?;
             let path=crate::figures::resolve(asset,directory)?;
             let label=path.file_name().and_then(|name|name.to_str()).unwrap_or("linked asset");
-            let source=read_regular(&path,if asset.media_type.is_video(){crate::video::MAX_SOURCE_BYTES}else{crate::figures::MAX_SOURCE_BYTES}).map_err(|error|format!("Cannot export {label}: {error}"))?;
+            let source=read_regular(&path,if asset.media_type==MediaType::Bibtex{crate::citations::MAX_BYTES}else if asset.media_type.is_video(){crate::video::MAX_SOURCE_BYTES}else{crate::figures::MAX_SOURCE_BYTES}).map_err(|error|format!("Cannot export {label}: {error}"))?;
             total+=source.len();if total>MAX_INPUT{return Err("Frozen media exceeds the 128 MiB export budget. Use smaller source files.".into());}
+            if asset.media_type==MediaType::Bibtex {
+                let entries=crate::citations::parse(&source)?;
+                if let Some(b)=&mut frozen_deck.bibliography{b.entries=entries.clone();}
+                views.insert(id.to_string(),View{bibliography:Some(entries),image:None,message:String::new()});continue;
+            }
             if asset.media_type==MediaType::Html {let data=crate::interactive::encoded(crate::interactive::validate(&source)?)?;encoded+=data.len();if encoded>192*1024*1024{return Err("Interactive HTML exceeds the export budget.".into());}html_figures.insert(id.to_string(),data);continue;}
             let mut image:Image=if asset.media_type.is_video(){
                 let before=crate::video::stamp(&path)?;let image=crate::video::load(&path,asset.media_type).map_err(|error|format!("Cannot export {label}: {error}"))?;
@@ -47,17 +54,18 @@ impl Snapshot {
             if encoded>192*1024*1024{return Err("Frozen vector/media data exceeds the 192 MiB export budget.".into());}
             // The shared renderer needs dimensions/revision, not a duplicate PNG buffer.
             image.png=Vec::new();
-            images.insert(id.to_string(),frozen);views.insert(id.to_string(),View{image:Some(image),message:String::new()});
+            images.insert(id.to_string(),frozen);views.insert(id.to_string(),View{bibliography:None,image:Some(image),message:String::new()});
         }
-        let fonts=crate::export_fonts::css(deck)?;
-        Ok(Self{deck:deck.clone(),views,images,media,fonts,html_figures})
+        crate::citations::Context::new(&frozen_deck,None).strict()?;
+        let fonts=crate::export_fonts::css(&frozen_deck)?;
+        Ok(Self{deck:frozen_deck,views,images,media,fonts,html_figures})
     }
     pub fn html(&self,pdf:bool)->Result<String,String>{
         let mut slides=String::new();
         for index in 0..self.deck.slides.len(){
             let mut body=render::slide_body(&self.deck,index,&self.views).ok_or("Cannot render export slide.")?;
             for (id,view) in &self.views {
-                let image=view.image.as_ref().unwrap();
+                let Some(image)=view.image.as_ref() else {continue;};
                 let old=format!("lectern://app/figures/asset-{id}/{}.png",image.revision);
                 body=body.replace(&format!("src=\"{old}\""),&format!("src=\"{}\"",self.images[id]));
                 if self.media.contains_key(id){let media_type=self.deck.assets.iter().find(|a|a.id==*id).unwrap().media_type;
