@@ -57,8 +57,7 @@ fn design_selector(fields:&gtk::Box,window:&adw::ApplicationWindow,dialog:&adw::
     let data=Rc::new(RefCell::new(catalog));let imported=Rc::new(RefCell::new(Vec::<lectern::customization::Imported>::new()));
     let choice=gtk::DropDown::new(None::<gtk::StringList>,None::<gtk::Expression>);
     let refill=move |choice:&gtk::DropDown,d:&lectern::customization::Designs|{
-        let bundled=lectern::customization::bundled_designs();
-        let names:Vec<String>=if palette {lectern::customization::THEMES.iter().map(|(_,name)|name.to_string()).chain(d.palettes.iter().map(|p|if bundled.palettes.contains(p){p.name.clone()}else{format!("{} ({})",p.name,p.id)})).collect()}else{["Blank".into(),"Academic".into()].into_iter().chain(d.templates.iter().map(|t|if bundled.templates.contains(t){t.name.clone()}else{format!("{} ({})",t.name,t.id)})).collect()};
+        let names=lectern::customization::display_names(if palette {lectern::customization::THEMES.iter().map(|(_,name)|name.to_string()).chain(d.palettes.iter().map(|p|p.name.clone())).collect()}else{["Blank".into(),"Academic".into()].into_iter().chain(d.templates.iter().map(|t|t.name.clone())).collect()});
         choice.set_model(Some(&gtk::StringList::new(&names.iter().map(String::as_str).collect::<Vec<_>>())));
     };refill(&choice,&data.borrow());
     choice.set_selected(if palette {lectern::customization::THEMES.iter().position(|(id,_)|*id==deck.theme_id).map(|i|i as u32).unwrap_or_else(||data.borrow().palettes.iter().position(|p|p.id==deck.theme_id).map_or(0,|i|i as u32+2))}else{data.borrow().templates.iter().position(|t|t.id==deck.template.id).map_or(u32::from(deck.template.id=="academic"),|i|i as u32+2)});

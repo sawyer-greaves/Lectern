@@ -1281,3 +1281,40 @@ Implement, check, document and normal commit/push main; then stop for user testi
 No 1.6 publication/tag/install, installed-app replacement, new dependency/download,
 host integration, sandbox change or 1.7 work is authorized. Preserve all previous
 releases and user assets, installed 1.3.0 and the user's roadmap wording/preferences.
+
+
+## 60. 1.6 user testing refinements
+
+The user requested refinements before release. Change the editor action to Save;
+retain staged editor/parent Apply semantics. Show friendly names without internal
+IDs, using small ordinal suffixes only to distinguish duplicate names. Remove
+only the redundant color legend under the theme preview; retain all named swatches
+and typography controls in the left panel.
+
+Reuse the existing inspector's focus-only numeric wheel behavior in both design
+editors. Unfocused wheel events scroll the panel; focused numeric fields retain
+normal wheel editing. Blank-space clicks clear field focus. Verify real restricted
+app-only wheel/click input as well as numeric controller state.
+
+Template copies must preserve rendered source geometry, typography, justification
+and classic roadmap styling, including borders and active backgrounds. Read the
+trusted offline renderer's component measurements after bundled fonts settle for
+legacy grouped templates; validate those measurements before storing a custom
+revision. Retain derived branding, independent content and embedded definitions.
+Preserve Academic's existing edge decoration as source styling (not a new library
+component). Alignment, weight/tracking and fixed source colors are retained where
+needed; role bindings stay explicit. Already placed custom templates copy directly.
+
+The component properties panel follows selection. Show precise positioning,
+width/height, applicable justification/vertical alignment, font size and foreground
+color, plus an optional background surface and its color. Colors support explicit
+roles or fixed hex. Hide inapplicable properties (e.g. logo font) and hide component
+properties without a selection. Keep content area/new-object defaults in a separate
+collapsed section. Preserve optional/all-off layouts, exact history, portability,
+HTML/PDF and authored object geometry. No new component kinds are approved here.
+Presentation title and Date are suggestions only, pending user approval.
+
+Implement, test, document and normal commit/push, then stop for testing. This is
+not a 1.6 release/tag/installation request. Preserve installed 1.3.0, published
+1.5.0/earlier releases, assets, offline/native/muted and unchanged sandbox limits.
+No additional dependencies/downloads, integrations, or later roadmap work.

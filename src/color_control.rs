@@ -71,6 +71,17 @@ impl ColorControl {
             adw::glib::Propagation::Proceed
         }); self.entry.add_controller(keys);
     }
+    /// Keep role/fixed-color chrome current in an unapplied native design draft.
+    pub fn connect_draft(&self,syncing:Rc<Cell<bool>>,deck:&lectern::model::Deck){
+        let (entry,source,picker,status)=(self.entry.downgrade(),self.source.downgrade(),self.picker.downgrade(),self.status.downgrade());
+        let base=deck.clone();let lock=syncing.clone();
+        let notify=Rc::new(move||{if lock.get(){return;}let(Some(entry),Some(source),Some(picker),Some(status))=(entry.upgrade(),source.upgrade(),picker.upgrade(),status.upgrade())else{return;};
+            let value=entry.text();let role=value.strip_prefix("role:");lock.set(true);
+            source.set_selected(role.and_then(|r|lectern::customization::ROLES.iter().position(|v|*v==r)).map_or(0,|i|i as u32+1));
+            if let Ok(rgba)=gtk::gdk::RGBA::parse(lectern::customization::paint(&base,&value)){picker.set_rgba(&rgba);}
+            status.set_text(&role.map_or_else(||"Fixed custom color".to_string(),|r|format!("Follows theme · {}",r.replace('_'," "))));lock.set(false);
+        });self.connect(syncing,notify,Rc::new(||{}));
+    }
     pub fn sync(&self, deck: &lectern::model::Deck, inherited: bool, has_preset: bool) {
         self.inherited.set(inherited);
         let value = self.entry.text();

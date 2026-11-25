@@ -321,7 +321,7 @@ Lectern data counts as prior use. Help can reopen the demo whenever you want.
 
 Defaults → Theme / Template now provides New, Edit, Import, Export and Delete
 from library. Edit makes a named custom revision, including when based on a
-bundled default. Save draft returns to the selector; Apply uses/remembers it as
+bundled default. Save returns to the selector; Apply uses/remembers it as
 one document undo step. Cancel discards draft work. Each presentation retains
 its own embedded definitions. Confirmed library deletion is immediate, preserves
 open/saved decks and is independent of document Undo or parent Cancel. Applying
@@ -329,7 +329,7 @@ an embedded design remembers it again. Built-in designs stay available.
 
 Theme drafts expose twelve color swatches and the four named text styles, with
 explicit presentation-font inheritance. Preview uses the current template and
-sample rich text/code/tasks/math plus a complete color legend. Template drafts
+sample rich text/code/tasks/math; named color swatches remain in the left panel. Template drafts
 use the current theme and a fixed optional library: logo, institution, department,
 roadmap, section indicator, slide number and divider. Include components, drag
 them, resize with the lower-right handle or edit fractional X/Y/Width/Height.
@@ -338,3 +338,11 @@ layout is valid. Existing authored objects never move/resize on template Apply.
 Preview-only outlines/handles never appear in presentation or HTML/PDF export.
 JSON export/import and project/ZIP embedding preserve the validated definitions;
 no custom code, extra components, downloads or new font installation is involved.
+
+
+Design selectors display friendly names; duplicate names get short number suffixes.
+Template properties follow the selected component, with justification, vertical
+alignment, foreground and optional background surface colors. Inapplicable fields
+are hidden. Content area and new-object defaults are under a collapsed section.
+Copies retain source typography/alignment and classic roadmap appearance. Numeric
+wheel editing requires focus; blank-space clicks clear it and restore scrolling.

@@ -226,15 +226,33 @@ mod tests {
 }
 
 fn visual_components(deck:&Deck,index:usize,figures:&crate::figures::Views,parts:&[crate::customization::PlacedComponent])->String {
-    use crate::customization::{ComponentKind as K,color};
+    use crate::customization::{ComponentKind as K,color,VerticalAlign};
     let mut out=String::new();let section=deck.sections.iter().find(|s|Some(&s.id)==deck.slides[index].section_id.as_ref());
-    for p in parts {let r=p.rect;let mut style=format!("position:absolute;box-sizing:border-box;overflow:hidden;left:{}%;top:{}%;width:{}%;height:{}%;font-size:{}px;color:{};",r.x*100.0,r.y*100.0,r.width*100.0,r.height*100.0,p.font_size,color(deck,&p.color_role));
+    if crate::customization::layout(deck).is_some_and(|t|t.academic_edge)&&!parts.is_empty(){out.push_str("<span class=\"academic-edge\" aria-hidden=\"true\"></span>");}
+    for p in parts {
+        let r=p.rect;let align=alignment(p.align);let vertical=match p.vertical_align{VerticalAlign::Top=>"flex-start",VerticalAlign::Center=>"center",VerticalAlign::Bottom=>"flex-end"};
+        let mut style=format!("position:absolute;box-sizing:border-box;overflow:hidden;left:{}%;top:{}%;width:{}%;height:{}%;right:auto;bottom:auto;font-size:{}px;color:{};font-weight:{};letter-spacing:{}px;text-align:{align};",r.x*100.0,r.y*100.0,r.width*100.0,r.height*100.0,p.font_size,crate::customization::component_color(deck,&p.color_role),p.font_weight,p.letter_spacing);
+        if let Some(bg)=&p.background{write!(style,"background:{};",crate::customization::paint(deck,bg)).ok();}
+        if p.kind==K::Logo&&deck.template.logo_asset_id.is_none(){style.push_str("overflow:visible;");}
         let content=match p.kind {
-            K::Institution=>escape(&deck.template.institution),K::Department=>escape(&deck.template.department),K::Section=>escape(section.map(|s|s.title.as_str()).unwrap_or("")),
+            K::Institution=>escape(if deck.template.institution.is_empty(){"LECTERN"}else{&deck.template.institution}),
+            K::Department=>escape(&deck.template.department),K::Section=>escape(section.map(|s|s.title.as_str()).unwrap_or("")),
             K::SlideNumber=>format!("{:02} / {:02}",index+1,deck.slides.len()),
-            K::Divider=>{style.push_str(&format!("display:flex;align-items:center;"));format!("<span style=\"display:block;width:100%;border-top:2px solid {}\"></span>",color(deck,&p.color_role))},
-            K::Logo=>deck.template.logo_asset_id.as_ref().map(|id|figures.get(id).and_then(|v|v.image.as_ref()).map(|image|format!("<img style=\"width:100%;height:100%;object-fit:contain\" src=\"lectern://app/figures/asset-{}/{}.png\" alt=\"Institution logo\">",escape(id),escape(&image.revision))).unwrap_or_else(||"<span>Logo unavailable</span>".into())).unwrap_or_default(),
-            K::Roadmap=>{let current=deck.sections.iter().position(|s|Some(&s.id)==deck.slides[index].section_id.as_ref());let mut items=String::new();for (i,s) in deck.sections.iter().enumerate(){write!(items,"<span style=\"color:{};{}\"{}>{}</span>",color(deck,if Some(i)==current{"accent"}else{&p.color_role}),if Some(i)==current{"font-weight:bold;"}else{""},if Some(i)==current{" aria-current=\"step\""}else{""},escape(&s.title)).ok();}style.push_str("display:flex;align-items:center;gap:1em;");items}
-        };write!(out,"<div class=\"template-component\" data-component=\"{}\" style=\"{style}\">{content}</div>",p.kind.label()).ok();
+            K::Divider=>"<span style=\"display:block;width:100%;border-top:1px solid currentColor\"></span>".into(),
+            K::Logo=>deck.template.logo_asset_id.as_ref().map(|id|figures.get(id).and_then(|v|v.image.as_ref()).map(|image|format!("<img style=\"width:100%;height:100%;object-fit:contain\" src=\"lectern://app/figures/asset-{}/{}.png\" alt=\"Institution logo\">",escape(id),escape(&image.revision))).unwrap_or_else(||"<span>Logo unavailable</span>".into())).unwrap_or_else(||"<span class=\"brand-mark\" style=\"display:block;width:100%;height:100%\"></span>".into()),
+            K::Roadmap=>{
+                let t=crate::customization::layout(deck).unwrap();let r=&t.shared_components.roadmap;
+                let past=color(deck,&r.past_color_role);let current=color(deck,&r.current_color_role);let future=crate::customization::component_color(deck,&p.color_role);
+                let past_line=if t.academic_edge{if deck.theme_id=="lectern-default"{"#92afa4"}else{color(deck,"accent")}}else{past};let future_line=if t.academic_edge{color(deck,"divider")}else{future};
+                write!(style,"--past:{past};--past-line:{past_line};--current:{current};--future:{future};--future-line:{future_line};--roadmap-font:{}px;align-items:stretch;",p.font_size).ok();
+                let selected=deck.sections.iter().position(|s|Some(&s.id)==deck.slides[index].section_id.as_ref());let mut items=String::new();
+                for(i,s)in deck.sections.iter().enumerate(){let state=match selected{Some(n)if i<n=>"past",Some(n)if i==n=>"current",_=>"future"};write!(items,"<span class=\"roadmap-section {state}\" style=\"display:flex;flex-direction:column;justify-content:{vertical};\"{}>{}</span>",if state=="current"{" aria-current=\"step\""}else{""},escape(&s.title)).ok();}items
+            }
+        };
+        let (class,content)=if p.kind==K::Roadmap{("template-component roadmap",content)}else{
+            write!(style,"display:flex;flex-direction:column;justify-content:{vertical};").ok();
+            let height=if p.kind==K::Logo{"height:100%;"}else{""};let overflow=if p.kind==K::Logo{"visible"}else{"hidden"};("template-component",format!("<span style=\"display:block;min-height:0;width:100%;{height}white-space:nowrap;overflow:{overflow};text-overflow:ellipsis\">{content}</span>"))
+        };
+        write!(out,"<div class=\"{class}\" data-component=\"{}\" style=\"{style}\">{content}</div>",p.kind.label()).ok();
     }out
 }

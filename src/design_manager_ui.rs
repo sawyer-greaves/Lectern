@@ -36,22 +36,15 @@ fn refresh_choices(
         lectern::customization::THEMES
             .iter()
             .map(|(_, n)| n.to_string())
-            .chain(
-                data.palettes
-                    .iter()
-                    .map(|p| format!("{} ({})", p.name, p.id)),
-            )
+            .chain(data.palettes.iter().map(|p| p.name.clone()))
             .collect()
     } else {
         ["Blank".into(), "Academic".into()]
             .into_iter()
-            .chain(
-                data.templates
-                    .iter()
-                    .map(|p| format!("{} ({})", p.name, p.id)),
-            )
+            .chain(data.templates.iter().map(|p| p.name.clone()))
             .collect()
     };
+    let names = lectern::customization::display_names(names);
     choice.set_model(Some(&gtk::StringList::new(
         &names.iter().map(String::as_str).collect::<Vec<_>>(),
     )));
@@ -116,7 +109,10 @@ pub(crate) fn management(
                     else {preview.template.id="blank".into();}
                 } else {
                     preview.designs=data.borrow().clone();
-                    match selected_design(&data.borrow(),&choice,palette) {
+                    if choice.selected()<2 {
+                        if palette {preview.theme_id=lectern::customization::THEMES[choice.selected()as usize].0.into();}
+                        else {preview.template.id=if choice.selected()==0{"blank"}else{"academic"}.into();}
+                    } else {match selected_design(&data.borrow(),&choice,palette) {
                         Imported::Palette(p)=>{
                             preview.theme_id=p.id.clone();
                             if !preview.designs.palettes.iter().any(|v|v.id==p.id) {
@@ -129,7 +125,7 @@ pub(crate) fn management(
                                 preview.designs.templates.push(t);
                             }
                         }
-                    }
+                    }}
                 }
                 if let Some(design)=crate::design_editor_ui::edit(&window,&preview,palette,directory).await {
                     // The selector catalog may exceed project limits because it combines

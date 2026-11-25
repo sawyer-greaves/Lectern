@@ -124,7 +124,7 @@ def key(name, down):
 
 try:
     action = sys.argv[2]
-    if action in ("double-click", "hover"):
+    if action in ("double-click", "click", "wheel", "hover"):
         px, py, child = c.c_int(), c.c_int(), Window()
         attributes = Attributes()
         if not x.XGetWindowAttributes(display, window, c.byref(attributes)):
@@ -135,7 +135,13 @@ try:
         x.XRaiseWindow(display, window)
         x.XSetInputFocus(display, window, 2, 0)
         x.XSync(display, 0)
-        test.XTestFakeMotionEvent(display, -1, px.value, py.value, 0)
+        if action in ("click", "wheel"):
+            # XWayland may transform XTest motion coordinates a second time.
+            # Warp to this verified app-local target in root coordinates instead.
+            x.XWarpPointer.argtypes = [Display, Window, Window, c.c_int, c.c_int, c.c_uint, c.c_uint, c.c_int, c.c_int]
+            x.XWarpPointer(display, 0, root, 0, 0, 0, 0, px.value, py.value)
+        else:
+            test.XTestFakeMotionEvent(display, -1, px.value, py.value, 0)
         x.XSync(display, 0)
         time.sleep(0.1)
         query_root, query_child = Window(), Window()
@@ -147,7 +153,7 @@ try:
             raise SystemExit("Pointer is outside Lectern; no click sent")
         if action == "hover":
             raise SystemExit(0)
-        for _ in range(2):
+        for _ in range(3 if action == "wheel" else 1 if action == "click" else 2):
             x.XQueryPointer(display, window, c.byref(query_root), c.byref(query_child), c.byref(root_x), c.byref(root_y), c.byref(local_x), c.byref(local_y), c.byref(mask))
             if abs(root_x.value - px.value) > 3 or abs(root_y.value - py.value) > 3:
                 raise SystemExit("Stopped: pointer moved away from the Lectern test target")
@@ -155,8 +161,8 @@ try:
                 current, revert = Window(), c.c_int()
                 x.XGetInputFocus(display, c.byref(current), c.byref(revert))
                 raise SystemExit(f"Stopped: Lectern lost input focus: target={window}, focus={current.value}, point=({px.value}, {py.value}), local=({local_x.value},{local_y.value}), window={attributes.width}x{attributes.height}")
-            test.XTestFakeButtonEvent(display, 1, 1, 0)
-            test.XTestFakeButtonEvent(display, 1, 0, 0)
+            test.XTestFakeButtonEvent(display, 5 if action == "wheel" else 1, 1, 0)
+            test.XTestFakeButtonEvent(display, 5 if action == "wheel" else 1, 0, 0)
             x.XSync(display, 0)
             time.sleep(0.08)
     elif action == "screenshot":
@@ -222,6 +228,6 @@ try:
             key(name, False)
             time.sleep(0.02)
     else:
-        raise SystemExit("Expected double-click, hover, screenshot or type")
+        raise SystemExit("Expected double-click, click, wheel, hover, screenshot or type")
 finally:
     x.XCloseDisplay(display)

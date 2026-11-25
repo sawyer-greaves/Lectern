@@ -58,6 +58,27 @@ pub fn component(kind: ComponentKind) -> PlacedComponent {
             width: w,
             height: h,
         },
+        align: if matches!(kind, ComponentKind::Section | ComponentKind::SlideNumber) {
+            crate::model::Alignment::Right
+        } else {
+            crate::model::Alignment::Left
+        },
+        vertical_align: if kind == ComponentKind::Roadmap {
+            VerticalAlign::Top
+        } else {
+            VerticalAlign::Center
+        },
+        background: None,
+        font_weight: if kind == ComponentKind::Institution {
+            750
+        } else {
+            400
+        },
+        letter_spacing: if kind == ComponentKind::Institution {
+            1.0
+        } else {
+            0.0
+        },
         font_size: if kind == ComponentKind::Institution {
             18.0
         } else {
@@ -134,6 +155,9 @@ pub fn template(deck: &Deck) -> Layout {
                     } else {
                         h.color_role.clone()
                     };
+                    if deck.template.id == "academic" && kind == ComponentKind::Section {
+                        p.color_role = "muted".into();
+                    }
                     parts.push(p);
                 }
             }
@@ -175,6 +199,7 @@ pub fn template(deck: &Deck) -> Layout {
     if layout(deck).is_none() {
         t.description.clear();
     }
+    t.academic_edge |= deck.template.id == "academic";
     t.version = 2;
     t.id = format!("template-{}", new_id());
     t.name = format!(
@@ -240,4 +265,41 @@ pub fn drag(rect: Rect, dx: f64, dy: f64, resize: bool) -> Rect {
             ..rect
         }
     }
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MeasuredComponent {
+    pub color: String,
+    pub kind: ComponentKind,
+    pub rect: Rect,
+    pub font_size: f64,
+    pub font_weight: u16,
+    pub letter_spacing: f64,
+}
+/// Only the trusted offline renderer supplies measurements; validate the resulting model anyway.
+pub fn measured_template(
+    deck: &Deck,
+    t: &mut Layout,
+    measurements: Vec<MeasuredComponent>,
+) -> Result<(), String> {
+    let mut next = t.clone();
+    let parts = next.placements.as_mut().ok_or("Missing component draft")?;
+    for p in parts {
+        if let Some(m) = measurements.iter().find(|m| m.kind == p.kind) {
+            if !m
+                .color
+                .eq_ignore_ascii_case(component_color(deck, &p.color_role))
+            {
+                p.color_role = m.color.clone();
+            }
+            p.rect = m.rect;
+            p.font_size = m.font_size;
+            p.font_weight = m.font_weight;
+            p.letter_spacing = m.letter_spacing;
+        }
+    }
+    next.validate()?;
+    *t = next;
+    Ok(())
 }

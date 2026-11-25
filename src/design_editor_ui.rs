@@ -31,6 +31,7 @@ fn spin(
     let s = gtk::SpinButton::with_range(min, max, step);
     s.set_digits(if step < 1.0 { 3 } else { 0 });
     s.set_value(value);
+    crate::inspector::focus_only_scroll(&s);
     fields.append(&s);
     s
 }
@@ -110,7 +111,7 @@ pub async fn edit(
         "Custom revision",
     )));
     let cancel = gtk::Button::with_label("Cancel");
-    let save = gtk::Button::with_label("Save draft");
+    let save = gtk::Button::with_label("Save");
     save.add_css_class("suggested-action");
     header.pack_start(&cancel);
     header.pack_end(&save);
@@ -133,6 +134,7 @@ pub async fn edit(
         });
     }
     let root = gtk::Box::new(gtk::Orientation::Horizontal, 16);
+    root.set_widget_name("design-editor-root");
     let fields = gtk::Box::new(gtk::Orientation::Vertical, 6);
     fields.set_width_request(290);
     let scroll = gtk::ScrolledWindow::builder()
@@ -148,10 +150,18 @@ pub async fn edit(
     right.set_vexpand(true);
     root.append(&right);
     let status = gtk::Label::new(None);
+    status.set_widget_name("design-status");
     status.set_wrap(true);
     status.set_xalign(0.0);
     right.append(&status);
-    let initial = draft.borrow().deck(base);
+    let measure = !palette
+        && base.template.id != "blank"
+        && layout(base).is_none_or(|t| t.placements.is_none());
+    let initial = if measure {
+        base.clone()
+    } else {
+        draft.borrow().deck(base)
+    };
     let preview_deck = Rc::new(RefCell::new(lectern::design_authoring::representative(
         &initial,
     )));
@@ -208,38 +218,16 @@ pub async fn edit(
     caption.set_max_width_chars(65);
     caption.set_xalign(0.0);
     right.append(&caption);
-    if palette {
-        let legend = gtk::DrawingArea::new();
-        legend.set_content_height(128);
-        let data = draft.clone();
-        legend.set_draw_func(move |_, cr, w, _| {
-            if let Draft::Theme(p) = &*data.borrow() {
-                for (i, role) in ROLES.iter().enumerate() {
-                    let (x, y) = ((i % 3) as f64 * w as f64 / 3.0, (i / 3) as f64 * 30.0);
-                    if let Ok(c) = gtk::gdk::RGBA::parse(&p.colors[*role]) {
-                        cr.set_source_rgb(c.red() as f64, c.green() as f64, c.blue() as f64);
-                        cr.rectangle(x, y, 24.0, 24.0);
-                        let _ = cr.fill();
-                        cr.set_source_rgb(0.5, 0.5, 0.5);
-                        cr.rectangle(x, y, 24.0, 24.0);
-                        let _ = cr.stroke();
-                        cr.set_font_size(11.0);
-                        cr.move_to(x + 30.0, y + 16.0);
-                        let _ = cr.show_text(role);
-                    }
-                }
-            }
-        });
-        right.append(&legend);
-    }
 
     let dirty = Rc::new(Cell::new(true));
+    let measuring = Rc::new(Cell::new(measure));
+    let measuring_tick = measuring.clone();
     let tick_dirty = dirty.clone();
     let weak = dialog.downgrade();
     let save_weak = save.downgrade();
     let tick_draft = draft.clone();
     let tick_status = status.clone();
-    let base = base.clone();
+    let tick_base = base.clone();
     let tick_preview = preview.clone();
     let pd = preview_deck.clone();
     let draw = root.downgrade();
@@ -254,7 +242,7 @@ pub async fn edit(
             }
             let result = tick_draft.borrow().validate();
             if let Some(save) = save_weak.upgrade() {
-                save.set_sensitive(result.is_ok());
+                save.set_sensitive(result.is_ok() && !measuring_tick.get());
             }
             tick_status.set_label(
                 result
@@ -263,9 +251,10 @@ pub async fn edit(
                     .map(String::as_str)
                     .unwrap_or("Preview · draft changes only"),
             );
-            if result.is_ok() && tick_preview.is_ready() {
-                *pd.borrow_mut() =
-                    lectern::design_authoring::representative(&tick_draft.borrow().deck(&base));
+            if result.is_ok() && tick_preview.is_ready() && !measuring_tick.get() {
+                *pd.borrow_mut() = lectern::design_authoring::representative(
+                    &tick_draft.borrow().deck(&tick_base),
+                );
                 tick_preview.update();
                 tick_dirty.set(false);
             }
@@ -303,11 +292,46 @@ pub async fn edit(
             dirty.set(true);
         });
     }
-    if palette {
+    let refresh: Rc<dyn Fn()> = if palette {
         theme_fields(&fields, draft.clone(), dirty.clone());
+        Rc::new(|| {})
     } else {
-        template_fields(&fields, &overlay, draft.clone(), dirty.clone());
-    }
+        template_fields(
+            &fields,
+            &overlay,
+            draft.clone(),
+            dirty.clone(),
+            base.clone(),
+        )
+    };
+    let blur = gtk::GestureClick::new();
+    blur.set_propagation_phase(gtk::PropagationPhase::Capture);
+    let weak = toolbar.downgrade();
+    blur.connect_pressed(move |_, _, x, y| {
+        let Some(root) = weak.upgrade() else {
+            return;
+        };
+        let mut target = root.pick(x, y, gtk::PickFlags::DEFAULT);
+        while let Some(w) = target {
+            if w == root {
+                if let Some(surface) = root.root() {
+                    surface.set_focus(None::<&gtk::Widget>);
+                }
+                break;
+            }
+            if w.is_focusable()
+                || w.is::<gtk::Editable>()
+                || w.is::<gtk::Button>()
+                || w.is::<gtk::CheckButton>()
+                || w.is::<gtk::DropDown>()
+                || w.is::<gtk::FontDialogButton>()
+            {
+                break;
+            }
+            target = w.parent();
+        }
+    });
+    toolbar.add_controller(blur);
     for side in [&root] {
         side.set_margin_start(16);
         side.set_margin_end(16);
@@ -316,8 +340,54 @@ pub async fn edit(
     }
     toolbar.set_content(Some(&root));
     dialog.set_child(Some(&toolbar));
+    root.set_sensitive(!measure);
     dialog.present(Some(window));
     preview.show(0);
+    if measure {
+        save.set_sensitive(false);
+        for _ in 0..150 {
+            if preview.is_ready() || preview.has_failed() || result.get().is_some() {
+                break;
+            }
+            glib::timeout_future(std::time::Duration::from_millis(50)).await;
+        }
+        use webkit6::prelude::*;
+        let measured = preview
+            .view
+            .call_async_javascript_function_future(
+                include_str!("design_measurement.js"),
+                None,
+                None,
+                None,
+            )
+            .await
+            .map_err(|e| e.to_string())
+            .and_then(|v| {
+                serde_json::from_str::<Vec<lectern::design_authoring::MeasuredComponent>>(
+                    &v.to_str(),
+                )
+                .map_err(|e| e.to_string())
+            });
+        match measured.and_then(|m| {
+            if let Draft::Template(t) = &mut *draft.borrow_mut() {
+                lectern::design_authoring::measured_template(base, t, m)
+            } else {
+                Ok(())
+            }
+        }) {
+            Ok(()) => {
+                refresh();
+            }
+            Err(e) => {
+                status.set_label(&format!("Cannot copy rendered template: {e}"));
+                result.set(Some(false));
+                dialog.close();
+            }
+        }
+        root.set_sensitive(true);
+        measuring.set(false);
+        dirty.set(true);
+    }
     while result.get().is_none() {
         glib::timeout_future(std::time::Duration::from_millis(50)).await;
     }
@@ -425,18 +495,44 @@ fn template_fields(
     overlay: &gtk::Overlay,
     data: Rc<RefCell<Draft>>,
     dirty: Rc<Cell<bool>>,
-) {
+    base: Deck,
+) -> Rc<dyn Fn()> {
     label(fields, "Component library");
     let choice = gtk::DropDown::from_strings(&ComponentKind::ALL.map(|k| k.label()));
     fields.append(&choice);
     let include = gtk::CheckButton::with_label("Include this component");
     fields.append(&include);
+    let properties = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    properties.set_widget_name("component-properties");
+    fields.append(&properties);
     let coords: Vec<_> = ["X", "Y", "Width", "Height"]
         .into_iter()
-        .map(|s| spin(fields, s, 0.0, 0.0, 1.0, 0.005))
+        .map(|s| spin(&properties, s, 0.0, 0.0, 1.0, 0.005))
         .collect();
-    let size = spin(fields, "Component font size", 14.0, 4.0, 512.0, 1.0);
-    let color = roles(fields, "Component color role", "muted");
+    let typography = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    properties.append(&typography);
+    let size = spin(&typography, "Font size", 14.0, 4.0, 512.0, 1.0);
+    let foreground = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    properties.append(&foreground);
+    let color = crate::color_control::ColorControl::new("Color");
+    foreground.append(&color.root);
+    let justify = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    properties.append(&justify);
+    label(&justify, "Justification");
+    let align = gtk::DropDown::from_strings(&["Left", "Center", "Right"]);
+    justify.append(&align);
+    let vertical_group = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    properties.append(&vertical_group);
+    label(&vertical_group, "Vertical alignment");
+    let vertical = gtk::DropDown::from_strings(&["Top", "Center", "Bottom"]);
+    vertical_group.append(&vertical);
+    let surface = gtk::CheckButton::with_label("Background surface");
+    properties.append(&surface);
+    let background = crate::color_control::ColorControl::new("Surface color");
+    background.entry.set_widget_name("template-surface-color");
+    background.inherit.set_visible(false);
+    properties.append(&background.root);
+    let selection = Rc::new(Cell::new(false));
     let canvas = gtk::DrawingArea::new();
     canvas.set_widget_name("template-canvas");
     canvas.set_hexpand(true);
@@ -456,8 +552,48 @@ fn template_fields(
             selected.clone(),
             canvas.downgrade(),
         );
+        let (
+            properties,
+            typography,
+            foreground,
+            justify,
+            selection,
+            align,
+            vertical,
+            surface,
+            background,
+            base,
+        ) = (
+            properties.downgrade(),
+            typography.downgrade(),
+            foreground.downgrade(),
+            justify.downgrade(),
+            selection.clone(),
+            align.clone(),
+            vertical.clone(),
+            surface.downgrade(),
+            background.clone(),
+            base.clone(),
+        );
+        let vertical_group = vertical_group.downgrade();
         Rc::new(move || {
             let (Some(include), Some(canvas)) = (include.upgrade(), canvas.upgrade()) else {
+                return;
+            };
+            let (
+                Some(properties),
+                Some(typography),
+                Some(foreground),
+                Some(justify),
+                Some(surface),
+            ) = (
+                properties.upgrade(),
+                typography.upgrade(),
+                foreground.upgrade(),
+                justify.upgrade(),
+                surface.upgrade(),
+            )
+            else {
                 return;
             };
             syncing.set(true);
@@ -469,11 +605,24 @@ fn template_fields(
                     .iter()
                     .find(|p| p.kind == selected.get());
                 include.set_active(p.is_some());
+                properties.set_visible(selection.get() && p.is_some());
+                typography.set_visible(!matches!(
+                    selected.get(),
+                    ComponentKind::Logo | ComponentKind::Divider
+                ));
+                foreground.set_visible(selected.get() != ComponentKind::Logo);
+                if let Some(group) = vertical_group.upgrade() {
+                    group.set_visible(selected.get() != ComponentKind::Logo);
+                }
+                justify.set_visible(!matches!(
+                    selected.get(),
+                    ComponentKind::Logo | ComponentKind::Divider
+                ));
                 for c in &coords {
                     c.set_sensitive(p.is_some());
                 }
                 size.set_sensitive(p.is_some());
-                color.set_sensitive(p.is_some());
+                color.root.set_sensitive(p.is_some());
                 if let Some(p) = p {
                     for (c, v) in
                         coords
@@ -483,7 +632,28 @@ fn template_fields(
                         c.set_value(v);
                     }
                     size.set_value(p.font_size);
-                    color.set_selected(ROLES.iter().position(|r|*r==p.color_role).unwrap()as u32);
+                    align.set_selected(match p.align {
+                        lectern::model::Alignment::Left => 0,
+                        lectern::model::Alignment::Center => 1,
+                        lectern::model::Alignment::Right => 2,
+                    });
+                    vertical.set_selected(match p.vertical_align {
+                        VerticalAlign::Top => 0,
+                        VerticalAlign::Center => 1,
+                        VerticalAlign::Bottom => 2,
+                    });
+                    surface.set_active(p.background.is_some());
+                    background.root.set_visible(p.background.is_some());
+                    background
+                        .entry
+                        .set_text(p.background.as_deref().unwrap_or("role:surface"));
+                    background.sync(&base, false, false);
+                    color.entry.set_text(&if p.color_role.starts_with('#') {
+                        p.color_role.clone()
+                    } else {
+                        format!("role:{}", p.color_role)
+                    });
+                    color.sync(&base, false, false);
                 }
             }
             syncing.set(false);
@@ -492,7 +662,9 @@ fn template_fields(
     };
     let s = selected.clone();
     let update = sync.clone();
+    let active = selection.clone();
     choice.connect_selected_notify(move |c| {
+        active.set(true);
         s.set(ComponentKind::ALL[c.selected() as usize]);
         update();
     });
@@ -503,10 +675,12 @@ fn template_fields(
         dirty.clone(),
         sync.clone(),
     );
+    let active = selection.clone();
     include.connect_toggled(move |b| {
         if lock.get() {
             return;
         }
+        active.set(true);
         if let Draft::Template(t) = &mut *d.borrow_mut() {
             let parts = t.placements.as_mut().unwrap();
             parts.retain(|p| p.kind != s.get());
@@ -580,7 +754,8 @@ fn template_fields(
         syncing.clone(),
         dirty.clone(),
     );
-    color.connect_selected_notify(move |c| {
+    color.connect_draft(syncing.clone(), &base);
+    color.entry.connect_changed(move |c| {
         if lock.get() {
             return;
         }
@@ -592,7 +767,104 @@ fn template_fields(
                 .iter_mut()
                 .find(|p| p.kind == s.get())
             {
-                p.color_role = ROLES[c.selected() as usize].into();
+                p.color_role = c
+                    .text()
+                    .strip_prefix("role:")
+                    .unwrap_or(&c.text())
+                    .to_string();
+            }
+        }
+        change.set(true);
+    });
+    for (control, is_vertical) in [(align, false), (vertical, true)] {
+        let (d, s, lock, change) = (
+            data.clone(),
+            selected.clone(),
+            syncing.clone(),
+            dirty.clone(),
+        );
+        control.connect_selected_notify(move |c| {
+            if lock.get() {
+                return;
+            }
+            if let Draft::Template(t) = &mut *d.borrow_mut() {
+                if let Some(p) = t
+                    .placements
+                    .as_mut()
+                    .unwrap()
+                    .iter_mut()
+                    .find(|p| p.kind == s.get())
+                {
+                    if is_vertical {
+                        p.vertical_align = [
+                            VerticalAlign::Top,
+                            VerticalAlign::Center,
+                            VerticalAlign::Bottom,
+                        ][c.selected() as usize];
+                    } else {
+                        p.align = [
+                            lectern::model::Alignment::Left,
+                            lectern::model::Alignment::Center,
+                            lectern::model::Alignment::Right,
+                        ][c.selected() as usize];
+                    }
+                }
+            }
+            change.set(true);
+        });
+    }
+    background.connect_draft(syncing.clone(), &base);
+    let (d, s, lock, change, bg, update) = (
+        data.clone(),
+        selected.clone(),
+        syncing.clone(),
+        dirty.clone(),
+        background.clone(),
+        sync.clone(),
+    );
+    surface.connect_toggled(move |b| {
+        if lock.get() {
+            return;
+        }
+        if let Draft::Template(t) = &mut *d.borrow_mut() {
+            if let Some(p) = t
+                .placements
+                .as_mut()
+                .unwrap()
+                .iter_mut()
+                .find(|p| p.kind == s.get())
+            {
+                p.background = if b.is_active() {
+                    Some(bg.entry.text().into())
+                } else {
+                    None
+                };
+            }
+        }
+        change.set(true);
+        update();
+    });
+    let (d, s, lock, change) = (
+        data.clone(),
+        selected.clone(),
+        syncing.clone(),
+        dirty.clone(),
+    );
+    background.entry.connect_changed(move |e| {
+        if lock.get() {
+            return;
+        }
+        if let Draft::Template(t) = &mut *d.borrow_mut() {
+            if let Some(p) = t
+                .placements
+                .as_mut()
+                .unwrap()
+                .iter_mut()
+                .find(|p| p.kind == s.get())
+            {
+                if p.background.is_some() {
+                    p.background = Some(e.text().into());
+                }
             }
         }
         change.set(true);
@@ -639,6 +911,7 @@ fn template_fields(
         canvas.downgrade(),
         sync.clone(),
     );
+    let active = selection.clone();
     drag.connect_drag_begin(move |_, x, y| {
         let Some(ca) = ca.upgrade() else {
             return;
@@ -672,6 +945,7 @@ fn template_fields(
             None
         };
         if let Some(p) = hit {
+            active.set(true);
             s.set(p.kind);
             ch.set_selected(
                 ComponentKind::ALL
@@ -684,7 +958,9 @@ fn template_fields(
             st.set(Some((p.rect, resize)));
             update();
         } else {
+            active.set(false);
             st.set(None);
+            update();
         }
     });
     let (d, s, st, ca, change, update) = (
@@ -721,9 +997,16 @@ fn template_fields(
     });
     canvas.add_controller(drag);
     sync();
-    label(fields, "Content area · fractional slide coordinates");
+    let advanced = gtk::Expander::builder()
+        .label("Layout and new-object defaults")
+        .expanded(false)
+        .build();
+    let settings = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    advanced.set_child(Some(&settings));
+    fields.append(&advanced);
+    label(&settings, "Content area · fractional slide coordinates");
     let Draft::Template(t) = data.borrow().clone() else {
-        return;
+        return sync;
     };
     for (i, (title, v)) in ["Content X", "Content Y", "Content width", "Content height"]
         .into_iter()
@@ -735,7 +1018,7 @@ fn template_fields(
         ])
         .enumerate()
     {
-        let c = spin(fields, title, v, 0.0, 1.0, 0.005);
+        let c = spin(&settings, title, v, 0.0, 1.0, 0.005);
         let (d, change, ca) = (data.clone(), dirty.clone(), canvas.clone());
         c.connect_value_changed(move |c| {
             if let Draft::Template(t) = &mut *d.borrow_mut() {
@@ -751,7 +1034,7 @@ fn template_fields(
         });
     }
     label(
-        fields,
+        &settings,
         "Initial object defaults · existing objects stay in place",
     );
     let defaults = &t.new_object_defaults;
@@ -823,7 +1106,7 @@ fn template_fields(
             0.005,
         ),
     ] {
-        let c = spin(fields, title, value, min, max, step);
+        let c = spin(&settings, title, value, min, max, step);
         let (d, change) = (data.clone(), dirty.clone());
         c.connect_value_changed(move |c| {
             if let Draft::Template(t) = &mut *d.borrow_mut() {
@@ -858,7 +1141,7 @@ fn template_fields(
             defaults.equation.background_role.as_str(),
         ),
     ] {
-        let c = roles(fields, title, value);
+        let c = roles(&settings, title, value);
         let (d, change) = (data.clone(), dirty.clone());
         c.connect_selected_notify(move |c| {
             if let Draft::Template(t) = &mut *d.borrow_mut() {
@@ -872,4 +1155,5 @@ fn template_fields(
             change.set(true);
         });
     }
+    sync
 }

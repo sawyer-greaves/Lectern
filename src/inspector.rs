@@ -456,7 +456,7 @@ fn format_buffer(buffer: &gtk::TextBuffer, marker: &str) {
 
 /// Let an unfocused spin pass wheel events to the panel's scrolled window.
 /// GTK's own numeric wheel handler remains unchanged while the field has focus.
-fn focus_only_scroll(spin: &gtk::SpinButton) {
+pub(crate) fn focus_only_scroll(spin: &gtk::SpinButton) {
     let controllers = spin.observe_controllers();
     let scrolls: Vec<_> = (0..controllers.n_items()).filter_map(|index|
         controllers.item(index)?.downcast::<gtk::EventControllerScroll>().ok())

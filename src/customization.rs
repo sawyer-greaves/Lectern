@@ -18,6 +18,7 @@ pub struct Layout {
     pub slide: ReferenceSlide, pub coordinate_system: String, pub content_area: Rect,
     pub shared_components: Components, pub new_object_defaults: Defaults,
     #[serde(default,skip_serializing_if="Option::is_none")] pub placements: Option<Vec<PlacedComponent>>,
+    #[serde(default)] pub academic_edge: bool,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -101,7 +102,7 @@ impl Layout { pub fn validate(&self)->Result<(),String>{
     if let Some(parts)=&self.placements {
         check(self.version==2 && parts.len()<=7,"Use version 2 and at most seven components.")?;
         let mut kinds=std::collections::HashSet::new();
-        for part in parts {check(kinds.insert(part.kind),"Each built-in component can appear once.")?;rect(part.rect)?;font(part.font_size)?;role(&part.color_role)?;}
+        for part in parts {check(kinds.insert(part.kind),"Each built-in component can appear once.")?;rect(part.rect)?;font(part.font_size)?;check(ROLES.contains(&part.color_role.as_str())||crate::model::valid_color(&part.color_role),"Invalid component foreground color.")?;check(part.background.as_ref().is_none_or(|p|valid_paint(p)),"Invalid component surface color.")?;check((100..=1000).contains(&part.font_weight) && part.letter_spacing.is_finite() && (0.0..=20.0).contains(&part.letter_spacing),"Invalid component typography.")?;}
     }
     let c=&self.shared_components; rect(c.header.rect)?;rect(c.footer.rect)?;rect(c.roadmap.rect)?;
     check(c.header.institution_binding=="deck.template.institution" && c.header.section_binding=="current_section.title" && c.header.logo_binding=="deck.template.logo_asset_id" && c.footer.department_binding=="deck.template.department" && c.footer.number_binding=="derived_slide_index_and_count" && c.roadmap.sections_binding=="deck.sections" && c.roadmap.active_binding=="slide.section_id","Unsupported semantic binding; use the fixed names in the template starter.")?;
@@ -218,4 +219,21 @@ impl ComponentKind {
 }
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct PlacedComponent {pub kind:ComponentKind,pub rect:Rect,pub font_size:f64,pub color_role:String}
+pub struct PlacedComponent {pub kind:ComponentKind,pub rect:Rect,pub font_size:f64,pub color_role:String,
+ #[serde(default="left_alignment")] pub align:Alignment,
+ #[serde(default)] pub vertical_align:VerticalAlign,
+ #[serde(default)] pub background:Option<String>,
+ #[serde(default="normal_weight")] pub font_weight:u16,
+ #[serde(default)] pub letter_spacing:f64,
+}
+fn left_alignment()->Alignment{Alignment::Left}
+fn normal_weight()->u16{400}
+#[derive(Clone,Copy,Debug,Default,PartialEq,Serialize,Deserialize)]
+#[serde(rename_all="snake_case")]
+pub enum VerticalAlign {#[default] Top,Center,Bottom}
+/// Friendly duplicate names remain distinguishable without exposing internal IDs.
+pub fn display_names(names:Vec<String>)->Vec<String>{
+ let mut used=std::collections::HashSet::new();names.into_iter().map(|name|{let mut next=name.clone();let mut n=2;while !used.insert(next.clone()){next=format!("{name} ({n})");n+=1;}next}).collect()
+}
+
+pub fn component_color<'a>(deck:&'a Deck,value:&'a str)->&'a str{if crate::model::valid_color(value){value}else{color(deck,value)}}

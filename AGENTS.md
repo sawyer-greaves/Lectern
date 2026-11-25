@@ -4,6 +4,14 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 
 ## Current authorization
 
+- User 1.6 testing refinements: use Save, friendly selector names, remove the
+  redundant palette legend; focus-only numeric wheel and blank-click blur;
+  faithful template copies preserving alignment/typography/classic roadmap;
+  contextual component geometry/justification/font/color/surface controls with
+  other defaults collapsed. Implement/check/document/normal commit/push, then
+  testing. Suggest extra components for approval; none added by this request.
+  No release/install/dependency/download/integration or sandbox change. SPEC 60.
+
 - On 2026-11-24 the user explicitly invoked 1.6 after editing docs/ROADMAP.md.
   Implement R07/R06: create/import/export/edit/delete themes and templates,
   custom copies of bundled designs, live previews, visual placement of the seven

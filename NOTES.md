@@ -6255,3 +6255,105 @@ For manual testing close any older development window, then run
 the new controls. The installed stable app has a separate identity and remains
 unchanged. Failed checks should be reported with the step and retained fixture;
 no dependency download or permission expansion is an automatic remedy.
+
+## 2026-11-24 — 1.6 user testing refinements
+
+User requested Save naming, friendly selector names, removal of redundant theme
+legend, focus-only numeric wheel/blank-click blur, faithful copies, contextual
+component fields with justification/surface colors, and suggestions for additional
+components before approving any. Initial Git status was clean at9e5f45f. Read
+AGENTS/SPEC/latest notes and the existing authoring/render/focus paths. Explained
+intended model/conversion/renderer/UI/check/docs changes before edits. SPEC60 and
+AGENTS record this refinement checkpoint, not a release/install request.
+
+Implementation:
+- Save replaces Save draft; editor remains staged until parent Apply. Friendly
+  selector labels on both initial/import and new/edit refresh paths, with short
+  ordinal suffixes for duplicate names; internal immutable IDs remain unchanged.
+- Removed the redundant palette legend. All swatches/styles stay in the form.
+- All design spin fields reuse inspector::focus_only_scroll, including collapsed
+  settings. Blank clicks across editor toolbar/body clear root focus. Numeric
+  focus enables GTK's own wheel handling; unfocused events pass to the scroller.
+- Properties follow selected components. Applicable geometry, justification,
+  vertical alignment, font, foreground and optional background controls are shown;
+  logo typography/color/justification controls are hidden. Content area/new-object
+  settings are separate and collapsed. Role/fixed-color draft chrome remains in
+  sync, without document operations. Blank canvas clears component selection.
+- Added validated placement alignment, surfaces, font weight/tracking and source
+  Academic edge styling. Copies of grouped layouts read the actual trusted offline
+  renderer after fonts settle; validate/store measured geometry/typography. Preserve
+  original built-in IDs until that measurement rather than preconverting Academic.
+  Classic roadmap classes/styles preserve segment widths, borders, active surface,
+  past/current/future colors. Normal derived text, portable definitions and existing
+  slide objects remain independent. No arbitrary CSS/scripts or new components.
+- Diagnostic library gets a fresh private .cache subdirectory per1.6 run, preventing
+  repeated test revisions from filling the bounded shared diagnostic catalog.
+  Normal user library paths/semantics are unchanged. Source assets untouched.
+- Suggested Presentation title and Date ONLY; both await approval, neither is
+  implemented. Updated guide/Help/ROADMAP and authorization docs.
+
+Observed intermediate checks/fixes (retained failures are not passes):
+- Fixed E0069 after changing the contextual form builder to return its refresh
+  closure; .cache/v16r-first-compile.log. A broad textual replacement initially
+  put a visual-only roadmap variable in the legacy branch (E0425); restored that
+  branch. Corrected a local delimiter mistake in the built-in edit route. Later
+  build and test logs, not these intermediate attempts, are completion evidence.
+- Complete intermediate Rust run passed136 tests, including friendly duplicate
+  names, surface/alignment JSON/rendering, invalid paint/tracking and prior tests;
+  .cache/v16r-rust.log. Final run follows below.
+- First native input setup targeted a scrolled-out field (light-1), then observed
+  doubled XTest motion coordinates (light-2/light-3). Guards stopped before sending
+  clicks outside the intended target. Refocused/revealed the field, positioned it
+  after blur, and use XWarpPointer for only the new click/wheel actions in the
+  existing PID/title/point/focus-restricted X11 helper. Old actions stay unchanged;
+  no display/settings/integration change. Python syntax check passed. Generated
+  __pycache__ was moved under .cache, not included in source.
+- Light-4 real unfocused wheel/focused wheel/blank click passed, but exact copy
+  comparison caught Academic institution x86→131.1875: manager had converted the
+  built-in before the editor's source measurement. Corrected that route.
+- Light-5 exited0: real wheel/blur plus Academic AND Adwaita Clean Layout rendered
+  copy comparisons passed. Comparisons include text glyph x/y, color, font size,
+  weight/tracking and roadmap colors/borders/background/font/height/y, with .8
+  reference-unit geometry tolerance. Log .cache/v16r-native-light-5.log. Added final
+  native contextual justification/fixed surface and no-legend checks afterward;
+  final light/dark runs are recorded separately below.
+
+Commands for reproduction: bash dev/cargo.sh test --locked (expect136 passes),
+bash dev/cargo.sh build --locked, then GDK_BACKEND=x11 G_DEBUG=fatal-criticals
+LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_APPEARANCE=light LECTERN_VERIFY_1_6=1
+./target/debug/lectern (repeat dark; expect COPY FIDELITY PASSED twice and
+1.6 DESIGN CHECK PASSED, exit0). These are generated, muted, app-only diagnostics
+under .cache, not recipient/manual picker or physical-hardware acceptance.
+Retain failures and fix their cause; no install/download/sandbox expansion is a
+troubleshooting step. Final results, asset/install preservation and commit follow.
+
+### 1.6 refinement final observed results
+
+- Final complete offline Rust suite:136 passed, zero failed; no Rust warnings,
+  .cache/v16r-rust-final.log. Working offline build passed without warnings,
+  .cache/v16r-build-final.log. No Cargo dependency/version or build/sandbox change.
+- Individual JS commands passed25 tests total: geometry8, appearances2,
+  inline-editor8, math5, interactive2; .cache/v16r-js-*.log. New trusted measurement
+  script passed node --check; restricted input helper passed Python syntax check.
+- Final light AND dark native runs exited0, each with both source-copy fidelity
+  comparisons and 1.6 DESIGN CHECK PASSED; .cache/v16r-native-results.json and
+  .cache/v16r-native-{light,dark}-final.log. Checked actual unfocused wheel scrolling
+  without value changes, focused wheel value changes, blank-click disabling of
+  numeric wheel editing, contextual alignment and fixed background via real
+  controls/live renderer, no theme legend, friendly names, source fidelity,
+  history, Cancel, library lifecycle, Save/reopen and native HTML/PDF export.
+  Existing generated/muted/app-only boundaries retained. No physical hardware,
+  real recipient-font/chooser or user acceptance claim.
+- Final fixtures: .cache/v16-native-46044719-4b6d-4cf5-9464-c2448b309c97 (light),
+  .cache/v16-native-6bca000d-0e23-411c-8579-66dc1142c30f (dark). Viewed final light
+  selected-component editor, dark theme editor (Save/no redundant grid), and
+  dark copied Adwaita main stage; captures in .cache/screenshots/v16-*.png.
+  Copy comparison checks .8 reference-unit geometric tolerance plus exact normal
+  typography/colors/roadmap borders/active backgrounds, not a pixel-diff claim.
+- Exact selected icon SHA256 remains65aebd9455236f0f3cfed1f9635ca12522fdb06f3a875a0ccfb1c008fa3c6a74.
+  Read-only Flatpak info again confirms installed stable1.3.0 commit
+  5e8e8edb7028f648e475388e13197c1a39392eaf010e344d192ae53c01c9d89d.
+  No icon/assets, packaging, Cargo inputs, installed app, tag or release edits.
+- git diff --check passed. Normal commit/push follows, then stop for user testing.
+  Extra Presentation title/Date components remain suggestions awaiting approval.
+  No installation or release publication is authorized by this checkpoint.

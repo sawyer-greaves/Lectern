@@ -278,3 +278,42 @@ fn drag_clamps_moves_and_resize_without_changing_other_axes() {
     assert_eq!(sized.x, r.x);
     assert_eq!(author::drag(r, f64::NAN, 0.0, false), r);
 }
+
+#[test]
+fn friendly_names_and_component_surface_alignment_roundtrip() {
+    let labels = display_names(vec![
+        "Theme".into(),
+        "Theme".into(),
+        "Theme (2)".into(),
+        "Theme".into(),
+    ]);
+    assert_eq!(
+        labels,
+        vec!["Theme", "Theme (2)", "Theme (2) (2)", "Theme (3)"]
+    );
+    let mut d = Deck::blank();
+    let mut t = author::template(&d);
+    let mut p = author::component(ComponentKind::Institution);
+    p.align = Alignment::Right;
+    p.vertical_align = VerticalAlign::Bottom;
+    p.background = Some("role:surface".into());
+    p.color_role = "#123456".into();
+    t.placements = Some(vec![p]);
+    t.validate().unwrap();
+    d.template.id = t.id.clone();
+    d.designs.templates.push(t.clone());
+    let html = render::document(&d, 0).unwrap();
+    assert!(html.contains("text-align:right"));
+    assert!(html.contains("justify-content:flex-end"));
+    assert!(html.contains("color:#123456"));
+    assert!(html.contains(&format!("background:{}", color(&d, "surface"))));
+    assert_eq!(
+        decode(&serde_json::to_vec(&t).unwrap()).unwrap(),
+        Imported::Template(t.clone())
+    );
+    t.placements.as_mut().unwrap()[0].background = Some("url(file:///etc/passwd)".into());
+    assert!(t.validate().is_err());
+    t.placements.as_mut().unwrap()[0].background = None;
+    t.placements.as_mut().unwrap()[0].letter_spacing = f64::INFINITY;
+    assert!(t.validate().is_err());
+}

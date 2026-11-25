@@ -168,3 +168,7 @@ Earlier unrelated future ideas are retained in SPEC.md and are not silently adde
 to these releases. No dates, effort estimates, new dependencies, installations or
 desktop integrations are promised. Review and authorize each implementation scope
 when work resumes; documentation of a roadmap is not implementation approval.
+
+
+1.6 testing refinements are authorized in SPEC 60. Additional component suggestions
+(Presentation title, Date) await approval and are not implemented.
