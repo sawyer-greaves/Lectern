@@ -132,3 +132,8 @@ An installed recipient can use `flatpak run io.github.sawyer_greaves.Lectern`. U
 
 Physical file-picker/portal/drag acceptance remains the recipient's check. GitHub
 1.5.0 publication is authorized; installation and 1.6 work require a new request.
+
+In 1.6, presentation backgrounds are included like logos and object assets, even
+when the selected template is Blank. They remain presentation-specific rather
+than part of an exported reusable theme/template. Open 1.6 projects with 1.6;
+backward compatibility between development 1.x versions is not guaranteed.

@@ -170,5 +170,9 @@ desktop integrations are promised. Review and authorize each implementation scop
 when work resumes; documentation of a roadmap is not implementation approval.
 
 
-1.6 testing refinements are authorized in SPEC 60. Additional component suggestions
-(Presentation title, Date) await approval and are not implemented.
+1.6 testing refinements are authorized in SPEC 60. Presentation title and fixed Date are now approved and implemented under SPEC 61.
+
+Latest 1.6 checks cover a resizable right inspector, live preview trails/snapping,
+unchanged-name custom updates and shared native color chooser usability (SPEC61).
+Presentation-specific backgrounds and focused-component arrow movement are also
+approved for 1.6 (SPEC62). No additional component types or 1.7 work are included.

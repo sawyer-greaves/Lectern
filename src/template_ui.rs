@@ -35,7 +35,7 @@ fn section_rows(list: &gtk::Box, draft: Rc<RefCell<Vec<Section>>>) {
 struct DesignDraft {
     choice:gtk::DropDown,
     available:Rc<RefCell<lectern::customization::Designs>>,
-    imported:Rc<RefCell<Vec<lectern::customization::Imported>>>,
+    imported:Rc<RefCell<Vec<lectern::customization::DesignChange>>>,
 }
 impl DesignDraft {
     fn selected(&self,palette:bool)->String{
@@ -43,18 +43,18 @@ impl DesignDraft {
         if palette {if i<2 {lectern::customization::THEMES[i].0.into()}else{data.palettes[i-2].id.clone()}}
         else {match i{0=>"blank".into(),1=>"academic".into(),_=>data.templates[i-2].id.clone()}}
     }
-    fn definitions(&self,deck:&Deck,id:&str,palette:bool)->Result<(lectern::customization::Designs,Vec<lectern::customization::Imported>),String>{
+    fn definitions(&self,deck:&Deck,id:&str,palette:bool)->Result<(lectern::customization::Designs,Vec<lectern::customization::DesignChange>),String>{
         use lectern::customization::Imported;
         let mut added=self.imported.borrow().clone();let data=self.available.borrow();
-        if palette {if let Some(p)=data.palettes.iter().find(|p|p.id==id){added.push(Imported::Palette(p.clone()));}}
-        else if let Some(t)=data.templates.iter().find(|t|t.id==id){added.push(Imported::Template(t.clone()));}
-        let mut definitions=deck.designs.clone();for d in &added{definitions.import(d.clone())?;}Ok((definitions,added))
+        if palette {if let Some(p)=data.palettes.iter().find(|p|p.id==id){added.push(lectern::customization::DesignChange::new(Imported::Palette(p.clone())));}}
+        else if let Some(t)=data.templates.iter().find(|t|t.id==id){added.push(lectern::customization::DesignChange::new(Imported::Template(t.clone())));}
+        let mut definitions=deck.designs.clone();for d in &added{d.apply(&mut definitions)?;}Ok((definitions,added))
     }
 }
 /// All reads populate a draft; only successful Apply writes the personal library.
 fn design_selector(fields:&gtk::Box,window:&adw::ApplicationWindow,dialog:&adw::AlertDialog,deck:&Deck,palette:bool,library:lectern::customization::Designs,warning:String,directory:Option<PathBuf>)->DesignDraft{
     let (catalog,conflict)=lectern::design_library::selection_catalog(&deck.designs,&library);
-    let data=Rc::new(RefCell::new(catalog));let imported=Rc::new(RefCell::new(Vec::<lectern::customization::Imported>::new()));
+    let data=Rc::new(RefCell::new(catalog));let imported=Rc::new(RefCell::new(Vec::<lectern::customization::DesignChange>::new()));
     let choice=gtk::DropDown::new(None::<gtk::StringList>,None::<gtk::Expression>);
     let refill=move |choice:&gtk::DropDown,d:&lectern::customization::Designs|{
         let names=lectern::customization::display_names(if palette {lectern::customization::THEMES.iter().map(|(_,name)|name.to_string()).chain(d.palettes.iter().map(|p|p.name.clone())).collect()}else{["Blank".into(),"Academic".into()].into_iter().chain(d.templates.iter().map(|t|t.name.clone())).collect()});
@@ -62,7 +62,7 @@ fn design_selector(fields:&gtk::Box,window:&adw::ApplicationWindow,dialog:&adw::
     };refill(&choice,&data.borrow());
     choice.set_selected(if palette {lectern::customization::THEMES.iter().position(|(id,_)|*id==deck.theme_id).map(|i|i as u32).unwrap_or_else(||data.borrow().palettes.iter().position(|p|p.id==deck.theme_id).map_or(0,|i|i as u32+2))}else{data.borrow().templates.iter().position(|t|t.id==deck.template.id).map_or(u32::from(deck.template.id=="academic"),|i|i as u32+2)});
     fields.append(&choice);let import=gtk::Button::with_label(if palette {"Import theme"}else{"Import template"});fields.append(&import);
-    let info=if !warning.is_empty(){warning}else if conflict{"A library ID differs from this project's saved design. The project version is retained; use a new ID to keep both.".into()}else{"Apply remembers imported/selected custom designs for future presentations and restarts. Save keeps this project self-contained.".into()};
+    let info=if !warning.is_empty(){warning}else if conflict{"A library design differs from this presentation's embedded version. The presentation version is retained; rename an edit to keep both.".into()}else{"Apply remembers imported/selected custom designs for future presentations and restarts. Save keeps this project self-contained.".into()};
     let status=gtk::Label::new(Some(&info));status.set_wrap(true);status.set_max_width_chars(55);fields.append(&status);
     crate::design_manager_ui::management(fields,window,dialog,deck,palette,data.clone(),imported.clone(),choice.clone(),status.clone(),directory);
     let data2=data.clone();let imports2=imported.clone();let base=deck.designs.clone();let staged_library=Rc::new(RefCell::new(library));let choice2=choice.clone();let window=window.clone();let parent=dialog.clone();
@@ -78,11 +78,11 @@ fn design_selector(fields:&gtk::Box,window:&adw::ApplicationWindow,dialog:&adw::
                     let result=result.and_then(|design|{
                         use lectern::customization::Imported;
                         if matches!(&design,Imported::Palette(_))!=palette{return Err("Wrong design kind for this dialog.".into());}
-                        let mut project=base;for d in imports.borrow().iter(){project.import(d.clone())?;}let(id,_)=project.import(design.clone())?;
+                        let mut project=base;for d in imports.borrow().iter(){d.apply(&mut project)?;}let(id,_)=project.import(design.clone())?;
                         let mut saved=library.borrow().clone();saved.import(design.clone())?;
                         let (all,conflict)=lectern::design_library::catalog(&data.borrow(),&project);
                         if conflict{return Err("Design ID conflicts with a saved definition; change the imported ID.".into());}
-                        *data.borrow_mut()=all;*library.borrow_mut()=saved;imports.borrow_mut().push(design);Ok(id)
+                        *data.borrow_mut()=all;*library.borrow_mut()=saved;imports.borrow_mut().push(lectern::customization::DesignChange::new(design));Ok(id)
                     });
                     match result{Ok(id)=>{refill(&choice,&data.borrow());let d=data.borrow();choice.set_selected(if palette {d.palettes.iter().position(|p|p.id==id).unwrap() as u32+2}else{d.templates.iter().position(|t|t.id==id).unwrap() as u32+2});status.set_label("Validated. Apply saves to this presentation and your personal library.");},Err(e)=>status.set_label(&e)}
                 },Err(e) if e.matches(gtk::DialogError::Dismissed)||e.matches(gtk::DialogError::Cancelled)=>(),Err(e)=>status.set_label(&e.to_string())
@@ -90,14 +90,128 @@ fn design_selector(fields:&gtk::Box,window:&adw::ApplicationWindow,dialog:&adw::
         });
     });DesignDraft{choice,available:data,imported}
 }
-async fn finish_design(window:&adw::ApplicationWindow,deck:&Deck,result:Result<(Operation,Vec<lectern::customization::Imported>),String>)->Option<Operation>{
+async fn finish_design(window:&adw::ApplicationWindow,deck:&Deck,result:Result<(Operation,Vec<lectern::customization::DesignChange>),String>)->Option<Operation>{
     let result=match result{Ok((operation,added))=>{
         let mut check=deck.clone();match check.apply(operation.clone()){
-            Ok(())=>gio::spawn_blocking(move||lectern::design_library::remember(&lectern::design_library::path(),added).map(|_|operation)).await.unwrap_or_else(|_|Err("Saving the design library stopped.".into())),Err(e)=>Err(e)
+            Ok(())=>gio::spawn_blocking(move||lectern::design_library::remember_changes(&lectern::design_library::path(),added).map(|_|operation)).await.unwrap_or_else(|_|Err("Saving the design library stopped.".into())),Err(e)=>Err(e)
         }
     },Err(e)=>Err(e)};
     match result{Ok(op)=>Some(op),Err(e)=>{let d=adw::AlertDialog::new(Some("Settings were not applied"),Some(&e));d.add_response("ok","OK");d.choose_future(Some(window)).await;None}}
 }
+
+fn branding_image(
+    fields: &gtk::Box,
+    window: &adw::ApplicationWindow,
+    dialog: &adw::AlertDialog,
+    deck: &Deck,
+    current: &Option<String>,
+    directory: Option<PathBuf>,
+    name: &'static str,
+) -> (
+    Rc<RefCell<Option<LinkedAsset>>>,
+    Rc<RefCell<Option<String>>>,
+) {
+    let logo = Rc::new(RefCell::new(None::<LinkedAsset>));
+    let logo_id = Rc::new(RefCell::new(current.clone()));
+    let source = current
+        .as_ref()
+        .and_then(|id| deck.assets.iter().find(|asset| &asset.id == id))
+        .map(|asset| match &asset.source {
+            lectern::model::AssetSource::Owned { path }
+            | lectern::model::AssetSource::Project { path }
+            | lectern::model::AssetSource::External { path } => path.as_str(),
+        })
+        .unwrap_or("No image selected");
+    let status = gtk::Label::new(Some(source));
+    status.set_wrap(true);
+    status.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+    status.set_xalign(0.0);
+    fields.append(&status);
+    let choose = gtk::Button::with_label(&format!("Choose / relink {name}"));
+    fields.append(&choose);
+    let clear = gtk::Button::with_label(&format!("Remove {name}"));
+    fields.append(&clear);
+    let data = logo.clone();
+    let id = logo_id.clone();
+    let label = status.clone();
+    clear.connect_clicked(move |_| {
+        data.borrow_mut().take();
+        id.borrow_mut().take();
+        label.set_label(&format!("No {name}"));
+    });
+    let data = logo.clone();
+    let id = logo_id.clone();
+    let weak = window.downgrade();
+    let parent = dialog.downgrade();
+    choose.connect_clicked(move |button| {
+        let Some(window) = weak.upgrade() else {
+            return;
+        };
+        let Some(parent) = parent.upgrade() else {
+            return;
+        };
+        let data = data.clone();
+        let id = id.clone();
+        let label = status.clone();
+        let directory = directory.clone();
+        let button = button.clone();
+        button.set_sensitive(false);
+        parent.set_response_enabled("apply", false);
+        adw::glib::spawn_future_local(async move {
+            let filter = gtk::FileFilter::new();
+            filter.set_name(Some("Image · PNG, JPEG, SVG, single-page PDF"));
+            for suffix in ["png", "jpg", "jpeg", "svg", "pdf"] {
+                filter.add_suffix(suffix);
+            }
+            let filters = gio::ListStore::new::<gtk::FileFilter>();
+            filters.append(&filter);
+            let picker = gtk::FileDialog::builder()
+                .title(&format!("Choose {name}"))
+                .modal(true)
+                .filters(&filters)
+                .build();
+            match picker.open_future(Some(&window)).await {
+                Ok(file) => {
+                    let result = match file.path() {
+                        Some(path) => gio::spawn_blocking(move || {
+                            let asset =
+                                lectern::figures::asset_for_path(&path, directory.as_deref())?;
+                            if !asset.media_type.is_static() {
+                                return Err(
+                                    "Choose a static PNG, JPEG, SVG or single-page PDF.".into()
+                                );
+                            }
+                            lectern::figures::load(&path, asset.media_type)?;
+                            Ok::<_, String>(asset)
+                        })
+                        .await
+                        .unwrap_or_else(|_| Err("Image loading stopped.".into())),
+                        None => Err("Choose a local image file.".into()),
+                    };
+                    match result {
+                        Ok(asset) => {
+                            *id.borrow_mut() = Some(asset.id.clone());
+                            *data.borrow_mut() = Some(asset);
+                            label.set_label(&format!("New {name} selected"));
+                        }
+                        Err(error) => label.set_label(&error),
+                    }
+                }
+                Err(error)
+                    if error.matches(gtk::DialogError::Dismissed)
+                        || error.matches(gtk::DialogError::Cancelled) =>
+                {
+                    ()
+                }
+                Err(error) => label.set_label(&error.to_string()),
+            }
+            button.set_sensitive(true);
+            parent.set_response_enabled("apply", true);
+        });
+    });
+    (logo, logo_id)
+}
+
 
 pub async fn edit(window: &adw::ApplicationWindow, deck: &Deck, index: usize, directory: Option<PathBuf>, kind: u8) -> Option<Operation> {
     let (heading, body) = match kind {
@@ -108,58 +222,24 @@ pub async fn edit(window: &adw::ApplicationWindow, deck: &Deck, index: usize, di
     };
     let dialog = adw::AlertDialog::new(Some(heading), Some(body));
     let fields = gtk::Box::new(gtk::Orientation::Vertical, 8);
-    dialog.set_extra_child(Some(&fields));
+    if kind!=0 {dialog.set_extra_child(Some(&fields));}
     dialog.add_responses(&[("cancel","Cancel"),("apply","Apply")]);
     dialog.set_default_response(Some("cancel")); dialog.set_close_response("cancel");
     let (library,warning)=if kind==0 || kind==3 {match gio::spawn_blocking(||lectern::design_library::load(&lectern::design_library::path())).await {Ok(Ok(d))=>(d,String::new()),Ok(Err(e))=>(Default::default(),e),Err(_)=>(Default::default(),"Personal library loading stopped.".into())}}else{(Default::default(),String::new())};
     if kind == 0 {
+        let scroll=gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).min_content_width(440).max_content_height(480).propagate_natural_height(true).child(&fields).build();
+        dialog.set_extra_child(Some(&scroll));
         let draft = design_selector(&fields,window,&dialog,deck,false,library,warning,directory.clone());
         let institution = entry(&fields,"Institution",&deck.template.institution);
         let department = entry(&fields,"Department",&deck.template.department);
-        let logo = Rc::new(RefCell::new(None::<LinkedAsset>));
-        let logo_id = Rc::new(RefCell::new(deck.template.logo_asset_id.clone()));
-        let source = deck.template.logo_asset_id.as_ref().and_then(|id| deck.assets.iter().find(|asset| &asset.id == id))
-            .map(|asset| match &asset.source { lectern::model::AssetSource::Owned {path} | lectern::model::AssetSource::Project {path} | lectern::model::AssetSource::External {path} => path.as_str() }).unwrap_or("No logo");
-        let status = gtk::Label::new(Some(source)); status.set_wrap(true); status.set_wrap_mode(gtk::pango::WrapMode::WordChar); status.set_xalign(0.0); fields.append(&status);
-        let choose = gtk::Button::with_label("Choose / relink logo…"); fields.append(&choose);
-        let clear = gtk::Button::with_label("Remove logo"); fields.append(&clear);
-        let data = logo.clone(); let id = logo_id.clone(); let label = status.clone();
-        clear.connect_clicked(move |_| { data.borrow_mut().take(); id.borrow_mut().take(); label.set_label("No logo"); });
-        let data = logo.clone(); let id = logo_id.clone(); let weak = window.downgrade(); let parent = dialog.downgrade();
-        choose.connect_clicked(move |button| {
-            let Some(window) = weak.upgrade() else { return; }; let Some(parent) = parent.upgrade() else { return; };
-            let data = data.clone(); let id = id.clone(); let label = status.clone(); let directory = directory.clone();
-            let button = button.clone(); button.set_sensitive(false); parent.set_response_enabled("apply",false);
-            adw::glib::spawn_future_local(async move {
-                let filter = gtk::FileFilter::new(); filter.set_name(Some("Logo · PNG, JPEG, SVG, single-page PDF"));
-                for suffix in ["png","jpg","jpeg","svg","pdf"] { filter.add_suffix(suffix); }
-                let filters = gio::ListStore::new::<gtk::FileFilter>(); filters.append(&filter);
-                let picker = gtk::FileDialog::builder().title("Choose shared logo").modal(true).filters(&filters).build();
-                match picker.open_future(Some(&window)).await {
-                    Ok(file) => {
-                        let result = match file.path() {
-                            Some(path) => gio::spawn_blocking(move || {
-                                let asset = lectern::figures::asset_for_path(&path,directory.as_deref())?;
-                                lectern::figures::load(&path,asset.media_type)?;
-                                Ok::<_,String>(asset)
-                            }).await.unwrap_or_else(|_| Err("Logo loading stopped.".into())),
-                            None => Err("Choose a local logo file.".into()),
-                        };
-                        match result {
-                            Ok(asset) => { *id.borrow_mut() = Some(asset.id.clone()); *data.borrow_mut() = Some(asset); label.set_label("New shared logo selected"); }
-                            Err(error) => label.set_label(&error),
-                        }
-                    }
-                    Err(error) if error.matches(gtk::DialogError::Dismissed) || error.matches(gtk::DialogError::Cancelled) => (),
-                    Err(error) => label.set_label(&error.to_string()),
-                }
-                button.set_sensitive(true); parent.set_response_enabled("apply",true);
-            });
-        });
+        let date=entry(&fields,"Presentation date",&deck.template.date);date.set_widget_name("template-date");
+        let (logo,logo_id)=branding_image(&fields,window,&dialog,deck,&deck.template.logo_asset_id,directory.clone(),"logo");
+        let help=gtk::Label::new(Some("Presentation background · fills every slide; images are cropped to fit. Saved with this presentation, separately from reusable designs."));help.set_wrap(true);help.set_xalign(0.0);fields.append(&help);
+        let (background,background_id)=branding_image(&fields,window,&dialog,deck,&deck.template.background_asset_id,directory.clone(),"background");
         if dialog.choose_future(Some(window)).await != "apply" { return None; }
         let mut value = deck.template.clone(); value.id = draft.selected(false);
-        value.institution = institution.text().into(); value.department = department.text().into(); value.logo_asset_id = logo_id.borrow().clone();
-        finish_design(window,deck,draft.definitions(deck,&value.id,false).map(|(designs,added)|(Operation::SetCustomization {designs,theme_id:deck.theme_id.clone(),template:value,logo:logo.borrow().clone()},added))).await
+        value.institution = institution.text().into(); value.department = department.text().into(); value.date=date.text().into(); value.logo_asset_id = logo_id.borrow().clone();value.background_asset_id=background_id.borrow().clone();
+        finish_design(window,deck,draft.definitions(deck,&value.id,false).map(|(designs,added)|(Operation::SetCustomization {designs,theme_id:deck.theme_id.clone(),template:value,logo:logo.borrow().clone(),background:background.borrow().clone()},added))).await
     } else if kind == 3 {
         let draft=design_selector(&fields,window,&dialog,deck,true,library,warning,directory.clone());
         if dialog.choose_future(Some(window)).await != "apply" {return None;}

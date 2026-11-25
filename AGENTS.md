@@ -4,6 +4,22 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 
 ## Current authorization
 
+- Latest UI steering: shared graphical nine-point reference selector; contrasting
+  RIGHT inspector extends through its header to the top; neutral raised Save at
+  left of inspector header. Color chooser retains normal width, only modest
+  extra height, no added header swatch. This supersedes intermediate UI choices
+  in SPEC61 while retaining all pending fixes, Title/fixed Date, and test/push/
+  stop boundaries. No installation/publication or new dependencies/integrations.
+
+- Latest 1.6 user refinements: destructive inline Delete; preview padding; guarded
+  unchanged-name updates for custom themes/templates (bundled/renamed copy);
+  remove layout/default fields; larger app-owned color chooser with live sample.
+  New steering: fix drag trails, use a resizable contrasting RIGHT inspector and
+  LEFT preview, match main snapping/reference/Alt bypass. Title and fixed Date
+  explicitly approved (user confirmed Data meant Date); nine optional components.
+  SPEC61. Validate/document/normal commit/push, then testing. No publication,
+  install, new dependency/download/integration/sandbox change or later work.
+
 - User 1.6 testing refinements: use Save, friendly selector names, remove the
   redundant palette legend; focus-only numeric wheel and blank-click blur;
   faithful template copies preserving alignment/typography/classic roadmap;
@@ -265,3 +281,11 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 - For later milestones, Rust owns the validated deck state; rendering does not.
 - Keep themes, templates, and slide content separate. Shared branding and the
   section roadmap must remain derived shared components.
+
+## Latest 1.6 addition
+
+User approved presentation-specific background images in Template & branding
+alongside logo, with existing validated static asset/ZIP/export behavior, plus
+one-slide-unit unmodified arrow nudging for focused template components matching
+the main editor. See SPEC62. Retain all current refinements; implement, validate,
+document, normal commit/push then stop for testing. No install or publication.

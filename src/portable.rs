@@ -47,7 +47,7 @@ impl Files {
 }
 pub fn used_ids(deck:&Deck)->BTreeSet<String>{
     deck.slides.iter().flat_map(|s|&s.elements).flat_map(|e|e.content.asset_ids()).map(str::to_owned)
-        .chain(deck.template.logo_asset_id.iter().cloned()).collect()
+        .chain(deck.template.logo_asset_id.iter().cloned()).chain(deck.template.background_asset_id.iter().cloned()).collect()
 }
 fn read(asset:&LinkedAsset,directory:Option<&Path>,remaining:usize)->Result<Vec<u8>,String>{
     let path=crate::figures::resolve(asset,directory)?;
@@ -87,7 +87,7 @@ pub fn archive(deck:&Deck,directory:Option<&Path>)->Result<Vec<u8>,String>{
     }
     frozen.validate()?;let mut json=serde_json::to_vec_pretty(&frozen).map_err(|e|e.to_string())?;json.push(b'\n');
     if json.len()>crate::project::MAX_DECK_BYTES{return Err("Packaged deck exceeds 8 MiB.".into());}
-    let mut entries=vec![("deck.json".to_string(),json),("README.txt".to_string(),b"Lectern editable project\nExtract into a folder named for your presentation, then open that folder in Lectern 1.5 or newer.\nIncludes presenter notes. Font families are saved; install matching fonts separately if needed.\nHTML objects retain their existing offline isolation and require explicit interaction.\n".to_vec())];
+    let mut entries=vec![("deck.json".to_string(),json),("README.txt".to_string(),b"Lectern editable project\nExtract into a folder named for your presentation, then open that folder in Lectern 1.6.\nIncludes presenter notes. Font families are saved; install matching fonts separately if needed.\nHTML objects retain their existing offline isolation and require explicit interaction.\n".to_vec())];
     entries.extend(files.entries);
     zip(entries)
 }

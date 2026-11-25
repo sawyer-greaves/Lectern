@@ -29,7 +29,7 @@ Undo/Redo changes the project selection/definitions, not the personal library.
 Identical IDs/definitions reuse an entry. Differing definitions with the same ID
 are refused with a new-ID remedy. A project/library conflict retains the project's
 saved appearance and warns; neither definition is silently replaced. Give the
-revised imported file a new ID to keep both. Selectors show names and IDs.
+revised imported file a new ID to keep both. Selectors show friendly names, with small numeric suffixes for duplicates.
 
 The library uses bounded validated JSON, an advisory lock and atomic replacement.
 Concurrent app writers merge under that lock. Invalid/corrupt/future-version or
@@ -37,7 +37,9 @@ linked library files are not overwritten. Read/write/conflict errors prevent
 custom settings Apply, retaining the current deck. Correct the issue and retry;
 keep the error/file if diagnosis is needed. Built-in selection needs no library
 write. Personal-library deletion is separately confirmed and preserves embedded deck
-definitions. Native editors create custom revisions instead of mutating originals.
+definitions. Native editors update a custom design when its name is unchanged. Renaming or
+editing a bundled default creates a custom copy. Reviewed updates use guarded
+atomic replacement; other presentations retain their embedded definitions.
 
 ## Theme defaults and object overrides
 

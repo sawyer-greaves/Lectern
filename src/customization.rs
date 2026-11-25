@@ -100,7 +100,7 @@ impl Layout { pub fn validate(&self)->Result<(),String>{
     rect(self.content_area)?;
     if self.version==2 {check(self.placements.is_some(),"Visual templates require placements.")?;}
     if let Some(parts)=&self.placements {
-        check(self.version==2 && parts.len()<=7,"Use version 2 and at most seven components.")?;
+        check(self.version==2 && parts.len()<=9,"Use version 2 and at most nine components.")?;
         let mut kinds=std::collections::HashSet::new();
         for part in parts {check(kinds.insert(part.kind),"Each built-in component can appear once.")?;rect(part.rect)?;font(part.font_size)?;check(ROLES.contains(&part.color_role.as_str())||crate::model::valid_color(&part.color_role),"Invalid component foreground color.")?;check(part.background.as_ref().is_none_or(|p|valid_paint(p)),"Invalid component surface color.")?;check((100..=1000).contains(&part.font_weight) && part.letter_spacing.is_finite() && (0.0..=20.0).contains(&part.letter_spacing),"Invalid component typography.")?;}
     }
@@ -212,10 +212,10 @@ pub fn bundled_designs() -> Designs {
 /// Fixed semantic library; no expressions, arbitrary HTML or custom components.
 #[derive(Clone,Copy,Debug,PartialEq,Eq,Hash,Serialize,Deserialize)]
 #[serde(rename_all="snake_case")]
-pub enum ComponentKind {Logo,Institution,Department,Roadmap,Section,SlideNumber,Divider}
+pub enum ComponentKind {Logo,Institution,Department,Roadmap,Section,SlideNumber,Divider,Title,Date}
 impl ComponentKind {
-    pub const ALL:[Self;7]=[Self::Logo,Self::Institution,Self::Department,Self::Roadmap,Self::Section,Self::SlideNumber,Self::Divider];
-    pub fn label(self)->&'static str {match self {Self::Logo=>"Logo",Self::Institution=>"Institution",Self::Department=>"Department",Self::Roadmap=>"Roadmap",Self::Section=>"Section indicator",Self::SlideNumber=>"Slide number",Self::Divider=>"Divider"}}
+    pub const ALL:[Self;9]=[Self::Logo,Self::Institution,Self::Department,Self::Roadmap,Self::Section,Self::SlideNumber,Self::Divider,Self::Title,Self::Date];
+    pub fn label(self)->&'static str {match self {Self::Logo=>"Logo",Self::Institution=>"Institution",Self::Department=>"Department",Self::Roadmap=>"Roadmap",Self::Section=>"Section indicator",Self::SlideNumber=>"Slide number",Self::Divider=>"Divider",Self::Title=>"Presentation title",Self::Date=>"Date"}}
 }
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -237,3 +237,29 @@ pub fn display_names(names:Vec<String>)->Vec<String>{
 }
 
 pub fn component_color<'a>(deck:&'a Deck,value:&'a str)->&'a str{if crate::model::valid_color(value){value}else{color(deck,value)}}
+
+
+impl Imported {
+ pub fn id(&self)->&str {match self{Self::Palette(p)=>&p.id,Self::Template(t)=>&t.id}}
+ pub fn name(&self)->&str {match self{Self::Palette(p)=>&p.name,Self::Template(t)=>&t.name}}
+ pub fn is_bundled(&self)->bool {let bundled=bundled_designs();match self{Self::Palette(p)=>bundled.palettes.contains(p),Self::Template(t)=>bundled.templates.contains(t)}}
+}
+/// An explicitly reviewed replacement, kept separate from conflict-refusing imports.
+#[derive(Clone,Debug,PartialEq)]
+pub struct DesignChange {pub expected:Option<Imported>,pub value:Imported}
+impl DesignChange {
+ pub fn new(value:Imported)->Self{Self{expected:None,value}}
+ pub fn apply(&self,designs:&mut Designs)->Result<(),String>{
+  let Some(before)=&self.expected else{return designs.import(self.value.clone()).map(|_|());};
+  check(before.id()==self.value.id() && matches!((before,&self.value),(Imported::Palette(_),Imported::Palette(_))|(Imported::Template(_),Imported::Template(_))),"An edit must retain its design ID and kind.")?;
+  check(!before.is_bundled(),"Bundled designs must be saved as custom copies.")?;
+  let mut next=designs.clone();
+  let existing=next.palettes.iter().find(|v|v.id==before.id()).cloned().map(Imported::Palette).or_else(||next.templates.iter().find(|v|v.id==before.id()).cloned().map(Imported::Template));
+  if let Some(old)=existing {check(old==*before||old==self.value,"The saved design differs from the version you edited. Reopen before retrying, or rename your edit to keep both. The saved definition was retained.")?;}
+  match &self.value {
+   Imported::Palette(p)=>if let Some(old)=next.palettes.iter_mut().find(|v|v.id==p.id){*old=p.clone();}else{next.palettes.push(p.clone());},
+   Imported::Template(t)=>if let Some(old)=next.templates.iter_mut().find(|v|v.id==t.id){*old=t.clone();}else{next.templates.push(t.clone());},
+  }
+  next.validate()?;*designs=next;Ok(())
+ }
+}

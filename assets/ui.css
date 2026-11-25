@@ -37,3 +37,7 @@ row:selected .slide-thumbnail { outline: 2px solid @accent_bg_color; outline-off
 .reference-point { min-width:14px; min-height:14px; padding:0; border-radius:50%; border:1px solid alpha(@window_fg_color,.7); background:@view_bg_color; box-shadow:none; }
 .reference-point:checked { background:@accent_bg_color; border-color:@accent_bg_color; }
 .reference-point:focus-visible { outline:2px solid @accent_bg_color; outline-offset:2px; }
+
+.design-paned.horizontal > separator { min-width:1px; padding:0; border:none; background:@sidebar_border_color; }
+
+.design-editor headerbar, .design-editor toolbarview > .top-bar { background:transparent; box-shadow:none; border:none; }

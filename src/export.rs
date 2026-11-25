@@ -23,6 +23,7 @@ impl Snapshot {
         deck.validate()?;let mut used=BTreeSet::new();
         for object in deck.slides.iter().flat_map(|slide|&slide.elements){for id in object.content.asset_ids(){used.insert(id);}}
         if let Some(id)=&deck.template.logo_asset_id {if deck.template.id=="academic" || crate::customization::layout(deck).is_some_and(|t|t.shared_components.header.visible){used.insert(id);}}
+        if let Some(id)=&deck.template.background_asset_id {used.insert(id);}
         let mut views=Views::new();let mut images=BTreeMap::new();let mut media=BTreeMap::new();let mut total=0;let mut encoded=0;let mut html_figures=BTreeMap::new();
         for id in used {
             let asset=deck.assets.iter().find(|asset|asset.id==id).ok_or("Export asset is missing.")?;

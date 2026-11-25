@@ -1,123 +1,132 @@
 # Visual design authoring (1.6)
 
-Open **Defaults → Theme** or **Template**. Select a design and use **Edit** to
-base a custom revision on it, or **New** for a fresh theme or blank template.
-Built-in definitions stay available. Give the draft a name, edit, then **Save**
-to return to the selector. **Apply** uses the revision in this presentation
-and remembers it in your personal library. Applying is one document undo step.
-Canceling either editor or the parent discards draft work and draft imports.
+Open **Defaults → Theme** or **Template**. Select a design and choose **Edit**, or
+**New** for a fresh theme/blank template. **Save** returns to the selector;
+**Apply** uses/remembers the changes as one document undo step. Cancel either
+level to discard drafts. Friendly names are shown, with short numeric suffixes
+only for duplicates. **Delete** shares the action row, uses destructive styling,
+and is disabled for bundled designs.
 
-Selectors show friendly names, with small numeric suffixes for duplicate names.
-Each edit gets a fresh internal ID. Existing decks retain their embedded version;
-a library edit never silently changes another presentation. This also permits
-keeping several variations of a bundled theme/layout. Select a previous revision
-to edit it again. JSON import and **Export** use the same validated design format.
-Exporting bundled designs produces an editable custom definition. No external
-source file is modified. Project Save and portable ZIP include embedded designs.
+Editing a custom theme/template preserves its name. Leave it unchanged to update
+that design; rename it to make a separate copy. Editing a bundled design always
+makes a custom copy. Other presentations retain their embedded definitions.
+The personal library checks the definition you reviewed before replacing it;
+a conflicting edit retains the saved version and reports an error. Reopen or
+rename your edit to keep both. Ordinary imports still reject conflicting IDs.
+JSON export/import and project/ZIP embedding preserve validated definitions.
 
-**Delete from library** is an immediate, separately confirmed library action. It
-preserves designs embedded in open/saved presentations and does not enter their
-undo history. Cancel in the parent does not reverse a confirmed library deletion.
-Applying an embedded design again remembers it again. Bundled designs cannot be
-deleted. A concurrently changed library definition is retained with an error;
-reopen the selector before retrying. Unselected deleted personal entries disappear
-from the choices; an embedded entry remains usable in its presentation.
+**Delete** is an immediate, separately confirmed library action. It preserves
+open/saved presentations and does not enter document history. Parent Cancel does
+not reverse a confirmed deletion. Applying an embedded copy remembers it again.
+Undo/Redo affects the presentation; it does not roll back the personal library.
 
-## Theme editor
+## Editor layout and colors
 
-Edit the twelve named color swatches, with fixed six-digit hex values. Each
-Title, Heading, Body and Caption style has a font, size and named color role.
-**Use presentation default font** stores explicit font inheritance; disabling it
-chooses a family. Fonts must already be available locally. The representative
-slide uses the current template, branding and theme defaults, with sample rich
-text, code, tasks and mathematics. All named swatches remain in the left panel. Fixed
-object overrides stay fixed when you apply the theme; geometry stays unchanged.
+The preview is on the left and the contrasting inspector is on the right,
+matching the main editor without thumbnails. Drag the divider to resize them. The inspector surface continues through its
+header, with a neutral raised **Save** on the header's left.
+The preview uses the same horizontal ruler/paper spacing as the main stage;
+it still fits the complete slide when vertical space is limited.
 
-## Template editor
+Theme controls expose twelve named swatches and Title/Heading/Body/Caption font,
+size and color-role defaults. **Use presentation default font** stores explicit
+inheritance. Preview uses the current template, branding and representative rich
+text/code/tasks/math. Fixed object overrides and geometry stay fixed on Apply.
 
-The canvas uses the current presentation theme. Choose an item in **Component
-library** and toggle **Include this component**. The seven optional components
-are Logo, Institution, Department, Roadmap, Section indicator, Slide number and
-Divider. Each can appear once. Leaving every component out is valid. There is
-no custom component or scripting system.
+Native color choosers retain GTK's normal width and have only a little more
+height so the custom color editor fits without scrolling. There is no extra
+header swatch. Cancel preserves the previous value. No display setting or
+permission change is involved.
 
-Click/drag a component to select and move it. Drag its lower-right handle to
-resize it. X/Y/Width/Height provide precise fractional coordinates (0 to 1).
-Select a component to see its applicable position, dimensions, justification,
-vertical alignment, font size and color controls. Foreground and optional
-**Background surface** colors accept explicit named roles or fixed hex. Logo font
-controls are hidden; clicking blank canvas space clears component selection.
-The logo preserves its image aspect;
-roadmap, branding, section and slide numbers remain derived from the deck.
-The logo comes from the presentation's applied branding settings; a missing source is shown
-as unavailable. Sample institution/department/sections fill otherwise empty
-preview fields without changing the real presentation.
+Numeric fields respond to the wheel only while focused. Otherwise the form
+scrolls. Click blank body/header space to clear field focus.
 
-The dashed outline identifies the content area. Edit its bounds and initial
-text/equation dimensions, font sizes/roles and media maximum dimensions in the
-collapsed **Layout and new-object defaults** section. These defaults apply to
-newly created objects. Applying
-a template never moves or resizes existing authored objects. Keep decorations
-clear of your content; overlapping components are allowed. Invalid colors,
-names, bounds and defaults disable Save and explain the problem.
+## Template components
 
-Numeric fields respond to the mouse wheel only while focused. Otherwise scrolling
-passes through to the form. Click blank space to clear numeric focus.
+Choose a component and toggle **Include this component**. The nine fixed kinds
+are Logo, Institution, Department, Roadmap, Section indicator, Slide number,
+Divider, Presentation title and Date. Each is optional and appears at most once;
+all-off is valid. Presentation title uses the deck's name. **Presentation date**
+in the parent branding settings supplies Date as fixed text, not a live clock.
+Empty branding/date fields get representative preview text only.
 
-## JSON and limits
+Properties follow the selection: position/dimensions, applicable justification,
+vertical alignment, font size, foreground and optional **Background surface**.
+Colors can be named roles or fixed hex. Inapplicable fields are hidden. Click a
+component to select it, drag to move, or use its lower-right resize handle.
+Blank canvas clears selection. Shared components stay derived; template edits
+never silently move/resize existing authored slide objects.
 
-Theme version 2 remains the twelve-color/four-text-style contract. Visual
-layout version 2 adds `placements`, an array of up to seven typed components:
-`logo`, `institution`, `department`, `roadmap`, `section`, `slide_number`, `divider`.
-Each has `kind`, `rect`, `font_size`, `color_role` (named role or fixed hex),
-`align`, `vertical_align`, optional `background` (explicit role paint or fixed
-hex), and retained `font_weight`/`letter_spacing`. Empty placements is valid.
-`academic_edge` retains the Academic source decoration while components are in use.
-The existing fixed layout bindings, reference size and new-object defaults are
-retained. The editor converts a version-1 layout to independent placements when
-making a copy. JSON export is importable without the personal library. No 1.x
-migration guarantee is made.
+The graphical rectangle-and-nine-points **Position reference** control is shared
+with the main inspector. It chooses which point X/Y describe and snapping aligns.
+Changing it does not move the component. **Snap to objects and slide** defaults
+on. Dragging snaps the chosen point to paper edges/center or other component
+edges/centers within six screen pixels; hold Alt to bypass. Numeric edits and
+resizes stay exact. Selection/snap guides share the stage rendering surface and
+replace complete frames to avoid retained native overlay trails.
 
-All existing limits still apply: 64 KiB design JSON, 32 themes and 32 templates
-per project/library, bounded local regular files, known fields/roles, finite
-on-slide rectangles, 4–512 font sizes and defaults fitting the content area.
-No HTML/CSS/JS, arbitrary bindings, font files, downloads or execution are added.
-Copies of grouped templates use the actual rendered geometry and retain typography,
-alignment and classic roadmap borders/active backgrounds. Draft handles and
-content outlines are never exported.
+The removed Layout and new-object defaults form is no longer shown. Existing
+validated content/default settings remain in the model. Derived source copies
+retain actual typography/geometry and classic roadmap borders/active backgrounds.
+Overlaps are allowed: arrange components to suit the slide content. An unavailable
+logo remains a reported missing source. Preview aids never appear in exports.
+
+## Data and limits
+
+Theme version 2 uses twelve roles/four text styles. Template version 2 supports
+up to nine typed placements: `logo`, `institution`, `department`, `roadmap`,
+`section`, `slide_number`, `divider`, `title`, `date`. A placement has geometry,
+font size/weight/tracking, foreground, alignment and optional background paint.
+Legacy grouped templates are measured through the trusted offline renderer when
+copied. Empty placements is valid. All 1.x compatibility remains optional.
+
+Existing limits apply: 64 KiB JSON, 32 themes/templates each per project/library,
+known fields/roles, finite on-slide rectangles, 4–512 font sizes, bounded branding
+(including a 512-byte date), and defaults fitting content area. No arbitrary
+components, code, URLs, expressions, downloaded fonts or new dependencies.
 
 ## Testing before acceptance
 
-Use disposable decks and existing local assets. Expected results:
+Use disposable decks and local sources. Check:
 
-1. Create a theme, change swatches/fonts/inheritance, Save/Apply. Reopen it,
-   edit a new revision, Cancel each level, then Apply. Check text overrides,
-   exact Undo/Redo, thumbnails and Save/reopen. Repeat from a bundled default.
-2. Create a template and include all seven components. Drag/resize each at
-   different window sizes; verify pointer alignment and numeric placement.
-   Change font/roles/content area/new-object sizes. Compare preview with the
-   applied deck, including your real logo, long branding and section names.
-3. Remove every component and Apply: all decorations disappear, existing
-   objects remain in place. Add new text/equation/media: only new objects use
-   template defaults. Undo/Redo restores exact layout choices.
-4. Export/import each custom JSON, restart and select it in New. Delete a
-   library entry: saved/open projects still display it; a new project no longer
-   offers it. Apply the embedded copy to remember it again. Built-ins remain.
-5. Save/reopen a portable project and export HTML/PDF. Compare fonts, colors,
-   component placement and derived slide numbers/roadmap. Private notes and
-   draft handles must be absent. Repeat in native light/dark appearance.
+1. Edit custom themes/templates with an unchanged name: one picker entry updates.
+   Rename another edit or start from a bundled default: a new entry appears.
+   Test Cancel at both levels, exact Undo/Redo, restart, Save/reopen and stale
+   conflicting definitions without losing saved data.
+2. Resize the right inspector in light/dark and smaller/larger windows. Scroll
+   over unfocused numeric fields, focus one and wheel, then click blank space.
+   Color choosers should stay compact, with the full custom editor visible
+   without scrolling and no added header swatch. Cancel a color choice.
+3. Copy Academic and Adwaita: compare branding alignment/fonts/roadmap. Select,
+   drag and resize components repeatedly; inspect for trails. Try snapping to
+   paper and other components, different references, on/off and Alt bypass.
+4. Add/remove all nine components, including derived title and a fixed date.
+   All-off stays valid; applying preserves authored objects. Test surfaces,
+   colors and alignment, project/ZIP portability and HTML/PDF exports, with no
+   private notes or preview handles in output.
 
-The opt-in native diagnostic uses only `.cache` fixtures and the existing
-isolated diagnostic library:
+The approved diagnostic uses generated/muted fixtures and fresh isolated .cache
+libraries, never the user's personal library:
 
 ```bash
 GDK_BACKEND=x11 G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 \
   LECTERN_VERIFY_APPEARANCE=light LECTERN_VERIFY_1_6=1 ./target/debug/lectern
 ```
 
-Repeat with `dark`. Expect `1.6 DESIGN CHECK PASSED` and exit zero. It drives
-native callbacks and restricted app-only wheel/click input, checking source-copy
-geometry and roadmap styling, contextual surfaces, colors, Cancel, history,
-remembering, reopen and HTML/PDF output; real chooser/pointer/manual acceptance
-remains separate. See NOTES.md for observed results. No install or publication
-is part of 1.6 development acceptance.
+Repeat dark. Expect `1.6 DESIGN CHECK PASSED` and exit zero. It exercises native
+callbacks, copy fidelity, history, persistence and
+exports. Physical wheel/blank-click input is opt-in with LECTERN_VERIFY_INPUT=1;
+the default checks controller setup and focus-clearing callbacks. Actual
+hardware/recipient/manual picker acceptance remains separate;
+see NOTES.md for observed results. No install/publication is part of this pass.
+
+Template & branding also provides a **presentation-specific background image**.
+Choose/relink a local PNG, JPEG, SVG or single-page PDF, or Remove background.
+It fills every slide (including Blank), cropping to fit, beneath objects and
+components. Apply is undoable. It belongs to the presentation; reusable theme
+and template files do not contain it. Linked images use existing asset rules;
+use project copies or a portable ZIP to carry originals. HTML/PDF embed them.
+
+Click a template component to focus the preview, then use unmodified arrow keys
+to move it one slide unit per press. Nudging bypasses snapping and stops at the
+slide edge. Arrow keys in text/numeric fields keep their normal editing behavior.

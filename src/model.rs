@@ -41,7 +41,9 @@ pub struct Template {
     pub id: String,
     pub institution: String,
     pub department: String,
+    #[serde(default)] pub date:String,
     pub logo_asset_id: Option<String>,
+    #[serde(default)] pub background_asset_id: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -185,12 +187,12 @@ pub enum Operation {
     SetAppearances { slide_id: String, order: Vec<RevealStep> },
     SetInteractiveSources {slide_id:String,element_id:String,asset:LinkedAsset,poster:LinkedAsset},
     SetSlideNotes {slide_id:String,notes:String},
-    SetCustomization { designs: crate::customization::Designs, theme_id: String, template: Template, logo: Option<LinkedAsset> },
+    SetCustomization { designs: crate::customization::Designs, theme_id: String, template: Template, logo: Option<LinkedAsset>, background: Option<LinkedAsset> },
     SetDesigns { designs: crate::customization::Designs, theme_id: String, template_id: String },
     DeleteSlide { slide_id: String },
     DuplicateSlide { slide_id: String },
     SetAlignment { slide_id: String, element_id: String, align: Alignment },
-    SetTemplate { template: Template, logo: Option<LinkedAsset> },
+    SetTemplate { template: Template, logo: Option<LinkedAsset>, background: Option<LinkedAsset> },
     SetSections { sections: Vec<Section> },
     AssignSection { slide_id: String, section_id: Option<String> },
     AddFigure { slide_id: String, element: Element, asset: LinkedAsset },
@@ -264,7 +266,7 @@ impl Deck {
     pub fn blank() -> Self {
         Self { schema_version: SCHEMA_VERSION, id: new_id(), title: "Untitled presentation".into(), default_font: default_font(), default_code_font:default_code_font(),
             dimensions: Dimensions { width: 1280, height: 720 }, designs: Default::default(), theme_id: "lectern-default".into(),
-            template: Template { id: "blank".into(), institution: String::new(), department: String::new(), logo_asset_id: None },
+            template: Template { id: "blank".into(), institution: String::new(), department: String::new(), date:String::new(), logo_asset_id: None, background_asset_id:None },
             sections: Vec::new(), assets: Vec::new(), math_macros: BTreeMap::new(),
             slides: vec![Slide { appearances:Vec::new(), notes:String::new(),id: new_id(), title: "Blank slide".into(), section_id: None, elements: Vec::new() }] }
     }
@@ -287,6 +289,7 @@ impl Deck {
         }
         text(&self.template.institution, 512, "Institution")?;
         text(&self.template.department, 512, "Department")?;
+        text(&self.template.date,512,"Presentation date")?;
         if self.slides.is_empty() || self.slides.len() > MAX_SLIDES {
             return Err(format!("A presentation must contain between 1 and {MAX_SLIDES} slides."));
         }
@@ -310,6 +313,10 @@ impl Deck {
             if !valid { return Err(format!("Asset {} has an invalid path.", asset.id)); }
         }
         let asset_exists = |id: &str| self.assets.iter().any(|asset| asset.id == id);
+        if let Some(id)=&self.template.background_asset_id {
+            if !asset_exists(id) {return Err("The presentation background asset is missing.".into());}
+            if self.assets.iter().any(|a| &a.id==id && !a.media_type.is_static()) {return Err("Presentation backgrounds must be static figures.".into());}
+        }
         if self.template.logo_asset_id.as_deref().is_some_and(|id| !asset_exists(id)) {
             return Err("The template references an unknown logo asset.".into());
         }
@@ -390,7 +397,7 @@ impl Deck {
             }
             Operation::SetInteractiveSources{slide_id,element_id,asset,poster}=>{let element=candidate.slides.iter_mut().find(|s|s.id==slide_id).and_then(|s|s.elements.iter_mut().find(|e|e.id==element_id)).ok_or("The interactive figure no longer exists.")?;if !matches!(element.content,Content::InteractiveHtml{..}){return Err("Select an interactive HTML object.".into());}element.content=Content::InteractiveHtml{asset_id:asset.id.clone(),poster_asset_id:poster.id.clone()};candidate.assets.extend([asset,poster]);},
             Operation::SetSlideNotes{slide_id,notes}=>{candidate.slides.iter_mut().find(|s|s.id==slide_id).ok_or("The slide no longer exists.")?.notes=notes;},
-            Operation::SetCustomization {designs,theme_id,template,logo} => {candidate.designs=designs;candidate.theme_id=theme_id;candidate.apply(Operation::SetTemplate{template,logo})?;}
+            Operation::SetCustomization {designs,theme_id,template,logo,background} => {candidate.designs=designs;candidate.theme_id=theme_id;candidate.apply(Operation::SetTemplate{template,logo,background})?;}
             Operation::SetDesigns {designs,theme_id,template_id} => {candidate.designs=designs;candidate.theme_id=theme_id;candidate.template.id=template_id;}
             Operation::DeleteSlide { slide_id } => {
                 if candidate.slides.len() == 1 { return Err("Keep at least one slide in the presentation.".into()); }
@@ -416,14 +423,18 @@ impl Deck {
                     _ => return Err("Select text or an equation to align.".into()),
                 }
             }
-            Operation::SetTemplate { template, logo } => {
+            Operation::SetTemplate { template, logo, background } => {
                 if let Some(asset) = logo {
                     if template.logo_asset_id.as_ref() != Some(&asset.id) { return Err("Logo and template do not match.".into()); }
                     candidate.assets.push(asset);
                 }
-                let old = std::mem::replace(&mut candidate.template, template).logo_asset_id;
-                if let Some(old) = old {
-                    if candidate.template.logo_asset_id.as_ref() != Some(&old) && !candidate.slides.iter().flat_map(|slide| &slide.elements)
+                if let Some(asset) = background {
+                    if template.background_asset_id.as_ref()!=Some(&asset.id) {return Err("Background and template do not match.".into());}
+                    candidate.assets.push(asset);
+                }
+                let previous = std::mem::replace(&mut candidate.template, template);
+                for old in [previous.logo_asset_id,previous.background_asset_id].into_iter().flatten() {
+                    if candidate.template.logo_asset_id.as_ref() != Some(&old) && candidate.template.background_asset_id.as_ref()!=Some(&old) && !candidate.slides.iter().flat_map(|slide| &slide.elements)
                         .any(|element| element.content.asset_ids().contains(&old.as_str())) {
                         candidate.assets.retain(|asset| asset.id != old);
                     }
@@ -465,7 +476,7 @@ impl Deck {
                 let Content::Figure { asset_id } = &mut element.content else { return Err("Select a figure to relink.".into()); };
                 let old = std::mem::replace(asset_id,asset.id.clone());
                 candidate.assets.push(asset);
-                if candidate.template.logo_asset_id.as_ref() != Some(&old) && !candidate.slides.iter().flat_map(|slide| &slide.elements)
+                if candidate.template.logo_asset_id.as_ref() != Some(&old) && candidate.template.background_asset_id.as_ref()!=Some(&old) && !candidate.slides.iter().flat_map(|slide| &slide.elements)
                     .any(|element| element.content.asset_ids().contains(&old.as_str())) {
                     candidate.assets.retain(|asset| asset.id != old);
                 }

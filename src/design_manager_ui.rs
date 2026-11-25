@@ -75,12 +75,12 @@ pub(crate) fn management(
     deck: &Deck,
     palette: bool,
     data: Rc<RefCell<lectern::customization::Designs>>,
-    imports: Rc<RefCell<Vec<lectern::customization::Imported>>>,
+    imports: Rc<RefCell<Vec<lectern::customization::DesignChange>>>,
     choice: gtk::DropDown,
     status: gtk::Label,
     directory: Option<PathBuf>,
 ) {
-    use lectern::customization::Imported;
+    use lectern::customization::{DesignChange, Imported};
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     fields.append(&row);
     for (title, new) in [("New", true), ("Edit", false)] {
@@ -127,23 +127,25 @@ pub(crate) fn management(
                         }
                     }}
                 }
+                let original=if !new&&choice.selected()>=2 {let d=selected_design(&data.borrow(),&choice,palette);(!d.is_bundled()).then_some(d)}else{None};
                 if let Some(design)=crate::design_editor_ui::edit(&window,&preview,palette,directory).await {
                     // The selector catalog may exceed project limits because it combines
                     // embedded, personal and bundled sources. Validate the actual project.
+                    let change=DesignChange{expected:original.filter(|old|old.id()==design.id()),value:design.clone()};
                     let result=(|| {
                         let mut checked=embedded;
-                        for staged in imports.borrow().iter() {checked.import(staged.clone())?;}
-                        checked.import(design.clone())
+                        for staged in imports.borrow().iter() {staged.apply(&mut checked)?;}
+                        change.apply(&mut checked)?;Ok::<_,String>(design.id().to_string())
                     })();
                     match result {
-                        Ok((id,_))=>{
+                        Ok(id)=>{
                             match &design {
-                                Imported::Palette(p)=>data.borrow_mut().palettes.push(p.clone()),
-                                Imported::Template(t)=>data.borrow_mut().templates.push(t.clone()),
+                                Imported::Palette(p)=>{let mut all=data.borrow_mut();if let Some(old)=all.palettes.iter_mut().find(|v|v.id==p.id){*old=p.clone();}else{all.palettes.push(p.clone());}},
+                                Imported::Template(t)=>{let mut all=data.borrow_mut();if let Some(old)=all.templates.iter_mut().find(|v|v.id==t.id){*old=t.clone();}else{all.templates.push(t.clone());}},
                             }
-                            imports.borrow_mut().push(design);
+                            imports.borrow_mut().push(change);
                             refresh_choices(&choice,&data.borrow(),palette,&id);
-                            status.set_label("Custom revision ready. Apply uses it and saves it to your library; Cancel discards it.");
+                            status.set_label("Design ready. Apply saves it to this presentation and your library; Cancel discards it.");
                         }
                         Err(e)=>status.set_label(&e),
                     }
@@ -198,8 +200,9 @@ pub(crate) fn management(
             }
         });
     });
-    let delete = gtk::Button::with_label("Delete from library");
-    fields.append(&delete);
+    let delete = gtk::Button::with_label("Delete");
+    row.append(&delete);
+    delete.add_css_class("destructive-action");
     delete.set_tooltip_text(Some("Removes only your personal library entry. Saved and open presentations keep their embedded definition. Bundled designs cannot be deleted."));
     let refresh: Rc<dyn Fn()> = {
         let (choice, data, delete) = (choice.downgrade(), data.clone(), delete.downgrade());
@@ -235,13 +238,15 @@ pub(crate) fn management(
             confirm.set_close_response("cancel");
             if confirm.choose_future(Some(&window)).await!="delete" {return;}
             let reviewed=design.clone();
-            let result=gio::spawn_blocking(move ||lectern::design_library::forget(&lectern::design_library::path(),design))
+            let expected=imports.borrow().iter().find(|d|d.value.id()==design.id()).and_then(|d|d.expected.clone()).unwrap_or(design);
+            let result=gio::spawn_blocking(move ||lectern::design_library::forget(&lectern::design_library::path(),expected))
                 .await.unwrap_or_else(|_|Err("Library deletion stopped".into()));
             match result {
                 Ok(())=>{
                     let id=match &reviewed {Imported::Palette(p)=>&p.id,Imported::Template(t)=>&t.id};
-                    imports.borrow_mut().retain(|d|d!=&reviewed);
+                    imports.borrow_mut().retain(|d|d.value.id()!=reviewed.id());
                     let retained=embedded.palettes.iter().any(|p|&p.id==id)||embedded.templates.iter().any(|t|&t.id==id);
+                    if retained {let mut all=data.borrow_mut();if let Some(original)=embedded.palettes.iter().find(|p|&p.id==id){if let Some(row)=all.palettes.iter_mut().find(|p|&p.id==id){*row=original.clone();}}if let Some(original)=embedded.templates.iter().find(|t|&t.id==id){if let Some(row)=all.templates.iter_mut().find(|t|&t.id==id){*row=original.clone();}}}
                     if !retained {
                         {let mut all=data.borrow_mut();all.palettes.retain(|p|&p.id!=id);all.templates.retain(|t|&t.id!=id);}
                         refresh_choices(&choice,&data.borrow(),palette,"");

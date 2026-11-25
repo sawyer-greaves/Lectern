@@ -57,6 +57,7 @@ impl Links {
     pub fn poll(self: &Rc<Self>, deck: &Deck, directory: Option<PathBuf>) {
         let mut used: BTreeSet<&str> = deck.slides.iter().flat_map(|slide| &slide.elements)
             .flat_map(|element| element.content.asset_ids()).collect();
+        if let Some(id)=deck.template.background_asset_id.as_deref() {used.insert(id);}
         if let Some(id) = deck.template.logo_asset_id.as_deref() { used.insert(id); }
         let assets: Vec<_> = deck.assets.iter().filter(|asset| used.contains(asset.id.as_str())).cloned().collect();
         *self.media_sources.borrow_mut()=assets.iter().filter(|asset|asset.media_type.is_video()).filter_map(|asset|figures::resolve(asset,directory.as_deref()).ok().map(|path|(asset.id.clone(),path))).collect();

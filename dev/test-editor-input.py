@@ -113,6 +113,41 @@ def focused():
         candidate = parent.value
     return False
 
+def activate_owned_window():
+    # Ask the WM to activate only the PID/title-verified target. Bare XSetInputFocus
+    # can be undone when a native transient chooser has just closed.
+    class Data(c.Union):
+        _fields_ = [("b", c.c_char * 20), ("s", c.c_short * 10), ("l", c.c_long * 5)]
+    class Message(c.Structure):
+        _fields_ = [("type", c.c_int), ("serial", c.c_ulong), ("send_event", c.c_int),
+                    ("display", Display), ("window", Window), ("message_type", Window),
+                    ("format", c.c_int), ("data", Data)]
+    class Event(c.Union):
+        _fields_ = [("message", Message), ("pad", c.c_long * 24)]
+    event = Event()
+    event.message.type = 33
+    event.message.display = display
+    event.message.window = window
+    event.message.message_type = x.XInternAtom(display, b"_NET_ACTIVE_WINDOW", 0)
+    event.message.format = 32
+    event.message.data.l[0] = 2
+    x.XSendEvent.argtypes = [Display, Window, c.c_int, c.c_long, c.c_void_p]
+    x.XSendEvent(display, root, 0, (1 << 19) | (1 << 20), c.byref(event))
+    x.XSync(display, 0)
+    time.sleep(0.15)
+
+def client_extents():
+    atom = x.XInternAtom(display, b"_GTK_FRAME_EXTENTS", 1)
+    actual, fmt, count, remaining, data = Window(), c.c_int(), c.c_ulong(), c.c_ulong(), c.POINTER(c.c_ubyte)()
+    result = [0, 0, 0, 0]
+    if atom:
+        status = x.XGetWindowProperty(display, window, atom, 0, 4, 0, 6, c.byref(actual), c.byref(fmt), c.byref(count), c.byref(remaining), c.byref(data))
+        if status == 0 and fmt.value == 32 and count.value == 4 and data:
+            result = list(c.cast(data, c.POINTER(c.c_ulong))[:4])
+        if data:
+            x.XFree(data)
+    return result
+
 def key(name, down):
     if down and not focused():
         raise SystemExit("Stopped: Lectern lost input focus")
@@ -129,9 +164,12 @@ try:
         attributes = Attributes()
         if not x.XGetWindowAttributes(display, window, c.byref(attributes)):
             raise SystemExit("Could not inspect Lectern window dimensions")
-        scale_x = attributes.width / int(sys.argv[5])
-        scale_y = attributes.height / int(sys.argv[6])
-        x.XTranslateCoordinates(display, window, root, round(int(sys.argv[3]) * scale_x), round(int(sys.argv[4]) * scale_y), c.byref(px), c.byref(py), c.byref(child))
+        left, right, top, bottom = client_extents() if action in ("click", "wheel") else [0, 0, 0, 0]
+        scale_x = (attributes.width-left-right) / int(sys.argv[5])
+        scale_y = (attributes.height-top-bottom) / int(sys.argv[6])
+        x.XTranslateCoordinates(display, window, root, left+round(int(sys.argv[3]) * scale_x), top+round(int(sys.argv[4]) * scale_y), c.byref(px), c.byref(py), c.byref(child))
+        if action in ("click", "wheel"):
+            activate_owned_window()
         x.XRaiseWindow(display, window)
         x.XSetInputFocus(display, window, 2, 0)
         x.XSync(display, 0)

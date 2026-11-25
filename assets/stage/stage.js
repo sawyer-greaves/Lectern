@@ -12,6 +12,7 @@ const fitSlide = () => {
   slide.style.left = `${left + width / 2}px`;
   slide.style.transform = `translate(-50%, -50%) scale(${scale})`;
   window.updateLayoutAids?.();
+  window.updateTemplateGuides?.();
 };
 window.setCanvasOptions=options=>{
   canvasOptions=options;
@@ -37,7 +38,7 @@ const renderSlide = async () => {
     if ([...document.fonts].some(font => font.family.startsWith('KaTeX_') && font.status === 'error')) {
       throw new Error('The bundled mathematics fonts did not load.');
     }
-    await Promise.all([...slide.querySelectorAll('img.linked-figure')].map(async image => {
+    await Promise.all([...slide.querySelectorAll('img.linked-figure, img.template-logo, img.slide-background, .template-component img')].map(async image => {
       try { await image.decode(); }
       catch (_) {
         const placeholder = document.createElement('div'); placeholder.className = 'figure-placeholder';
@@ -346,3 +347,20 @@ document.addEventListener('keydown', event => {
   }
   if (kind) { event.preventDefault(); send({kind}); }
 });
+
+// Template editor chrome shares WebKit's compositor with its live components.
+// Replace the complete SVG frame; no transparent native drawing layer can retain trails.
+let templatePreviewState=null,templateAids=null;
+window.templatePreview=state=>{templatePreviewState=state;window.updateTemplateGuides();};
+window.updateTemplateGuides=()=>{
+ if(!templatePreviewState)return;
+ if(!templateAids){templateAids=aidNode('svg',{class:'layout-aids template-guides','aria-hidden':'true'});document.body.append(templateAids);}
+ const state=templatePreviewState;
+ for(const p of state.parts){const e=[...slide.querySelectorAll('.template-component')].find(e=>e.dataset.component===p.name);if(e){for(const[k,v]of Object.entries(p.rect))e.style[({x:"left",y:"top"})[k]||k]=`${v*100}%`;}}
+ const paper=slide.getBoundingClientRect(),nodes=[];
+ const box=r=>({x:paper.left+r.x*paper.width,y:paper.top+r.y*paper.height,width:r.width*paper.width,height:r.height*paper.height});
+ nodes.push(aidNode('rect',{...box(state.area),fill:'none',stroke:'#888','stroke-width':1,'stroke-dasharray':'4 4'}));
+ for(const p of state.parts){const b=box(p.rect),active=p.name===state.selected;nodes.push(aidNode('rect',{...b,fill:'none',stroke:'var(--editor-accent,#3584e4)','stroke-width':active?2:1,opacity:active?1:.5}));if(active)nodes.push(aidNode('rect',{x:b.x+b.width-5,y:b.y+b.height-5,width:10,height:10,fill:'var(--editor-accent,#3584e4)'}));}
+ for(const[axis,value]of state.guides){const c=axis?paper.top+value*paper.height:paper.left+value*paper.width;const line=axis?{x1:paper.left,x2:paper.right,y1:c,y2:c}:{x1:c,x2:c,y1:paper.top,y2:paper.bottom};nodes.push(aidNode('line',{...line,stroke:'#fff','stroke-width':5}));nodes.push(aidNode('line',{...line,stroke:'var(--editor-snap,#e66100)','stroke-width':3,'stroke-dasharray':'6 4'}));}
+ templateAids.replaceChildren(...nodes);
+};

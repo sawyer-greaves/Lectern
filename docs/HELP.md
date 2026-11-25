@@ -320,8 +320,8 @@ Lectern data counts as prior use. Help can reopen the demo whenever you want.
 ## Visual themes and templates (1.6)
 
 Defaults → Theme / Template now provides New, Edit, Import, Export and Delete
-from library. Edit makes a named custom revision, including when based on a
-bundled default. Save returns to the selector; Apply uses/remembers it as
+from library. Edit updates a custom design when its name is unchanged; renaming or using a
+bundled default creates a custom copy. Save returns to the selector; Apply uses/remembers it as
 one document undo step. Cancel discards draft work. Each presentation retains
 its own embedded definitions. Confirmed library deletion is immediate, preserves
 open/saved decks and is independent of document Undo or parent Cancel. Applying
@@ -329,11 +329,11 @@ an embedded design remembers it again. Built-in designs stay available.
 
 Theme drafts expose twelve color swatches and the four named text styles, with
 explicit presentation-font inheritance. Preview uses the current template and
-sample rich text/code/tasks/math; named color swatches remain in the left panel. Template drafts
+sample rich text/code/tasks/math; named color swatches remain in the right inspector. Template drafts
 use the current theme and a fixed optional library: logo, institution, department,
-roadmap, section indicator, slide number and divider. Include components, drag
+roadmap, section indicator, slide number, divider, Presentation title and fixed Date. Include components, drag
 them, resize with the lower-right handle or edit fractional X/Y/Width/Height.
-Set font sizes/roles, content area and initial new-object sizes. An all-off
+Set component font sizes, roles, justification and optional surfaces. An all-off
 layout is valid. Existing authored objects never move/resize on template Apply.
 Preview-only outlines/handles never appear in presentation or HTML/PDF export.
 JSON export/import and project/ZIP embedding preserve the validated definitions;
@@ -343,6 +343,25 @@ no custom code, extra components, downloads or new font installation is involved
 Design selectors display friendly names; duplicate names get short number suffixes.
 Template properties follow the selected component, with justification, vertical
 alignment, foreground and optional background surface colors. Inapplicable fields
-are hidden. Content area and new-object defaults are under a collapsed section.
+are hidden. The old layout/new-object-defaults form is removed.
 Copies retain source typography/alignment and classic roadmap appearance. Numeric
 wheel editing requires focus; blank-space clicks clear it and restore scrolling.
+
+
+Design editors mirror the main view: preview left, contrasting resizable inspector
+right, without thumbnails. Position reference and snapping controls align components
+to paper/object edges and centers; Alt bypasses snapping. Title uses the presentation
+name, and Date uses the fixed Presentation date in branding settings. All nine kinds
+are optional. Native color choosers keep their normal width and modest extra height, with no
+added header swatch. Custom updates preserve other decks' embedded versions
+and reject conflicting library writes. See the design editor guide for acceptance.
+
+The design inspector surface extends through its own header. Save is a raised
+neutral button at the left of that header. The shared graphical nine-point
+selector matches the main editor and does not move objects when changed.
+
+In Template & branding, Choose / relink background sets an image for every slide,
+including Blank. It crops to fill behind content. Remove background clears it;
+Apply and Undo work normally. Backgrounds belong to this presentation, not the
+reusable theme/template. Portable ZIP and HTML/PDF include the image. In the
+visual template editor, click a component and use arrow keys for one-unit moves.

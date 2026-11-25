@@ -1318,3 +1318,75 @@ Implement, test, document and normal commit/push, then stop for testing. This is
 not a 1.6 release/tag/installation request. Preserve installed 1.3.0, published
 1.5.0/earlier releases, assets, offline/native/muted and unchanged sandbox limits.
 No additional dependencies/downloads, integrations, or later roadmap work.
+
+## 61. Further 1.6 testing refinements and approved components
+
+The user requested a destructive Delete action in the New/Edit/Export row, disabled
+for bundled designs; main-view horizontal preview padding; unchanged-name custom
+edits updating the existing design; removing Layout and new-object defaults from
+the template editor; and larger color pickers with the chosen color visible.
+Apply the edit rule consistently to custom themes/templates. Preserve their name
+on opening Edit. An unchanged name retains ID and replaces only the reviewed
+project/library definition; a changed name or bundled source creates a custom
+copy. Use explicit expected-before changes under the library lock: reject stale
+replacements, keep imports conflict-refusing, retain atomic writes and per-deck
+embedded independence. Cancel discards updates, document Undo restores the deck
+rather than the personal library. Remove the defaults UI, retaining stored defaults
+for current/future object behavior. No existing objects move or gain history from
+preview preferences. Preview padding reuses the existing stage geometry.
+
+Follow-up user testing added dragging trails, inspector color/resizing, snapping,
+and Title/Date. The user confirmed "Data" meant fixed Date. A further steering
+message explicitly puts the inspector on the RIGHT, preview on the LEFT, mirroring
+the main editing window without thumbnails. Use its sidebar color and GtkPaned
+resize behavior. Keep preview guides and component geometry in one rendering
+surface with complete frame replacement to avoid native/WebKit overlay trails;
+verify bounds/node stability and inspect captures without claiming universal GPU
+or physical-hardware acceptance. Component snapping defaults on, has a control,
+uses the same paper/object edge/center targets, six-screen-pixel tolerance and
+chosen nine-point reference behavior as the main editor; Alt-drag bypasses it.
+Changing these preferences/reference does not change geometry or document history.
+
+Approve exactly two additional fixed component kinds: Presentation title derives
+from deck.title; Date derives from a bounded, user-entered presentation date in
+branding settings. It is fixed text, not a clock or automatic date. Both are
+optional, theme-aware, portable and derived in native/HTML/PDF. Expand the fixed
+library to nine kinds, still at most one of each and all-off valid. No further
+component kinds approved. All 1.x compatibility remains optional.
+
+Color picker changes cover every use of the shared native control. Retain
+GTK's normal chooser width and add modest monitor-bounded height so the custom
+editor fits without scrolling. The user explicitly rejected the large popup and
+extra header swatch; remove that swatch. Preserve selection/Cancel. Only process-
+local native choosers are affected; no display settings or other applications.
+
+Implement/test/document/normal commit/push, then stop for testing. No release,
+tag, install, dependency/download, sandbox/integration expansion or 1.7 work.
+Preserve installed 1.3.0, published 1.5.0/earlier releases and exact source assets.
+
+
+Latest 1.6 steering also requires the same shared graphical rectangle/nine-point
+reference control as the main inspector (not a dropdown), and pane surfaces that
+extend through separate headers to the popup top edge. Save belongs at the left
+of the right inspector header, uses the main Save's raised neutral styling, and
+must not use suggested-action blue. These requests supersede intermediate popup
+layout/color choices above; retain all other approved changes and testing gates.
+
+## 62. Presentation backgrounds and template keyboard movement
+
+The user approved presentation-specific background images (not reusable theme or
+layout data). Put Choose/relink and Remove background in Template & branding,
+alongside shared logo/date. Use validated local static PNG/JPEG/SVG/single-page
+PDF assets, covering every slide and cropping to fit behind components/content.
+Blank templates also show the background. Reuse linked/owned source behavior,
+portable ZIP inclusion and frozen HTML/PDF images, without changing source files.
+Apply/Remove are undoable; Cancel discards changes. Preserve images still used by
+objects or the logo. Missing sources use existing source diagnostics; export must
+fail rather than silently omit an unavailable selected background.
+
+A focused template component accepts the main editor's unmodified arrow keys:
+one slide unit per press, no snapping or size change. Keep template components
+within the slide, retain input-field arrow behavior and modifier shortcuts, and
+update properties/live preview. Save/Apply retains the existing draft/history
+boundaries. All prior 1.6 validation/commit/push/testing limits remain; no install,
+publication, new dependencies/downloads/integrations, sandbox or later work.

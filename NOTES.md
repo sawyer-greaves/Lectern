@@ -6357,3 +6357,205 @@ troubleshooting step. Final results, asset/install preservation and commit follo
 - git diff --check passed. Normal commit/push follows, then stop for user testing.
   Extra Presentation title/Date components remain suggestions awaiting approval.
   No installation or release publication is authorized by this checkpoint.
+
+## 2026-11-24 — Further 1.6 tweaks and follow-up preview work
+
+Initial status clean at54f0c12. Read AGENTS/SPEC/latest notes and reviewed picker,
+library, render, popup/focus and stage geometry code. Explained intended files
+before editing. Preserve installed1.3.0, published1.5.0/older artifacts and user
+assets; no install/release/tag, dependencies/downloads or sandbox expansion.
+
+Authorized scope now includes all five initial tweaks plus follow-up ghosting,
+resizable contrasting inspector, snapping, Title/Date. User confirmed Data meant
+fixed Date; latest steering puts inspector RIGHT/preview LEFT. SPEC61/AGENTS and
+guides record these superseding preferences. No other components added.
+
+Implementation underway for this checkpoint:
+- Destructive Delete in the New/Edit/Export row; bundled sensitivity retained.
+- Preview fills available pane instead of using a paper-aspect frame around a
+  stage that already reserves ruler padding; reuse 42px left/6px right stage
+  spacing where width fits, with whole-paper fit at constrained heights.
+- Custom Edit preserves name; unchanged name retains its identity, renaming or
+  bundled sources fork. Explicit expected-before DesignChange replaces definitions
+  under the existing advisory lock/atomic write, rejects stale edits, retains raw
+  import conflict semantics and other decks' embedded appearance. Cancel/history
+  remain document-aware. Pending edits/deletes retain reviewed baseline definitions.
+- Removed layout/new-object-default controls, preserving stored defaults/data.
+- Shared, app-owned native color chooser: monitor-bounded size, resizable window,
+  selected-color sample outside scrolling content, live RGBA tooltip/preview.
+  Cancel retains existing values. Only Lectern-owned chooser windows are handled.
+- Resizable right GtkPaned inspector uses main inspector sidebar/backdrop colors;
+  left preview has no thumbnail panel. Full dialog blank-click blur clears both
+  AdwDialog focus tracking and GtkRoot focus, including after native choosers.
+- Replaced native Cairo outline painting over WebKit with a complete-frame SVG
+  overlay inside the same WebKit compositor as components. Live drag geometry
+  applies there too, and later full renders retain latest positions. Input-only
+  GTK layer retains hit tests/handles; no native painted-outline trail. Main
+  rendering/export does not include preview aids. This targets reported ghosting;
+  do not infer universal GPU/hardware acceptance from structural checks alone.
+- Component snapping matches main chosen-anchor edge/center targets, six-screen-px
+  tolerance, nine-point reference, on/off and Alt bypass. Preference/reference
+  changes don't move data or create history. Numeric updates retain chosen anchor.
+- Nine optional fixed kinds: approved Presentation title derives from deck.title;
+  Date derives from bounded fixed presentation text in branding settings. Normal
+  model/JSON/history/native/HTML/PDF pipeline; no live clock/custom component code.
+
+Observed intermediate checks/failures:
+- First color hook used GTK list_toplevels (Vec) rather than observable toplevels;
+  corrected API after E0599/type inference errors, no dependency change. Fixed a
+  new test fixture's required Rust Template.date initializer. Removed an unused
+  native-canvas binding after switching rendering surfaces. Full intermediate
+  Rust suite then passed140 tests, .cache/v16t-rust.log.
+- New isolated native diagnostic covers chooser behavior from design/main
+  inspector, same-name custom edits/rename/Cancel/exact history/library, destructive
+  action row, removed fields, right-pane resizing/padding, approved components,
+  repeated drag SVG/node stability, snap lines and no stale lines after drag.
+- Native light-1/light-2 found stock chooser resizing back to484x310 despite
+  default_size. Use bounded widget size requests and resizable mode, including
+  GTK page-switch handling. Light-3/light-4 then passed the chooser live sample
+  check at760x760 but exposed focus/input test setup after chooser closure.
+  Logs .cache/v16t-native-light-{1,2,3,4}.log are failures, not completion evidence.
+- Strict PID/title/pointer/focus guards prevented off-target input. Updated only
+  new click/wheel helper paths to activate the verified app via the window manager
+  and account for _GTK_FRAME_EXTENTS; old helper actions retained. No desktop
+  settings, other-app window changes, new integration or permission grants.
+  This is an app-only diagnostic coordinate/focus correction, not relaxed guards.
+- All five JS files passed individually after stage preview changes (25 tests);
+  .cache/v16t-js-*.log. node --check stage.js passed; Python helper syntax parsed
+  with ast without generating tracked bytecode. Rustfmt used existing pinned SDK.
+
+Remaining final observations, commands, captures and Git checkpoint follow below.
+Manual pointer/GPU/color/recipient picker acceptance stays the user's testing gate;
+no install/release is authorized by these refinements.
+
+Native follow-up observations:
+- Enlarged chooser now passes with a visible live sample/header; inspected its
+  capture. Tuned final preferred/minimum size to680x560 within monitor bounds
+  after seeing excessive blank space at760x760. Exact final dimensions are in
+  final logs, not inferred from this intermediate capture.
+- A right-side wheel target was outside the physical test viewport of the earlier
+  oversized generated window; strict pointer guard stopped the action. Fit the
+  generated test window to960x700 for actual input, then1050x700 for subsequent
+  layout checks; no display settings changed. Native light-6 revealed an actual
+  blank-blur issue: GtkPaned was treated as an input because it is focusable.
+  Ignore non-input paned/scroller ancestors while clearing dialog/root focus.
+- Native light-7 then passed the chooser and real unfocused/focused wheel plus
+  blank-click checks, and reached generated HTML/PDF fixture creation. Further
+  checks continue; this intermediate stage is not yet a full pass.
+
+Latest user steering supersedes the intermediate color and header designs:
+remove the extra header color sample; retain stock chooser width with only a
+little extra height (460px maximum target, capped to monitor) for custom-editor
+fit. No sample/widget injection remains. Use the exact shared graphical
+rectangle/nine-point control, extend right inspector color through its own
+header, and put neutral raised Save at that header's left. Refactored the
+existing main reference widget into a shared constructor rather than recreating
+its design. Pane headers use existing sidebar/view color tokens, no new theme.
+
+Intermediate light-7 passed real wheel/blank blur, copy fidelity, and progressed
+through the stable-ID update checks, but failed the second color chooser sizing
+check (484x310); it retained a modal after failing. Identified only diagnostic
+PID1466459 and terminated it, then added explicit chooser cleanup on diagnostic
+failure. GTK may omit chooser transient parents, so the process-local GTK chooser
+list handles those too; no other application's windows are available in that
+model. Corrected diagnostic activation to GtkWidget.activate, avoiding a Rust
+method gated behind a newer GTK feature. No feature/dependency/runtime expansion.
+
+### 2026-11-24 — Presentation-specific background and template arrows
+
+User confirmed backgrounds belong to the presentation. Intended files before
+editing: model/operations, template branding UI, asset references/portability,
+render/export/stage readiness, design preview and keyboard control, focused
+Rust/native diagnostics and documentation. No new library/design image data.
+Static validation and normal asset ownership/linking retained. Background covers
+all slides; shared logo/object references protect asset cleanup. Canvas-only
+unmodified key controller makes one-unit moves, bounded to paper, without snaps.
+Initial helper command used unavailable `python`; reran using existing python3.
+No install/download was needed. Initial offline test/build and final checks are
+recorded below once observed; earlier failures remain in .cache logs.
+
+Validation follow-up: first background export assertion failed because its blank
+fixture selected Adwaita Sans, unavailable in the offline container (resolved to
+DejaVu Sans). This is a fixture error, not an export success. Set only the test
+fixture to installed DejaVu Sans; retain the real missing-font validation. Logs:
+.cache/v16u-rust-final.log (failure), final-2 rerun below. All five JS test files
+passed after image-readiness changes,25 tests (.cache/v16u-js-*.log). Normal build
+passed (.cache/v16u-build.log); final build includes the background diagnostics.
+
+Native light run .cache/v16u-native-light.log stopped under fatal-criticals at
+GtkScrolledWindow child-parent assertion: the new branding scroller tried to
+adopt fields already in AlertDialog. Corrected construction so kind0 fields go
+straight into the scroller; other settings retain their original direct child.
+This was a real UI construction failure, not a passing native run. Rebuild and
+rerun both appearances before committing.
+
+Corrected light suite .cache/v16u-native-light-2.log passed chooser/focus, design
+save/export and both Academic/Adwaita fidelity checks, then reached its 240-second
+harness deadline (exit124). This is incomplete, not a pass. Extend only the
+harness deadline to600 seconds for final runs. Default physical input stays off;
+light/dark processes use separate generated projects/libraries and app-only GTK
+captures, so these programmatic suites can run independently.
+
+Light/dark final runs both reached and passed the arrow callbacks, stable-ID
+updates, both chooser scopes and nine-component exports. Background diagnostic
+then attempted project::save into its earlier fixture with expected=None; existing
+conflict protection correctly refused overwrite. Both logs therefore end in
+failure, not final passes. Changed diagnostic to a fresh background-project
+subfolder; preserve the original fixture. ZIP README now names Lectern1.6,
+because backward compatibility is optional and new fields need this reader.
+
+### Final observed 1.6 refinement validation (2026-11-24)
+
+- `bash dev/cargo.sh test --locked` passed143 Rust tests after the fixture font
+  fix: .cache/v16u-rust-final-2.log. After the final ZIP README wording, the
+  focused `bash dev/cargo.sh test --locked --test portable --test templates
+  --test design_authoring` passed28 tests: .cache/v16u-focused-final.log.
+- `bash dev/cargo.sh build --locked` succeeded without warnings; final build
+  .cache/v16u-build-final-3.log includes the fresh-folder diagnostic correction.
+- `node --test dev/tests/{geometry,appearances,inline-editor,math,interactive}.test.cjs`
+  was run once per file;25 passed, .cache/v16u-js-*.log. `node --check
+  assets/stage/stage.js`, Python ast.parse of the input helper and `git diff
+  --check` passed.
+- Native command: `timeout 600s env GDK_BACKEND=x11 G_DEBUG=fatal-criticals
+  LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_APPEARANCE=light LECTERN_VERIFY_1_6=1
+  ./target/debug/lectern`, then the independent dark equivalent. Both exited0
+  with DESIGN CHECK PASSED, .cache/v16u-native-{light,dark}-final-2.log. Covers
+  compact426x460 choosers/no injected swatch/Cancel; focus-controller and blank
+  blur callback; resize/header/Save/reference UI; faithful Academic/Adwaita
+  copies; stable custom IDs/counts/cancel/undo/redo; nine components and exports;
+  twenty drag frames, stable single-SVG guide nodes, snapping; exact arrows and
+  modified-arrow bypass; background rendering/preview/export/remove/Undo.
+  Physical wheel/pointer checks were NOT enabled in these final runs. Earlier
+  physical light checks are recorded above; hardware/user acceptance remains.
+- Main canvas regression `timeout 240s env GDK_BACKEND=x11 G_DEBUG=fatal-criticals
+  LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_APPEARANCE=light LECTERN_VERIFY_1_3=1
+  ./target/debug/lectern` exited0: .cache/v16u-canvas-light.log. Covers shared
+  reference, ruler label geometry at multiple window/panel widths, snapping/
+  Alt bypass, off-slide behavior/history and non-flickering new-slide status.
+- Independent host Python zipfile checked CRCs, flat deck.json, owned background
+  reference and original SVG bytes for both generated background ZIPs; extracted
+  each into a fresh .cache/v16-background-recipient-* folder. Both passed actual
+  `./target/debug/lectern --check-project <recipient>`. `pdfinfo` found3 pages in
+  both background PDFs. Rendered light first page with `pdftoppm -f 1
+  -singlefile -scale-to 1000 -png <background.pdf>
+  .cache/screenshots/v16-background-export`; inspected image: source image fills
+  behind authored content/derived components, expected cropping, no editor guides.
+  Inspected light/dark native editor captures: contrasting right header/sidebar,
+  raised neutral Save, shared reference diagram and compact preview spacing.
+- `bash dev/verify-container.sh` passed: .cache/v16u-isolation.log. Reviewed actual
+  mounts: projectrw/Gitro only host user data, rootless10001 identity, zero caps,
+  no-new-privileges, no network. This applies to container, not desktop chat.
+- Installed stable read-only `flatpak info --user --show-commit
+  io.github.sawyer_greaves.Lectern` remains
+  5e8e8edb7028f648e475388e13197c1a39392eaf010e344d192ae53c01c9d89d.
+  `git ls-remote --tags origin refs/tags/v1.5.0` remains
+  9f58ce1c78fb9383ba46b90706013dff55c81972. Selected source icon SHA256 remains
+  65aebd9455236f0f3cfed1f9635ca12522fdb06f3a875a0ccfb1c008fa3c6a74.
+  No Cargo/dependency, packaging, source icon or release artifact changes.
+
+Recovery: retain the failing log, correct its specific failure, rebuild with the
+same offline command and rerun the affected suite; do not install/download or
+expand the sandbox. Previous failure/timeout logs above are retained as failures.
+Normal source checkpoint/push follows. Stop for user testing: real picker choices,
+custom backgrounds/cropping/readability, physical dragging/nudging/wheel and GPU
+trail acceptance. No1.6 release/tag/install or later work performed/authorized.

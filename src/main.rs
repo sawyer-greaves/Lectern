@@ -17,6 +17,7 @@ mod export_ui;
 mod export_verification;
 mod inspector;
 mod color_control;
+mod color_dialogs;
 mod v11_verification;
 mod v12_verification;
 mod v13_verification;
@@ -68,7 +69,8 @@ fn main() -> adw::glib::ExitCode {
     let app = adw::Application::builder().application_id(APP_ID)
         .flags(if verify { gio::ApplicationFlags::NON_UNIQUE | gio::ApplicationFlags::HANDLES_OPEN } else { gio::ApplicationFlags::HANDLES_OPEN })
         .build();
-    app.connect_startup(move |_| {
+    app.connect_startup(move |app| {
+        color_dialogs::install(app);
         if verify {
             match std::env::var("LECTERN_VERIFY_APPEARANCE").as_deref() {
                 Ok("dark") => adw::StyleManager::default().set_color_scheme(adw::ColorScheme::ForceDark),

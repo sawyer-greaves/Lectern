@@ -116,6 +116,13 @@ pub fn slide_body(deck: &Deck, index: usize, figures: &crate::figures::Views) ->
     if deck.theme_id!="lectern-default" {vars.push_str("--footer-color:var(--muted);--caption-color:var(--muted);--past-line:var(--accent);--current-surface:var(--surface);--grid-color:var(--divider);--axis-color:var(--muted);--area-color:var(--accent);--task-empty:var(--paper);");}
     if crate::customization::layout(deck).is_some(){vars.push_str("--stripe-width:0px;");}
     body=body.replace("style=\"width:",&format!("style=\"{vars}width:"));
+    if let Some(id)=&deck.template.background_asset_id {
+        if let Some(image)=figures.get(id).and_then(|v|v.image.as_ref()) {
+            body.push_str(&format!("<img class=\"slide-background\" style=\"position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none\" src=\"lectern://app/figures/asset-{}/{}.png\" alt=\"\">",escape(id),escape(&image.revision)));
+        } else if figures.get(id).is_some_and(|v|!v.message.is_empty()) {
+            body.push_str("<div class=\"figure-placeholder\" style=\"position:absolute;inset:0;pointer-events:none\">Background unavailable. Choose / relink background in Template.</div>");
+        }
+    }
     let layout=crate::customization::layout(deck);
     let component_style=|r:crate::model::Rect,size:f64,role:&str|format!("left:{}%;top:{}%;width:{}%;height:{}%;right:auto;bottom:auto;font-size:{size}px;color:{};",r.x*100.0,r.y*100.0,r.width*100.0,r.height*100.0,crate::customization::color(deck,role));
     if let Some(parts)=layout.and_then(|t|t.placements.as_ref()) {
@@ -235,6 +242,7 @@ fn visual_components(deck:&Deck,index:usize,figures:&crate::figures::Views,parts
         if let Some(bg)=&p.background{write!(style,"background:{};",crate::customization::paint(deck,bg)).ok();}
         if p.kind==K::Logo&&deck.template.logo_asset_id.is_none(){style.push_str("overflow:visible;");}
         let content=match p.kind {
+            K::Title=>escape(&deck.title),K::Date=>escape(&deck.template.date),
             K::Institution=>escape(if deck.template.institution.is_empty(){"LECTERN"}else{&deck.template.institution}),
             K::Department=>escape(&deck.template.department),K::Section=>escape(section.map(|s|s.title.as_str()).unwrap_or("")),
             K::SlideNumber=>format!("{:02} / {:02}",index+1,deck.slides.len()),

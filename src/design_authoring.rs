@@ -42,6 +42,8 @@ pub fn theme(deck: &Deck) -> Palette {
 }
 pub fn component(kind: ComponentKind) -> PlacedComponent {
     let (x, y, w, h) = match kind {
+        ComponentKind::Title => (0.08, 0.18, 0.84, 0.1),
+        ComponentKind::Date => (0.65, 0.94, 0.15, 0.03),
         ComponentKind::Logo => (0.05, 0.05, 0.05, 0.08),
         ComponentKind::Institution => (0.12, 0.06, 0.5, 0.05),
         ComponentKind::Section => (0.65, 0.06, 0.3, 0.05),
@@ -69,7 +71,7 @@ pub fn component(kind: ComponentKind) -> PlacedComponent {
             VerticalAlign::Center
         },
         background: None,
-        font_weight: if kind == ComponentKind::Institution {
+        font_weight: if matches!(kind, ComponentKind::Institution | ComponentKind::Title) {
             750
         } else {
             400
@@ -79,7 +81,9 @@ pub fn component(kind: ComponentKind) -> PlacedComponent {
         } else {
             0.0
         },
-        font_size: if kind == ComponentKind::Institution {
+        font_size: if kind == ComponentKind::Title {
+            28.0
+        } else if kind == ComponentKind::Institution {
             18.0
         } else {
             14.0
@@ -238,6 +242,9 @@ pub fn representative(deck: &Deck) -> Deck {
     if d.template.department.is_empty() {
         d.template.department = "Department".into();
     }
+    if d.template.date.is_empty() {
+        d.template.date = "Presentation date".into();
+    }
     let area = layout(&d).map(|t| t.content_area).unwrap_or(Rect {
         x: 0.08,
         y: 0.2,
@@ -302,4 +309,99 @@ pub fn measured_template(
     next.validate()?;
     *t = next;
     Ok(())
+}
+
+/// Same chosen-anchor targets/tolerance as stage/geometry.js; fractions stay on-slide.
+pub fn snap(
+    mut rect: Rect,
+    others: &[Rect],
+    reference: usize,
+    threshold: [f64; 2],
+) -> (Rect, Vec<(bool, f64)>) {
+    let mut guides = vec![];
+    if reference > 8 {
+        return (rect, guides);
+    }
+    let factors = [(reference % 3) as f64 / 2.0, (reference / 3) as f64 / 2.0];
+    for axis in 0..2 {
+        let (position, size) = if axis == 0 {
+            (rect.x, rect.width)
+        } else {
+            (rect.y, rect.height)
+        };
+        let anchor = position + size * factors[axis];
+        let mut targets = vec![0.0, 0.5, 1.0];
+        for r in others {
+            let (p, s) = if axis == 0 {
+                (r.x, r.width)
+            } else {
+                (r.y, r.height)
+            };
+            targets.extend([p, p + s / 2.0, p + s]);
+        }
+        let mut best = None;
+        let mut distance = threshold[axis];
+        for target in targets {
+            let delta = (target - anchor).abs();
+            let next = target - size * factors[axis];
+            if next < 0.0 || next + size > 1.0 {
+                continue;
+            }
+            if delta <= threshold[axis] && (best.is_none() || delta < distance) {
+                best = Some(target);
+                distance = delta;
+            }
+        }
+        if let Some(target) = best {
+            let p = target - size * factors[axis];
+            if axis == 0 {
+                rect.x = p;
+            } else {
+                rect.y = p;
+            }
+            guides.push((axis == 1, target));
+        }
+    }
+    (rect, guides)
+}
+
+pub fn drag_snapped(
+    rect: Rect,
+    dx: f64,
+    dy: f64,
+    resize: bool,
+    others: &[Rect],
+    reference: usize,
+    threshold: [f64; 2],
+    enabled: bool,
+    bypass: bool,
+) -> (Rect, Vec<(bool, f64)>) {
+    let next = drag(rect, dx, dy, resize);
+    if enabled && !bypass && !resize {
+        snap(next, others, reference, threshold)
+    } else {
+        (next, vec![])
+    }
+}
+
+/// Unmodified arrow movement matches the main editor's one slide-unit step.
+/// Template components remain inside the paper; nudging bypasses snapping.
+pub fn nudge(
+    rect: Rect,
+    dimensions: crate::model::Dimensions,
+    direction: crate::editor::NudgeDirection,
+) -> Rect {
+    use crate::editor::NudgeDirection::*;
+    let (dx, dy) = match direction {
+        Left => (-1.0, 0.0),
+        Right => (1.0, 0.0),
+        Up => (0.0, -1.0),
+        Down => (0.0, 1.0),
+    };
+    drag(
+        rect,
+        dx / f64::from(dimensions.width),
+        dy / f64::from(dimensions.height),
+        false,
+    )
 }

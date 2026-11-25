@@ -139,13 +139,7 @@ impl Inspector {
         selection.append(&label); root.append(&selection);
         let fields = gtk::Box::new(gtk::Orientation::Vertical, 8); root.append(&fields);
         let reference_label=gtk::Label::new(Some("Reference point"));reference_label.set_xalign(0.0);fields.append(&reference_label);
-        let diagram=gtk::Overlay::new();diagram.set_size_request(132,84);diagram.set_hexpand(true);diagram.set_halign(gtk::Align::Fill);diagram.set_tooltip_text(Some("Choose which point X and Y describe. Changing the reference does not move the object."));
-        let outline=gtk::Box::new(gtk::Orientation::Vertical,0);outline.add_css_class("reference-outline");outline.set_margin_top(14);outline.set_margin_bottom(14);outline.set_can_target(false);outline.set_vexpand(true);let frame=gtk::Grid::new();frame.set_column_homogeneous(true);
-        frame.attach(&gtk::Box::new(gtk::Orientation::Horizontal,0),0,0,1,1);
-        frame.attach(&outline,1,0,4,1);
-        frame.attach(&gtk::Box::new(gtk::Orientation::Horizontal,0),5,0,1,1);
-        diagram.set_child(Some(&frame));
-        let grid=gtk::Grid::new();grid.set_row_homogeneous(true);grid.set_column_homogeneous(true);let reference_buttons=std::array::from_fn(|i|{let point=lectern::editor::ReferencePoint::ALL[i];let button=gtk::ToggleButton::new();button.set_size_request(20,20);button.add_css_class("reference-point");button.set_halign(gtk::Align::Center);button.set_valign(gtk::Align::Center);button.set_focus_on_click(false);button.set_tooltip_text(Some(point.label()));button.update_property(&[gtk::accessible::Property::Label(point.label())]);button.set_active(i==4);grid.attach(&button,(i%3) as i32,(i/3) as i32,1,1);button});diagram.add_overlay(&grid);fields.append(&diagram);
+        let (diagram,reference_buttons)=reference_control();fields.append(&diagram);
         let position_error=gtk::Label::new(None);position_error.set_wrap(true);position_error.set_xalign(0.0);position_error.add_css_class("error");position_error.set_visible(false);fields.append(&position_error);
         let rect = std::array::from_fn(|index| {
             let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
@@ -481,4 +475,16 @@ fn math_choices()->(gtk::MenuButton,[gtk::Button;2]) {
 fn mono_picker()->gtk::FontDialogButton{
  let dialog=gtk::FontDialog::new();let filter=gtk::CustomFilter::new(|object|object.downcast_ref::<gtk::pango::FontFamily>().is_none_or(|f|gtk::pango::prelude::FontFamilyExt::is_monospace(f)));dialog.set_filter(Some(&filter));
  let button=gtk::FontDialogButton::new(Some(dialog));button.set_level(gtk::FontLevel::Family);button
+}
+
+/// Shared graphical nine-point reference selector. Preference only; callbacks own behavior.
+pub(crate) fn reference_control()->(gtk::Overlay,[gtk::ToggleButton;9]){
+let diagram=gtk::Overlay::new();diagram.set_size_request(132,84);diagram.set_hexpand(true);diagram.set_halign(gtk::Align::Fill);diagram.set_tooltip_text(Some("Choose which point X and Y describe. Changing the reference does not move the object."));
+        let outline=gtk::Box::new(gtk::Orientation::Vertical,0);outline.add_css_class("reference-outline");outline.set_margin_top(14);outline.set_margin_bottom(14);outline.set_can_target(false);outline.set_vexpand(true);let frame=gtk::Grid::new();frame.set_column_homogeneous(true);
+        frame.attach(&gtk::Box::new(gtk::Orientation::Horizontal,0),0,0,1,1);
+        frame.attach(&outline,1,0,4,1);
+        frame.attach(&gtk::Box::new(gtk::Orientation::Horizontal,0),5,0,1,1);
+        diagram.set_child(Some(&frame));
+        let grid=gtk::Grid::new();grid.set_row_homogeneous(true);grid.set_column_homogeneous(true);let reference_buttons=std::array::from_fn(|i|{let point=lectern::editor::ReferencePoint::ALL[i];let button=gtk::ToggleButton::new();button.set_size_request(20,20);button.add_css_class("reference-point");button.set_halign(gtk::Align::Center);button.set_valign(gtk::Align::Center);button.set_focus_on_click(false);button.set_tooltip_text(Some(point.label()));button.update_property(&[gtk::accessible::Property::Label(point.label())]);button.set_active(i==4);grid.attach(&button,(i%3) as i32,(i/3) as i32,1,1);button});diagram.add_overlay(&grid);
+(diagram,reference_buttons)
 }
