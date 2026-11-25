@@ -1,7 +1,7 @@
 # Themes, text styles and templates
 
-Use **Defaults → Theme…** or **Template & branding…**, import a local JSON file,
-then **Apply**. Built-ins are **Lectern Light**, **Lectern Dark**, **Blank** and
+Use **Defaults → Theme** or **Template** to select, create, edit, import or export
+a design, then **Apply**. See the [visual design editor](DESIGN_EDITOR.md). Built-ins are **Lectern Light**, **Lectern Dark**, **Blank** and
 **Academic**. These slide colors are independent of the native app's appearance.
 
 The presentation menu's **Help → Help & authoring guide…** (F1) contains the
@@ -36,7 +36,8 @@ Concurrent app writers merge under that lock. Invalid/corrupt/future-version or
 linked library files are not overwritten. Read/write/conflict errors prevent
 custom settings Apply, retaining the current deck. Correct the issue and retry;
 keep the error/file if diagnosis is needed. Built-in selection needs no library
-write. Library editing/removal UI is outside this pass.
+write. Personal-library deletion is separately confirmed and preserves embedded deck
+definitions. Native editors create custom revisions instead of mutating originals.
 
 ## Theme defaults and object overrides
 
@@ -86,7 +87,8 @@ future object defaults, while keeping existing content boxes and font overrides.
   caption. Each has font_family (null or validated family), font_size (4–512),
   color_role (one of the twelve supported roles).
 - [Template starter](../examples/customization/template.starter.json): same
-  format, `version: 1`, `kind: "template"`. Fixed semantic bindings, fractional
+  format, `version: 1`, `kind: "template"` for the starter; visual editor revisions use
+  version 2 with typed component placements. Fixed semantic bindings, fractional
   top-left geometry, 16:9 / 1280×720 reference and bounded defaults remain intact.
 - Version-1 color-only palettes remain supported and use Lectern's standard named
   text defaults. Version-1 themes cannot contain text_styles; use version 2.

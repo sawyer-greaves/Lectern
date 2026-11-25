@@ -29,3 +29,5 @@ pub mod canvas;
 pub mod portable;
 
 pub mod startup;
+
+pub mod design_authoring;

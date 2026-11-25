@@ -52,7 +52,7 @@ impl DesignDraft {
     }
 }
 /// All reads populate a draft; only successful Apply writes the personal library.
-fn design_selector(fields:&gtk::Box,window:&adw::ApplicationWindow,dialog:&adw::AlertDialog,deck:&Deck,palette:bool,library:lectern::customization::Designs,warning:String)->DesignDraft{
+fn design_selector(fields:&gtk::Box,window:&adw::ApplicationWindow,dialog:&adw::AlertDialog,deck:&Deck,palette:bool,library:lectern::customization::Designs,warning:String,directory:Option<PathBuf>)->DesignDraft{
     let (catalog,conflict)=lectern::design_library::selection_catalog(&deck.designs,&library);
     let data=Rc::new(RefCell::new(catalog));let imported=Rc::new(RefCell::new(Vec::<lectern::customization::Imported>::new()));
     let choice=gtk::DropDown::new(None::<gtk::StringList>,None::<gtk::Expression>);
@@ -62,9 +62,10 @@ fn design_selector(fields:&gtk::Box,window:&adw::ApplicationWindow,dialog:&adw::
         choice.set_model(Some(&gtk::StringList::new(&names.iter().map(String::as_str).collect::<Vec<_>>())));
     };refill(&choice,&data.borrow());
     choice.set_selected(if palette {lectern::customization::THEMES.iter().position(|(id,_)|*id==deck.theme_id).map(|i|i as u32).unwrap_or_else(||data.borrow().palettes.iter().position(|p|p.id==deck.theme_id).map_or(0,|i|i as u32+2))}else{data.borrow().templates.iter().position(|t|t.id==deck.template.id).map_or(u32::from(deck.template.id=="academic"),|i|i as u32+2)});
-    fields.append(&choice);let import=gtk::Button::with_label(if palette {"Import palette / theme…"}else{"Import template…"});fields.append(&import);
+    fields.append(&choice);let import=gtk::Button::with_label(if palette {"Import theme"}else{"Import template"});fields.append(&import);
     let info=if !warning.is_empty(){warning}else if conflict{"A library ID differs from this project's saved design. The project version is retained; use a new ID to keep both.".into()}else{"Apply remembers imported/selected custom designs for future presentations and restarts. Save keeps this project self-contained.".into()};
     let status=gtk::Label::new(Some(&info));status.set_wrap(true);status.set_max_width_chars(55);fields.append(&status);
+    crate::design_manager_ui::management(fields,window,dialog,deck,palette,data.clone(),imported.clone(),choice.clone(),status.clone(),directory);
     let data2=data.clone();let imports2=imported.clone();let base=deck.designs.clone();let staged_library=Rc::new(RefCell::new(library));let choice2=choice.clone();let window=window.clone();let parent=dialog.clone();
     import.connect_clicked(move |button|{
         let (data,imports,base,library,choice,window,parent,status,button)=(data2.clone(),imports2.clone(),base.clone(),staged_library.clone(),choice2.clone(),window.clone(),parent.clone(),status.clone(),button.clone());
@@ -113,7 +114,7 @@ pub async fn edit(window: &adw::ApplicationWindow, deck: &Deck, index: usize, di
     dialog.set_default_response(Some("cancel")); dialog.set_close_response("cancel");
     let (library,warning)=if kind==0 || kind==3 {match gio::spawn_blocking(||lectern::design_library::load(&lectern::design_library::path())).await {Ok(Ok(d))=>(d,String::new()),Ok(Err(e))=>(Default::default(),e),Err(_)=>(Default::default(),"Personal library loading stopped.".into())}}else{(Default::default(),String::new())};
     if kind == 0 {
-        let draft = design_selector(&fields,window,&dialog,deck,false,library,warning);
+        let draft = design_selector(&fields,window,&dialog,deck,false,library,warning,directory.clone());
         let institution = entry(&fields,"Institution",&deck.template.institution);
         let department = entry(&fields,"Department",&deck.template.department);
         let logo = Rc::new(RefCell::new(None::<LinkedAsset>));
@@ -161,7 +162,7 @@ pub async fn edit(window: &adw::ApplicationWindow, deck: &Deck, index: usize, di
         value.institution = institution.text().into(); value.department = department.text().into(); value.logo_asset_id = logo_id.borrow().clone();
         finish_design(window,deck,draft.definitions(deck,&value.id,false).map(|(designs,added)|(Operation::SetCustomization {designs,theme_id:deck.theme_id.clone(),template:value,logo:logo.borrow().clone()},added))).await
     } else if kind == 3 {
-        let draft=design_selector(&fields,window,&dialog,deck,true,library,warning);
+        let draft=design_selector(&fields,window,&dialog,deck,true,library,warning,directory.clone());
         if dialog.choose_future(Some(window)).await != "apply" {return None;}
         let theme_id=draft.selected(true);
         finish_design(window,deck,draft.definitions(deck,&theme_id,true).map(|(designs,added)|(Operation::SetDesigns{designs,theme_id,template_id:deck.template.id.clone()},added))).await

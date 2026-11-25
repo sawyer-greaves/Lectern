@@ -22,12 +22,23 @@ struct Lock(File);impl Drop for Lock{fn drop(&mut self){let _=self.0.unlock();}}
 struct Pending(PathBuf);impl Drop for Pending{fn drop(&mut self){let _=fs::remove_file(&self.0);}}
 /// Merge under a lock so simultaneous app instances cannot lose each other's imports.
 pub fn remember(path:&Path,designs:Vec<Imported>)->Result<(),String>{
-    if designs.is_empty(){return Ok(());}
+    update(path,designs,None)
+}
+/// Delete only the revision the user reviewed; embedded project definitions are independent.
+pub fn forget(path:&Path,expected:Imported)->Result<(),String>{update(path,vec![],Some(expected))}
+fn update(path:&Path,designs:Vec<Imported>,remove:Option<Imported>)->Result<(),String>{
+    if designs.is_empty() && remove.is_none(){return Ok(());}
     let parent=path.parent().ok_or("Invalid library location.")?;fs::create_dir_all(parent).map_err(|e|format!("Cannot create personal library folder: {e}"))?;
     let lock=OpenOptions::new().read(true).write(true).create(true).truncate(false).custom_flags(0o400000|0o4000).mode(0o600).open(parent.join(".designs.lock")).map_err(|e|e.to_string())?;
     if !lock.metadata().is_ok_and(|m|m.is_file()){return Err("Library lock must be a regular file.".into());}
     lock.try_lock().map_err(|_|"The personal library is busy; retry Apply.".to_string())?;let _lock=Lock(lock);
     let previous=load(path)?;let mut next=previous.clone();for d in designs{next.import(d).map_err(|e|format!("Personal library: {e}"))?;}
+    if let Some(expected)=remove {
+        match expected {
+            Imported::Palette(p)=>{if let Some(old)=next.palettes.iter().find(|v|v.id==p.id){if old!=&p{return Err("Theme changed in another window; reopen before deleting.".into());}}next.palettes.retain(|v|v.id!=p.id);},
+            Imported::Template(t)=>{if let Some(old)=next.templates.iter().find(|v|v.id==t.id){if old!=&t{return Err("Template changed in another window; reopen before deleting.".into());}}next.templates.retain(|v|v.id!=t.id);},
+        }
+    }
     if next==previous{return Ok(());}
     let bytes=serde_json::to_vec_pretty(&Library{version:1,designs:next}).map_err(|e|e.to_string())?;if bytes.len()>MAX_BYTES{return Err("Personal library exceeds 4 MiB.".into());}
     let temporary=parent.join(format!(".designs-{}.tmp",crate::model::new_id()));let _pending=Pending(temporary.clone());

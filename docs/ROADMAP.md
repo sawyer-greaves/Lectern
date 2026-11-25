@@ -1,8 +1,7 @@
 # Lectern roadmap
 
-Updated 2026-11-24. Current source version: **1.5.0 development**; see NOTES.md for release/install results. The user accepted
-1.1–1.4 and authorized 1.5 owned assets and editable project ZIP sharing.
-No 1.4/1.5 Flatpak installation or publication is requested.
+Updated 2026-11-24. Current source version: **1.6.0 development**; see NOTES.md for release/install results. The user accepted 1.5 and invoked 1.6 visual design authoring.
+1.5.0 is published; installed 1.3.0 is preserved. No 1.6 installation or publication is requested.
 See [canvas development and checks](CANVAS.md). R02 drag ghosting remains
 unreproduced. Later releases remain planning only. SPEC.md is authoritative;
 the roadmap itself does not authorize additional work or release publication.
@@ -97,7 +96,7 @@ The handoff is now invoked; see [implementation and acceptance](APPEARANCES.md).
 Use transient reveal playback in native/HTML, validated saved order and a static
 final state for PDF/thumbnails. Preserve notes privacy and explicit media actions.
 
-## Current development: 1.5 — Portable projects and assets
+## Published: 1.5 — Portable projects and assets
 
 | ID | Work | Intended result |
 | --- | --- | --- |
@@ -109,23 +108,24 @@ Lectern project with its assets. Existing standalone HTML export continues to
 include assets through its current button. See [portable project behavior and
 checks](PORTABLE_PROJECTS.md) and SPEC 55 for ownership, unsaved projects,
 missing sources, shared IDs, Save As/history and archive limits. All 1.x
-compatibility is optional. Stop for testing before installation/publication;
-no new downloads, dependencies, sandbox permissions or 1.6 work.
+compatibility is optional. Implementation/refinements were accepted and v1.5.0
+published under SPEC 58; installed 1.3.0 remains unchanged. Current 1.6
+authorization follows below. No new dependencies, downloads or sandbox permissions.
 
-## 1.6 — Visual design authoring
+## Current development: 1.6 — Visual design authoring
 
 | ID | Work | Intended result |
 | --- | --- | --- |
 | R07 | GUI theme/palette editor and maker | Author named colors and text defaults using the validated theme model and explicit inheritance. |
 | R06 | GUI template editor and maker | Author reusable layouts, default object sizes and derived branding components visually. |
 
-User preferences recorded 2026-11-24 (planning only; **do not start 1.6 yet**):
+User preferences recorded and invoked 2026-11-24:
 
-- Custom themes and templates need import, export, edit, create and delete controls. Bundled themes and templates should have an edit option, where the user can base their custom theme or template off a default one.
+- Custom themes and templates need import, export, edit, create and delete controls. Bundled themes and templates should have an edit option, where the user can base their custom theme or template off an included default.
 - Prefer a visual template canvas with a library of built-in components: logo,
-  department, institution, roadmap, section indicator and slide number. Every
+  department, institution, roadmap, section indicator, slide number and a divider. Every
   component is optional, including an all-off template. Sensible additional
-  built-ins can be chosen when work starts; no custom component system is needed.
+  built-ins can be chosen when work starts, but ask for approval before implementing additional compoenents outside the current spec; no custom component system is needed.
 - The template editor/preview reflects the currently selected theme.
 - The theme editor/preview should show a representative slide from the current template with each type of text/color.
 - No backward compatibility is required for any 1.x version. Finalize library
@@ -163,7 +163,7 @@ combined wishlist order, not priority. The first list is recorded in SPEC.md
 section 45; the additional requests and sequencing decision are in section 46.
 Section 47 adds BibTeX citations and moves animations before asset portability.
 The [1.1 implementation handoff](HANDOFF_1_1.md) is retained as historical scope;
-SPEC section 55 authorizes the current 1.5 work.
+SPEC section 59 authorizes the current 1.6 work; section 58 records the completed 1.5 publication.
 Earlier unrelated future ideas are retained in SPEC.md and are not silently added
 to these releases. No dates, effort estimates, new dependencies, installations or
 desktop integrations are promised. Review and authorize each implementation scope

@@ -6126,3 +6126,132 @@ whether to install and should run actual picker/portal/muted-media/hardware chec
 with disposable copies; release docs distinguish those manual checks from observed
 automation. All1.x compatibility is optional. Stop here: next1.6 preferences remain
 planning only. An audit-only commit/push follows, without staging the roadmap draft.
+
+## 2026-11-24 — 1.6 invoked: native theme and visual template authoring
+
+The user accepted 1.5 and requested starting 1.6 with their working ROADMAP edits.
+Initial status contained only that user-modified docs/ROADMAP.md. Read SPEC,
+AGENTS, latest notes and the updated R07/R06 preferences before editing. Explained
+file/model/UI/library/render/test/docs plan. Preserved their new divider,
+bundled-copy editing, representative-theme-preview and ask-before-extra-component
+preferences. SPEC 59/AGENTS now authorize implementation/check/documentation/
+normal commit/push, then testing; no 1.6 tag/publication/install is authorized.
+Installed 1.3.0, published 1.5.0 and all earlier releases/assets stay unchanged.
+No dependency, download, host integration, source asset or sandbox change.
+
+Implementation:
+- Full-size native AdwDialog theme/template draft editors, existing native color
+  and font controls, twelve colors/four text defaults with font inheritance.
+  Real Stage representative preview uses the current template/theme and applied
+  logo; sample branding fills empty preview fields only. All color roles have a
+  preview legend. Save draft returns to the selector; parent Apply embeds and
+  remembers custom revisions as one document operation. Originals stay immutable.
+- Template v2 typed placements for exactly seven approved kinds; independent
+  optional components, all-off valid, selected canvas drag/corner resize and
+  numeric geometry, role/font choices, content bounds and future object defaults.
+  Existing content does not move/resize. Derived logos/sections/roadmaps/numbering
+  use the normal native/HTML/PDF renderer. No arbitrary component/script system.
+- New/Edit/Import/Export/Delete from library controls. JSON export uses existing
+  revision-checked atomic Destination I/O. Confirmed immediate library deletion
+  is separate from document history/Cancel, preserves embedded project copies,
+  and checks reviewed definitions under the writer lock. Built-in deletion is
+  disabled; Apply can remember an embedded revision again. Preview-only design
+  catalogs can exceed project count limits; actual draft/project/library limits
+  are checked at their existing validated boundaries.
+- Stage editorRender now refreshes validated article CSS and relevant metadata
+  along with children. Previously it retained old theme colors on live updates.
+  It refits viewport geometry after copying styles. Existing media isolation,
+  native appearance/accent and canvas/selection behavior remain unchanged.
+- Version 1.6.0 source/lock package version, dedicated DESIGN_EDITOR guide, bundled
+  Help/customization/README/ROADMAP updates. No release metadata/tag/artifact change.
+
+Observed checks and corrections so far:
+- Initial full baseline run: all 128 pre-existing Rust tests passed. New native
+  diagnostic first failed compile because verification::directory returns an I/O
+  error; mapped it to the diagnostic String error. Corrected two new unit test
+  fixture expectations: preview intentionally substitutes empty branding, and
+  offline container exports need available DejaVu fonts, not host Adwaita Sans.
+  The subsequent complete suite passed 135 Rust tests; log .cache/v16-rust-tests.log.
+- JavaScript: node --test dev/tests/{geometry,appearances,inline-editor,math,
+  interactive}.test.cjs passed (25 contained tests, five files); log
+  .cache/v16-js-tests.log. No package installation/download.
+- cargo fmt was absent in the development image (no such command). Used the
+  already installed pinned Rust SDK extension's bin/rustfmt 1.9.0 directly, with
+  --edition 2024 --config skip_children=true on new Rust files only. No formatter
+  installation or broad existing-source formatting.
+- First native run found stale theme preview CSS (theme preview paper error),
+  fixed in the shared refresh path above. That diagnostic initially retained an
+  open draft after failing; identified exact diagnostic PID 1408522 with pgrep
+  -a -x lectern and terminated only that process. Existing user Lectern process
+  1408392 was preserved. Diagnostic cleanup now force-closes its own dialogs.
+- Next native run caught the narrow AlertDialog cap: 82x46 preview, Canvas drag
+  misaligned; retained .cache/v16-native-light-layout-failure.log. Replaced only
+  authoring editors with proper full-size AdwDialog + HeaderBar, retaining small
+  settings/confirmation dialogs. Both subsequent light and dark native suites
+  passed exit0: .cache/v16-native-{light,dark}-initial-pass.log. App-only captures
+  v16-theme-editor.png and v16-template-editor.png were viewed: usable controls,
+  complete readable preview, overlay aligned to the paper at native window size.
+  Fixture projects/HTML/PDF in .cache/v16-native-8d7a93f3-8a31-4a4d-b6b2-b7b3e0d9a92d
+  and .cache/v16-native-c5c2d232-1a87-45c5-82c2-438fffbc2b4d.
+- Expanded native diagnostic to smaller window, overlapping selected resize
+  handle priority, canceled/confirmed library deletion and re-remembering an
+  embedded design. Selected handles now win intersections and widget callbacks
+  use weak references where needed to avoid retaining closed editor controls.
+  Final full Rust/native/regression checks follow below; not yet claimed passed.
+
+Reproduce using existing inputs: bash dev/cargo.sh test --locked (expect no
+failures), bash dev/cargo.sh build --locked, then the DESIGN_EDITOR.md native
+command in light and dark (expect 1.6 DESIGN CHECK PASSED/exit0). Existing canvas
+regression uses LECTERN_VERIFY_1_3=1 in place of _1_6. Preserve failures, fix their
+specific cause and rebuild/retry; no download/install/sandbox expansion is a
+troubleshooting step. Real chooser/physical-pointer/manual visual acceptance is
+still the user's testing gate, described in DESIGN_EDITOR.md.
+
+### 1.6 final observed validation and testing gate
+
+- Final complete Rust suite passed 135 tests, zero failed, including seven new
+  authoring tests; .cache/v16-rust-tests-final.log. Final offline working build
+  passed; .cache/v16-build-final.log (no Rust warnings). dev/cargo.sh retained
+  its rootless, --network=none, cap-drop=all/no-new-privileges, project-only bind
+  and read-only .git mount; no dependencies or versions except this package's
+  source 1.6.0 changed.
+- Individually ran node dev/tests/geometry.test.cjs (8), appearances (2),
+  inline-editor (8), math (5), interactive (2), all exit0/zero failed, total25;
+  .cache/v16-js-{geometry,appearances,inline-editor,math,interactive}.log. The
+  earlier combined --test invocation reported only five file-level successes;
+  individual logs are the observed per-test count evidence.
+- Final native matrix returned exit0 for design-light, design-dark, canvas and
+  html-reveals; .cache/v16-final-native-results.json and the four corresponding
+  .cache/v16-final-*.log files. Both 1.6 runs cover valid/invalid drafts, real live
+  CSS, component library, drag, overlapping-handle resize, 1050x700 vs1280x800
+  window layout, Apply/Cancel, exact history, remembering, saved reopen,
+  confirmed/canceled deletion, embedded definitions/re-remembering and disabled
+  bundled deletion. Approved generated/muted canvas1.3 pointer/history/appearance
+  and HTML1.5 reveal/interaction/sandbox/whole-session Escape/static exports also
+  passed against the final build. No physical sound/camera/mic/printer check.
+- Viewed full-size light captures and final dark/smaller template capture:
+  .cache/screenshots/v16-{theme,template}-editor-{light,dark}.png. Forms scroll,
+  complete slide and tick labels remain visible, canvas outline/handles align
+  with the rendered component. No old-user window was closed or profile reset.
+- Final representative projects/HTML/PDF:
+  .cache/v16-native-bccc936d-87fe-46af-aca2-5cdbd0a9b2c0 (light),
+  .cache/v16-native-4b726039-73f5-46e5-b94f-844030d435ae (dark).
+  pdfinfo: 3 pages, 960x540pt, no JavaScript/forms. pdftoppm rendered page1;
+  five Type3 glyph bounding-box warnings, exit0. Viewed .cache/v16-export-page.png:
+  content/math/derived roadmap/numbering present, no draft handles/area outlines.
+  No claim of physical printer, recipient-font or manual chooser acceptance.
+- Exact selected SVG hash remains65aebd9455236f0f3cfed1f9635ca12522fdb06f3a875a0ccfb1c008fa3c6a74.
+  flatpak info --user --show-commit io.github.sawyer_greaves.Lectern confirms
+  installed1.3.0 commit5e8e8edb7028f648e475388e13197c1a39392eaf010e344d192ae53c01c9d89d.
+  Local v1.5.0 tag is absent (GitHub created it remotely); read-only git ls-remote
+  origin refs/tags/v1.5.0 confirms unchanged9f58ce1c78fb9383ba46b90706013dff55c81972.
+  No fetch/tag rewrite, installation, package/release publication or asset edit.
+- git diff --check passed. All user ROADMAP preferences retained. Normal focused
+  commit/push follows. Stop for the user's real manual acceptance described in
+  docs/DESIGN_EDITOR.md; no further milestone work, installation or publication.
+
+For manual testing close any older development window, then run
+./target/debug/lectern from the repository. Defaults → Theme / Template provides
+the new controls. The installed stable app has a separate identity and remains
+unchanged. Failed checks should be reported with the step and retained fixture;
+no dependency download or permission expansion is an automatic remedy.

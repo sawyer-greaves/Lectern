@@ -17,6 +17,7 @@ pub struct Layout {
     pub format: String, pub version: u32, pub kind: String, pub id: String, pub name: String, pub description: String,
     pub slide: ReferenceSlide, pub coordinate_system: String, pub content_area: Rect,
     pub shared_components: Components, pub new_object_defaults: Defaults,
+    #[serde(default,skip_serializing_if="Option::is_none")] pub placements: Option<Vec<PlacedComponent>>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -48,7 +49,7 @@ pub struct EquationDefault { pub width: f64, pub height: f64, pub font_size: f64
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MediaDefault { pub max_width: f64, pub max_height: f64, pub fit: String, pub preserve_aspect: bool }
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Imported { Palette(Palette), Template(Layout) }
 fn unique_colors<'de,D:serde::Deserializer<'de>>(d:D)->Result<BTreeMap<String,String>,D::Error>{
     struct Colors;
@@ -76,7 +77,7 @@ fn unique_styles<'de,D:serde::Deserializer<'de>>(d:D)->Result<BTreeMap<String,Te
 }
 fn check(ok: bool, message: &str) -> Result<(),String> { if ok {Ok(())} else {Err(message.into())} }
 fn metadata(format:&str, version:u32, kind:&str, expected:&str, id:&str, name:&str, description:&str) -> Result<(),String> {
-    check(format=="lectern-design" && (version==1 || (expected=="palette" && version==2)) && kind==expected,"Unsupported design format, version or kind. Use lectern-design v1, or v2 for themes with text styles.")?;
+    check(format=="lectern-design" && (version==1 || version==2) && kind==expected,"Unsupported design format, version or kind. Use lectern-design version 1 or 2.")?;
     check(!id.is_empty() && id.len()<=64 && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b==b'-') && !["blank","academic","lectern-default","lectern-dark"].contains(&id),"Design ID must use 1–64 lowercase letters, digits or hyphens and cannot use a built-in ID.")?;
     check(!name.trim().is_empty() && name.len()<=128 && description.len()<=2048 && !name.chars().chain(description.chars()).any(|c|c.is_control()),"Design name/description is empty, too long or contains control characters.")
 }
@@ -96,6 +97,12 @@ impl Layout { pub fn validate(&self)->Result<(),String>{
     metadata(&self.format,self.version,&self.kind,"template",&self.id,&self.name,&self.description)?;
     check(self.slide.aspect_ratio==[16,9] && self.slide.reference_size==[1280,720] && self.coordinate_system=="fractional-top-left","Only fractional-top-left 16:9 layouts at reference size 1280×720 are supported.")?;
     rect(self.content_area)?;
+    if self.version==2 {check(self.placements.is_some(),"Visual templates require placements.")?;}
+    if let Some(parts)=&self.placements {
+        check(self.version==2 && parts.len()<=7,"Use version 2 and at most seven components.")?;
+        let mut kinds=std::collections::HashSet::new();
+        for part in parts {check(kinds.insert(part.kind),"Each built-in component can appear once.")?;rect(part.rect)?;font(part.font_size)?;role(&part.color_role)?;}
+    }
     let c=&self.shared_components; rect(c.header.rect)?;rect(c.footer.rect)?;rect(c.roadmap.rect)?;
     check(c.header.institution_binding=="deck.template.institution" && c.header.section_binding=="current_section.title" && c.header.logo_binding=="deck.template.logo_asset_id" && c.footer.department_binding=="deck.template.department" && c.footer.number_binding=="derived_slide_index_and_count" && c.roadmap.sections_binding=="deck.sections" && c.roadmap.active_binding=="slide.section_id","Unsupported semantic binding; use the fixed names in the template starter.")?;
     let h=&c.header;check(h.logo_size.width.is_finite() && h.logo_size.height.is_finite() && h.logo_size.width>=0.001 && h.logo_size.height>=0.001 && h.logo_size.width<=h.rect.width/2.0 && h.logo_size.height<=h.rect.height,"Logo must fit within the header (at most half its width).")?;
@@ -200,3 +207,15 @@ pub fn bundled_designs() -> Designs {
     });
     DESIGNS.clone()
 }
+
+/// Fixed semantic library; no expressions, arbitrary HTML or custom components.
+#[derive(Clone,Copy,Debug,PartialEq,Eq,Hash,Serialize,Deserialize)]
+#[serde(rename_all="snake_case")]
+pub enum ComponentKind {Logo,Institution,Department,Roadmap,Section,SlideNumber,Divider}
+impl ComponentKind {
+    pub const ALL:[Self;7]=[Self::Logo,Self::Institution,Self::Department,Self::Roadmap,Self::Section,Self::SlideNumber,Self::Divider];
+    pub fn label(self)->&'static str {match self {Self::Logo=>"Logo",Self::Institution=>"Institution",Self::Department=>"Department",Self::Roadmap=>"Roadmap",Self::Section=>"Section indicator",Self::SlideNumber=>"Slide number",Self::Divider=>"Divider"}}
+}
+#[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlacedComponent {pub kind:ComponentKind,pub rect:Rect,pub font_size:f64,pub color_role:String}

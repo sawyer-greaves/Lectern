@@ -157,8 +157,13 @@ window.editorRender = async (html, session) => {
   const paper = new DOMParser().parseFromString(html, 'text/html').querySelector('.slide');
   if (!paper) throw new Error('Missing slide content');
   slide.replaceChildren(...paper.childNodes);
-  slide.style.fontFamily = paper.style.fontFamily;
-  slide.dataset.macros = paper.dataset.macros;
+  // Copy the validated article's colors, typography and dimensions as well as its
+  // children. Draft theme/template previews must not retain the previous palette.
+  slide.style.cssText = paper.style.cssText;
+  for (const name of ['data-macros', 'data-width', 'data-height', 'data-reveal-steps', 'aria-label']) {
+    slide.setAttribute(name, paper.getAttribute(name));
+  }
+  fitSlide();
   slide.dataset.session = session;
   if (window.activeTextEditor) { window.activeTextEditor.destroy(); window.activeTextEditor = null; }
   editing = false; closeText = null;

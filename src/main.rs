@@ -23,7 +23,10 @@ mod v13_verification;
 mod v14_verification;
 mod v15_verification;
 mod v15_refinements_verification;
+mod v16_verification;
 mod template_ui;
+mod design_editor_ui;
+mod design_manager_ui;
 mod project_ui;
 mod workspace;
 mod slide_controls;
@@ -93,7 +96,8 @@ fn main() -> adw::glib::ExitCode {
             controller.initialize_startup(root,opening_activate.get());
         }
         if verify {
-            if std::env::var_os("LECTERN_VERIFY_FIRST_LAUNCH").is_some(){v15_refinements_verification::first_launch(&controller,check_result.clone());}
+            if std::env::var_os("LECTERN_VERIFY_1_6").is_some(){v16_verification::run(&controller,check_result.clone());}
+            else if std::env::var_os("LECTERN_VERIFY_FIRST_LAUNCH").is_some(){v15_refinements_verification::first_launch(&controller,check_result.clone());}
             else if std::env::var_os("LECTERN_VERIFY_1_5_REFINEMENTS").is_some(){v15_refinements_verification::run(&controller,check_result.clone());}
             else if std::env::var_os("LECTERN_VERIFY_1_5").is_some(){v15_verification::run(&controller,check_result.clone());}
             else if std::env::var_os("LECTERN_VERIFY_1_4").is_some(){v14_verification::run(&controller,check_result.clone());}

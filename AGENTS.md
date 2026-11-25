@@ -4,6 +4,18 @@ Read `SPEC.md` before working. It is the authoritative product specification.
 
 ## Current authorization
 
+- On 2026-11-24 the user explicitly invoked 1.6 after editing docs/ROADMAP.md.
+  Implement R07/R06: create/import/export/edit/delete themes and templates,
+  custom copies of bundled designs, live previews, visual placement of the seven
+  approved components (logo, institution, department, roadmap, section indicator,
+  slide number, divider), optional all-off layouts and future-object defaults.
+  Ask before adding other component kinds. Theme preview uses the current template;
+  template preview uses the current theme. Preserve authored object geometry,
+  independent embedded definitions, user roadmap preferences and assets. Validate,
+  document, normal commit/push, then stop for testing. No 1.6 install/publication,
+  new dependencies/downloads/integrations or sandbox expansion. Installed 1.3.0
+  and published releases including 1.5.0 remain unchanged. See SPEC 59.
+
 - v1.5.0 was published as GitHub Latest on 2026-11-24 under the user's explicit
   release request. Source tag9f58ce1c78fb9383ba46b90706013dff55c81972; Flatpak
   commit fabdd4f9fc47b3278271d4e0489475167f8c9f0074d3528285fc6415d448090d;

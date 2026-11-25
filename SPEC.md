@@ -1236,3 +1236,48 @@ appropriate; do not claim installed1.5 or real portal/hardware acceptance. Draft
 upload/digest review then public release publication are within this request.
 Preserve installed commit5e8e8edb…c1c9d89d and selected SVG65aebd94…c6a74.
 Record results and any remaining recipient/manual checks in release docs/NOTES.
+
+
+## 59. 1.6 invoked — visual design authoring — 2026-11-24
+
+The user accepted 1.5 and explicitly requested starting 1.6 using their updated
+ROADMAP preferences. This supersedes the planning-only gates in section 57 and
+older notes; only R07/R06 is authorized. No 1.x compatibility requirement.
+
+Provide native create, edit, import, export and delete controls for themes and
+layouts. Editing creates a fresh custom revision, including when based on a
+bundled default. Originals and other decks retain their independent definitions.
+Draft Save returns to the selector; only parent Apply embeds/remembers drafts as
+one document undo step. Cancel discards draft edits/imports. Personal-library
+Delete is separately confirmed and immediate; it does not remove embedded deck
+copies or participate in document history. Applying an embedded design remembers
+it again. Library deletion checks the reviewed definition under the existing
+writer lock; stale revisions cannot remove a concurrent writer's replacement.
+Built-in designs cannot be deleted. JSON export retains the validated definition.
+
+Themes expose all twelve named colors and Title/Heading/Body/Caption font, size
+and color-role defaults, including explicit presentation-font inheritance. Use
+existing native swatch/family controls and a representative live slide from the
+current template with text/code/tasks/math and a complete named-color legend.
+Template editing uses the current theme, real derived branding and exactly seven
+fixed components: logo, institution, department, roadmap, section indicator,
+slide number and divider. No additional component kinds without user approval.
+Every component is independently optional; zero components is valid. Allow
+selection, dragging, corner resizing, precise fractional geometry, font size and
+named color role. Show/edit content area and future text/equation/media sizes and
+roles. Existing authored objects are never moved/resized by template application.
+Shared components remain derived from presentation branding/sections/slide order.
+
+Visual templates use design version 2 with bounded, typed placements. At most one
+of each fixed component; validated on-slide fractional rectangles, existing font
+and color constraints and defaults fitting the content area. Existing bundled
+and imported v1 layouts remain valid sources for custom copies; no migration
+promise. No arbitrary components, code, HTML/CSS, URL/path bindings or downloads.
+Same model/rendering serves editor, thumbnails, presentation and HTML/PDF export;
+selection handles/content-area outlines are preview aids only. Keep portable
+embedded definitions and existing isolated/muted/offline media/export rules.
+
+Implement, check, document and normal commit/push main; then stop for user testing.
+No 1.6 publication/tag/install, installed-app replacement, new dependency/download,
+host integration, sandbox change or 1.7 work is authorized. Preserve all previous
+releases and user assets, installed 1.3.0 and the user's roadmap wording/preferences.

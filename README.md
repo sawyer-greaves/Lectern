@@ -26,7 +26,7 @@ Version 1.5 adds [project-owned sources and editable ZIP sharing](docs/PORTABLE_
 optional HTML reveal interaction, a first-launch demo and refined editor controls.
 
 See the [1.5.0 release notes](docs/RELEASE_1_5.md).
-The current source version is **1.5.0**; see the [canvas guide](docs/CANVAS.md) and
+The current source version is **1.6.0 development**; see the [design editor guide](docs/DESIGN_EDITOR.md), [canvas guide](docs/CANVAS.md) and
 [rich text guide](docs/RICH_TEXT.md).
 
 ![Lectern editor with academic slides and positioning controls](docs/screenshots/editor-1.1-light.png)

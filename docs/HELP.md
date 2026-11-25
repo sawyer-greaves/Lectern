@@ -315,3 +315,26 @@ choose a blue/orange hue contrasting with the current GNOME accent, with thicker
 dashes and a light outline. These preferences never move objects or add history.
 First-launch state is remembered per profile across version updates; existing
 Lectern data counts as prior use. Help can reopen the demo whenever you want.
+
+
+## Visual themes and templates (1.6)
+
+Defaults → Theme / Template now provides New, Edit, Import, Export and Delete
+from library. Edit makes a named custom revision, including when based on a
+bundled default. Save draft returns to the selector; Apply uses/remembers it as
+one document undo step. Cancel discards draft work. Each presentation retains
+its own embedded definitions. Confirmed library deletion is immediate, preserves
+open/saved decks and is independent of document Undo or parent Cancel. Applying
+an embedded design remembers it again. Built-in designs stay available.
+
+Theme drafts expose twelve color swatches and the four named text styles, with
+explicit presentation-font inheritance. Preview uses the current template and
+sample rich text/code/tasks/math plus a complete color legend. Template drafts
+use the current theme and a fixed optional library: logo, institution, department,
+roadmap, section indicator, slide number and divider. Include components, drag
+them, resize with the lower-right handle or edit fractional X/Y/Width/Height.
+Set font sizes/roles, content area and initial new-object sizes. An all-off
+layout is valid. Existing authored objects never move/resize on template Apply.
+Preview-only outlines/handles never appear in presentation or HTML/PDF export.
+JSON export/import and project/ZIP embedding preserve the validated definitions;
+no custom code, extra components, downloads or new font installation is involved.

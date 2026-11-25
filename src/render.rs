@@ -118,7 +118,9 @@ pub fn slide_body(deck: &Deck, index: usize, figures: &crate::figures::Views) ->
     body=body.replace("style=\"width:",&format!("style=\"{vars}width:"));
     let layout=crate::customization::layout(deck);
     let component_style=|r:crate::model::Rect,size:f64,role:&str|format!("left:{}%;top:{}%;width:{}%;height:{}%;right:auto;bottom:auto;font-size:{size}px;color:{};",r.x*100.0,r.y*100.0,r.width*100.0,r.height*100.0,crate::customization::color(deck,role));
-    if deck.template.id == "academic" || layout.is_some() {
+    if let Some(parts)=layout.and_then(|t|t.placements.as_ref()) {
+        body.push_str(&visual_components(deck,index,figures,parts));
+    } else if deck.template.id == "academic" || layout.is_some() {
         let section = deck.sections.iter().find(|section| Some(&section.id) == slide.section_id.as_ref())
             .map(|section| section.title.as_str()).unwrap_or("");
         let brand = if deck.template.institution.is_empty() { "LECTERN" } else { &deck.template.institution };
@@ -221,4 +223,18 @@ mod tests {
         deck.slides[0].elements[0].rect.x = f64::NAN;
         assert!(document(&deck, 0).is_none());
     }
+}
+
+fn visual_components(deck:&Deck,index:usize,figures:&crate::figures::Views,parts:&[crate::customization::PlacedComponent])->String {
+    use crate::customization::{ComponentKind as K,color};
+    let mut out=String::new();let section=deck.sections.iter().find(|s|Some(&s.id)==deck.slides[index].section_id.as_ref());
+    for p in parts {let r=p.rect;let mut style=format!("position:absolute;box-sizing:border-box;overflow:hidden;left:{}%;top:{}%;width:{}%;height:{}%;font-size:{}px;color:{};",r.x*100.0,r.y*100.0,r.width*100.0,r.height*100.0,p.font_size,color(deck,&p.color_role));
+        let content=match p.kind {
+            K::Institution=>escape(&deck.template.institution),K::Department=>escape(&deck.template.department),K::Section=>escape(section.map(|s|s.title.as_str()).unwrap_or("")),
+            K::SlideNumber=>format!("{:02} / {:02}",index+1,deck.slides.len()),
+            K::Divider=>{style.push_str(&format!("display:flex;align-items:center;"));format!("<span style=\"display:block;width:100%;border-top:2px solid {}\"></span>",color(deck,&p.color_role))},
+            K::Logo=>deck.template.logo_asset_id.as_ref().map(|id|figures.get(id).and_then(|v|v.image.as_ref()).map(|image|format!("<img style=\"width:100%;height:100%;object-fit:contain\" src=\"lectern://app/figures/asset-{}/{}.png\" alt=\"Institution logo\">",escape(id),escape(&image.revision))).unwrap_or_else(||"<span>Logo unavailable</span>".into())).unwrap_or_default(),
+            K::Roadmap=>{let current=deck.sections.iter().position(|s|Some(&s.id)==deck.slides[index].section_id.as_ref());let mut items=String::new();for (i,s) in deck.sections.iter().enumerate(){write!(items,"<span style=\"color:{};{}\"{}>{}</span>",color(deck,if Some(i)==current{"accent"}else{&p.color_role}),if Some(i)==current{"font-weight:bold;"}else{""},if Some(i)==current{" aria-current=\"step\""}else{""},escape(&s.title)).ok();}style.push_str("display:flex;align-items:center;gap:1em;");items}
+        };write!(out,"<div class=\"template-component\" data-component=\"{}\" style=\"{style}\">{content}</div>",p.kind.label()).ok();
+    }out
 }
