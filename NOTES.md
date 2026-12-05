@@ -6884,3 +6884,64 @@ reviewed as GNOME51 system Flathub deployments; SDK parent is the prior pinned
 7e690e58… commit. Use fresh preparation with these current existing inputs.
 Freeze this validated source for packaging; user installed acceptance follows
 manual GitHub installation. No install/update or new download performed.
+
+## 2026-12-05 — v1.7.0 published; manual installation handoff
+
+Frozen validated source19372005f23048986960b99e77e42b1728bbbef4 was normally
+committed/pushed before preparation. Fresh snapshot84717539bcfe contains77 cached
+crates and existing checked Poppler archives/notices. `prepare.py --check` passed
+against both current input files and an exact Git archive of the frozen source.
+Current GNOME51 runtime/SDK and Rust commits are recorded in BUILD-INFO.json;
+no download, install/update or new remote was performed.
+
+`flatpak-builder --sandbox --ccache --disable-rofiles-fuse --disable-download
+--jobs=2 --default-branch=stable --state-dir=.cache/flatpak/builder-state
+--repo=.cache/flatpak/repo-v170-84717539bcfe .cache/flatpak/build-84717539bcfe
+.cache/flatpak/prepared-84717539bcfe/io.github.sawyer_greaves.Lectern.json`
+passed (.cache/flatpak/build-84717539bcfe.log). Rust release compile finished
+in2m09s without Rust warnings; two existing upstream Poppler ignored-pragma
+warnings remain. Fresh unregistered export repo
+preserves previous release repos and app origins. Export commit:
+5edf4e29ec9d78fcbc32961a537e3375df33f5e268f21f213e4161d4a3f0fe94.
+
+Actual packaged ELF ran under `flatpak build --runtime --readonly`, with network/
+IPC, desktop/bus/audio sockets, devices and host/home access removed, granting
+only a disposable owned-assets project read-only. --check-project passed:
+schema13 /15 slides /42 elements (.cache/v17-release-platform-check.log).
+This is uninstalled Platform/ABI/data validation, not installed/portal acceptance.
+Packaged app ID/version/date and Context matched requirements; Context equals the
+published1.5 baseline. All91 compiled GResource files matched a resource rebuilt
+from exact prepared assets, byte-for-byte inside the ELF. Selected icon hash
+remains65aebd9455236f0f3cfed1f9635ca12522fdb06f3a875a0ccfb1c008fa3c6a74.
+Package evidence: .cache/v17-release-package-checks.json.
+
+Created a new bundle under dist/v1.7.0. Independently imported it into another
+unregistered repo, ran ostree fsck (342objects, no errors), and matched its commit,
+metadata and executable bytes to the runtime-checked build. Logs:
+.cache/v17-release-bundle{,-verify}.log. Bundle SHA256:
+dc181eebc0535f776a030c650f8761bf2962b0ddedbafe4914399038a655d99f.
+Matching prepared source/vendor/archives/notices tarball was verified against
+every recorded relative hash, with no unsafe links or private preparation.json
+(.cache/v17-release-source-check.log). BUILD-INFO, INSTALL, release notes (links
+pinned to v1.7.0) and SHA256SUMS complete six explicit artifacts. Five checksum
+entries passed; coreutils also printed stream-fd permission notices in this
+restricted execution environment, so do not call its output warning-free.
+Independent Python hashes and all GitHub server digests matched.
+
+Created a draft at the exact source with six explicit assets. GitHub's by-tag
+endpoint returned404 before the tag existed; authenticated release listing found
+only the intended draft ID470517253. Verified source, names/sizes/uploaded state
+and every GitHub SHA256 digest before publishing by release ID with draft=false,
+prerelease=false and make_latest=true. No duplicate release was created.
+Public Latest API confirms v1.7.0, all six hashes match after publication, and
+remote tag1.7.0 exactly matches19372005f23048986960b99e77e42b1728bbbef4.
+Prior1.5.0/1.3.0 tags remain9f58ce1… /26659dd…; no prior release was changed.
+Public URL: https://github.com/sawyer-greaves/Lectern/releases/tag/v1.7.0
+Evidence: .cache/v17-github-{draft-verified,public-release}.json.
+
+No app was installed by this workflow. Read-only inventory at resume found no
+installed Lectern in this environment; no attempt was made to restore it. User
+will install the GitHub bundle manually and perform actual installed/picker/font/
+BibTeX/hardware checks. Stop here after normal verification-record commit/push;
+no later-roadmap work is authorized. The v1.7.0 tag stays on the frozen source,
+while this documentation-only record advances main.

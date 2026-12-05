@@ -327,3 +327,13 @@ freeze exact source, offline package in a fresh unregistered export repo, verify
 uninstalled runtime and matching bundle/source/notices/checksums, then publish.
 NO agent installation/update, new downloads/dependencies/integrations or sandbox
 change. Preserve installed1.3, development app and every prior release/tag/asset.
+
+## v1.7.0 published — 2026-12-05
+
+GitHub Latest is now1.7.0, source19372005f23048986960b99e77e42b1728bbbef4,
+Flatpak5edf4e29ec9d78fcbc32961a537e3375df33f5e268f21f213e4161d4a3f0fe94. Six explicit assets, matching source/notices,
+checksums, uninstalled Platform and bundle integrity verified (SPEC67/NOTES).
+No installation occurred; user will manually install from GitHub and test.
+Preserve all releases/tags/data and stop for user acceptance; no later work,
+new downloads/dependencies/integrations or sandbox expansion. Read-only inventory
+at resume did not find an installed Lectern; do not restore/install automatically.

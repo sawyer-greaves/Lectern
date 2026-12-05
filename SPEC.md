@@ -1484,3 +1484,17 @@ Preserve installed1.3.0, development app, user data/assets and all previous rele
 tags/repos. No Flatpak/runtime installation/update, Flathub publication, new
 packages/downloads/integrations, remote, signing key or sandbox expansion. User
 will perform installed-app/picker/hardware acceptance after publication.
+
+## 67. v1.7.0 publication and manual acceptance handoff
+
+Published GitHub Latest v1.7.0 on2026-12-05 under SPEC66. Source tag:
+19372005f23048986960b99e77e42b1728bbbef4. Flatpak commit:
+5edf4e29ec9d78fcbc32961a537e3375df33f5e268f21f213e4161d4a3f0fe94.
+Bundle SHA256: dc181eebc0535f776a030c650f8761bf2962b0ddedbafe4914399038a655d99f.
+Six uploaded assets and public SHA256 digests verified, matching prepared source/
+vendor/archives/notices and unchanged sandbox. Existing offline inputs; current
+installed GNOME51 SDK/runtime commits recorded in BUILD-INFO. Native/Rust and
+uninstalled Platform/bundle checks recorded in NOTES; no installation performed.
+The user will manually install/test from GitHub. Preserve every release/tag/asset,
+user data and development app. No later-roadmap work, new dependencies/downloads,
+integrations, sandbox expansion or agent installation authorized by publication.
