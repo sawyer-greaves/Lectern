@@ -7102,3 +7102,74 @@ actions still map to the existing action names. Final offline build passed witho
 warnings (.cache/v18-menu-labels-build.log); no need to repeat media playback for
 two label literals. Earlier167-Rust/31-JS checks remain passing; the menu change
 adds no document behavior. Source freeze and new offline snapshot follow now.
+
+## 2026-12-05 — v1.8.0 published; no installation
+
+Final menu source was normally committed/pushed as
+a02e66fd7630bdc73e6718e21bad0af70b431001. Fresh offline preparation08712ffda8c8
+contains77 cached crates and existing archives/notices. prepare.py --check passed;
+all4574 prepared-file hashes and source-input hashes matched an exact Git archive
+of this commit. Superseded6a4f80058853 was retained and never built/published.
+
+Executed `flatpak-builder --sandbox --ccache --disable-rofiles-fuse
+--disable-download --jobs=2 --default-branch=stable
+--state-dir=.cache/flatpak/builder-state
+--repo=.cache/flatpak/repo-v180-08712ffda8c8
+.cache/flatpak/build-08712ffda8c8
+.cache/flatpak/prepared-08712ffda8c8/io.github.sawyer_greaves.Lectern.json`.
+Exit0; Cargo release compile finished2m45s without Rust warnings; two existing
+upstream Poppler ignored-pragma warnings remain. No network/download/installation.
+Fresh unregistered export commit:
+828484309edce8b8e471190a5639592a077e55f8aa6196b4b93645976d2376dd.
+Log: .cache/flatpak/build-08712ffda8c8.log. SDK/runtime/Rust remain recorded pins.
+
+Package checks verified1.8.0/client date2026-12-05, unchanged Context matching1.7,
+exact launcher SVG bytes and all92 resource files. Direct gresource-on-ELF checking
+initially failed: Rust includes the raw GVariant resource in .rodata, without the
+C-resource section that gresource expects. Rebuilt the exact GResource from the
+prepared assets, matched the full blob inside the ELF and extracted/compared every
+member successfully. This corrected the verifier, not the app. Installed crate/
+application/Rust notices match prepared inputs. ELF SHA256:
+cc87a3d0bfd8669fd0c1f7290f36d4b7aef47afbc55c9c27d52ee3d3daf2c57a.
+Evidence: .cache/v18-release-package-checks.json.
+
+Ran the actual packaged ELF through `flatpak build --runtime --readonly
+--build-dir=/tmp --unshare=network --unshare=ipc --nofilesystem=host
+--nofilesystem=home --nosocket=x11 --nosocket=wayland --nosocket=fallback-x11
+--nosocket=pulseaudio --nosocket=session-bus --nosocket=system-bus --nodevice=all
+--filesystem=<disposable-project>:ro <build> /app/bin/lectern --check-project
+<disposable-project>`. Exit0: schema13 /15 slides /42 elements, including new
+placement metadata in a copy of the generated owned-assets project. Original
+fixture preserved. This is uninstalled runtime/ABI/data checking, not portal or
+physical hardware acceptance (.cache/v18-release-platform-check.log).
+
+Created6 explicit artifacts under dist/v1.8.0. Public prepared-source archive
+contains4573 relative checked source/vendor/archive/notice inputs, BUILDING and
+sanitized BUILD-INFO; no private preparation.json/vendor.log, unsafe paths or
+links. All public source checksums and5 release checksum entries passed via an
+independent Python read. Bundle/source SHA256 respectively:
+f60c9655a304ad825edabe9d252ff2d92ee05001ac0adec286e8383999d71ea3 /
+a1ded76b9b33dccce0d36672248bbf516ec9156734e6332ac9fdb414bf92712c.
+
+Initial build-import-bundle correctly rejected a nonexistent repo; explicitly
+initialized only the new unregistered verify-v180-08712ffda8c8 archive repo, then
+imported successfully. ostree fsck verified342 objects without errors. Its commit,
+executable bytes and metadata match the runtime-checked build exactly. No remote
+was registered and no app installed (.cache/v18-release-bundle-verify.log).
+
+Confirmed no existing1.8 release/draft, then created one draft with all6 explicit
+assets at the frozen commit. Verified every uploaded state/size and GitHub SHA256
+digest before publishing release ID470559066 with draft=false, prerelease=false
+and make_latest=true. Public Latest and by-tag link now resolve to1.8.0; all6
+public digests still match. Remote1.8 tag matchesa02e66f… exactly. Previous1.7/
+1.5/1.3 tags remain19372005… /9f58ce1… /26659dd…; previous1.7 release ID and all
+asset IDs/names/digests are unchanged. Source and prior local release artifacts
+were retained. Evidence: .cache/v18-github-{draft-verified,public-release,latest}.json,
+.cache/v18-release-local-assets.json and .cache/v18-release-tags.txt.
+
+Public release: https://github.com/sawyer-greaves/Lectern/releases/tag/v1.8.0
+No agent app install/update occurred. Manual INSTALL/recipient PowerPoint/media/
+portal/hardware acceptance remains available to the user; no sound-output or
+physical-display test was performed. Stop after this documentation-only commit/
+push. The release tag remains on the validated source, not this publication record.
+No further feature work is authorized.

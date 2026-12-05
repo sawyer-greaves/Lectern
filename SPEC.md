@@ -1558,3 +1558,17 @@ and freeze a fresh source for release; do not publish the earlier snapshot.
 
 Final label correction: Export submenu entries are HTML, PDF, PPTX and ZIP.
 This supersedes the earlier .pptx / Project ZIP menu labels only.
+
+## 70. v1.8.0 published (2026-12-05)
+
+Published GitHub Latest v1.8.0 under SPEC69 and the user's reiterated release
+request. Final Export menu labels are HTML, PDF, PPTX and ZIP. Frozen source tag:
+a02e66fd7630bdc73e6718e21bad0af70b431001. Flatpak commit:
+828484309edce8b8e471190a5639592a077e55f8aa6196b4b93645976d2376dd.
+Bundle SHA256: f60c9655a304ad825edabe9d252ff2d92ee05001ac0adec286e8383999d71ea3.
+Six explicit artifacts include matching prepared source/vendor/notices, build
+identities, install guide, release notes and checksums. Public server digests,
+exact source tag, independent bundle import/fsck/content, unchanged sandbox and
+uninstalled Platform run passed. No agent installation/update occurred. Prior
+releases/tags/assets and user data were retained. Stop here; the user anticipates
+no additional features for now. Future work requires a new request.

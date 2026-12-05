@@ -365,3 +365,14 @@ authorization remains; do not ship the superseded prepared source.
 
 Final label correction: Export submenu entries are HTML, PDF, PPTX and ZIP.
 This supersedes the earlier .pptx / Project ZIP menu labels only.
+
+## v1.8.0 published — 2026-12-05
+
+GitHub Latest1.8.0 is published at the user's repeated explicit request. Source
+a02e66fd7630bdc73e6718e21bad0af70b431001; Flatpak
+828484309edce8b8e471190a5639592a077e55f8aa6196b4b93645976d2376dd.
+Per-video Full screen/On slide and final Export → HTML/PDF/PPTX/ZIP are included.
+All6 public artifacts/server digests, source/notices, independent bundle/import,
+uninstalled Platform and unchanged sandbox verified (SPEC70/NOTES). No install
+or update performed. Preserve all releases, data/assets and installed/development
+apps. Stop after the publication-record commit/push; no further feature authorized.
