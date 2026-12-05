@@ -85,10 +85,12 @@ impl ProjectWindow {
         menu.append(Some("Copy Object"), Some("win.copy-object"));
         menu.append(Some("Paste Object"), Some("win.paste-object"));
         menu.append(Some("Rename Presentation…"), Some("win.rename"));
-        menu.append(Some("Export HTML…"), Some("win.export-html"));
-        menu.append(Some("Export PDF…"), Some("win.export-pdf"));
-        menu.append(Some("Export PowerPoint"), Some("win.export-pptx"));
-        menu.append(Some("Export project ZIP"),Some("win.export-zip"));
+        let exports=gio::Menu::new();
+        exports.append(Some("HTML"),Some("win.export-html"));
+        exports.append(Some("PDF"),Some("win.export-pdf"));
+        exports.append(Some("PPTX"),Some("win.export-pptx"));
+        exports.append(Some("ZIP"),Some("win.export-zip"));
+        menu.append_submenu(Some("Export"),&exports);
         menu.append(Some("Make project copies of all assets"),Some("win.own-assets"));
         let help=gio::Menu::new();help.append(Some("Help & authoring guide…"),Some("win.help"));help.append(Some("Open demo presentation"),Some("win.demo"));menu.append_submenu(Some("Help"),&help);
         menu.append(Some("About Lectern"),Some("win.about"));
@@ -1104,7 +1106,7 @@ impl ProjectWindow {
     async fn pptx_choose(self:&Rc<Self>)->Result<(),String>{
         let filter=gtk::FileFilter::new();filter.set_name(Some("PowerPoint presentation"));filter.add_suffix("pptx");let filters=gio::ListStore::new::<gtk::FileFilter>();filters.append(&filter);
         let name:String=self.deck.borrow().title.chars().take(120).map(|c|if c.is_control()||c=='/'||c=='\\'{'-'}else{c}).collect();
-        let picker=gtk::FileDialog::builder().title("Export PowerPoint").initial_name(format!("{}.pptx",name.trim_matches([' ','.']))).filters(&filters).build();
+        let picker=gtk::FileDialog::builder().title("Export .pptx").initial_name(format!("{}.pptx",name.trim_matches([' ','.']))).filters(&filters).build();
         match picker.save_future(Some(&self.window)).await{Ok(file)=>self.pptx_path(file.path().ok_or("Choose a local PowerPoint destination.")?).await,Err(e)if e.matches(gtk::DialogError::Dismissed)||e.matches(gtk::DialogError::Cancelled)=>Ok(()),Err(e)=>Err(e.to_string())}
     }
     pub async fn pptx_path(self:&Rc<Self>,path:PathBuf)->Result<(),String>{

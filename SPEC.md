@@ -1550,3 +1550,11 @@ bundle commit/content and matching prepared source/notices/checksums, then publi
 to the existing GitHub repo. No agent installation/update, downloads, dependencies,
 integrations, sandbox change, Flathub publication or additional feature work.
 Preserve every previous release/tag/asset, user data and exact app artwork.
+
+Final menu steering while release preparation was in progress: group HTML, PDF,
+.pptx and Project ZIP under one Export submenu in the three-line menu; label the
+PowerPoint entry exactly .pptx. Preserve existing actions/accelerators. Revalidate
+and freeze a fresh source for release; do not publish the earlier snapshot.
+
+Final label correction: Export submenu entries are HTML, PDF, PPTX and ZIP.
+This supersedes the earlier .pptx / Project ZIP menu labels only.

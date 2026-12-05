@@ -1,6 +1,6 @@
 # Lectern 1.8.0
 
-- **Export PowerPoint:** save a `.pptx` with Lectern's appearance, slide order,
+- **Export → PPTX:** save a `.pptx` with Lectern's appearance, slide order,
   overlapping objects and grouped instant reveal steps. Text, math, citations,
   figures and designs become image layers; MP4/WebM videos remain embedded as
   original media, and GIFs remain animated pictures. HTML uses its authored static
@@ -10,6 +10,7 @@
   the same choice for both click-to-play and reveal-and-play. The setting is
   undoable, survives project/clipboard/ZIP sharing and does not move the object.
   Next advance/close stops playback; backward entry never starts playback.
+- A unified Export submenu groups HTML, PDF, PPTX and ZIP.
 - Updated editable demo, README and offline authoring kit explain the final feature
   set and demonstrate both video placements. Existing user assets and saved demo
   edits remain protected.

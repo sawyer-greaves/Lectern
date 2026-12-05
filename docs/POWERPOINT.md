@@ -1,6 +1,6 @@
 # PowerPoint export
 
-In the presentation menu, choose **Export PowerPoint** and save a `.pptx` file.
+In the presentation menu, choose **Export → PPTX** and save a `.pptx` file.
 Keep the Lectern project for future editing: this export prioritizes appearance.
 Playback size (Full screen / On slide) applies to Lectern and HTML; PowerPoint
 keeps native embedded videos on the slide.

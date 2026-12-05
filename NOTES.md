@@ -7077,3 +7077,28 @@ Final playback/release checks observed:
 Freeze this source by normal commit/push, then prepare/package offline in a fresh
 unregistered export repo. Publication is now explicitly authorized by SPEC69;
 installation/update and further features remain excluded. Preserve prior artifacts.
+
+The validated feature source was committed/pushed as5e4c5d134aacda9354b159599cf9eb199e79f9a4.
+Rootless container verification passed; reviewed actual mounts: project only,
+.git read-only, engine/image pseudo-filesystems and no extra user-data mounts.
+User identity, capabilities, absent sensitive host paths and offline policy passed
+(.cache/v18-release-container.log). This verifies the container, not this chat's
+broader read visibility. Offline preparation6a4f80058853 succeeded with77 cached
+crates and existing notices; no app build/install occurred.
+
+While preparing, user requested unified Export submenu and .pptx label. That
+snapshot is superseded and will NOT be built/published. Kept it intact. Replaced
+four menu entries with Export → HTML / PDF / .pptx / Project ZIP, preserving
+existing actions/accelerators, and updated picker/README/guide text. Fresh
+build/native validation, source commit/push and new preparation follow; user
+publication/no-install authorization persists. No dependencies or permissions change.
+
+Unified-menu build passed (.cache/v18-menu-build.log). Fresh app-only native run
+on that build exited0,1.8 CHECK PASSED with both placement/Escape/Undo/Redo paths,
+HTML and finalPPTX/demo outputs (.cache/v18-menu-native-final.log), no warnings.
+User then corrected two labels to PPTX and ZIP to match HTML/PDF. Changed only
+those submenu labels and matching guide/README wording; reviewed all4 submenu
+actions still map to the existing action names. Final offline build passed without
+warnings (.cache/v18-menu-labels-build.log); no need to repeat media playback for
+two label literals. Earlier167-Rust/31-JS checks remain passing; the menu change
+adds no document behavior. Source freeze and new offline snapshot follow now.

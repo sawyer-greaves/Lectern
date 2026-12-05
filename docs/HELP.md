@@ -384,7 +384,7 @@ custom designs below a divider; the line is not a selectable design.
 
 ## Export PowerPoint
 
-Choose Export PowerPoint in the presentation menu and save a `.pptx` file.
+Choose Export → PPTX in the presentation menu and save a `.pptx` file.
 Slides keep their appearance, object stacking and click-driven reveal groups.
 Text, math, citations and figures become images; they are not individually
 editable. Interactive HTML uses its authored static companion. MP4/WebM videos

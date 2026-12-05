@@ -357,3 +357,11 @@ in a fresh unregistered repo, verify uninstalled runtime/bundle/source/notices/
 checksums and publish1.8.0 GitHub release. No installation/update, dependencies,
 downloads/integrations, sandbox change or further features. Preserve prior releases,
 user assets/data and source artwork. Native app-only muted checks remain approved.
+
+Final1.8 menu steering: unified Export submenu with HTML, PDF, .pptx and Project
+ZIP; PowerPoint menu label is .pptx. Retain actions/accelerators, update guide,
+revalidate and freeze a new release source. Existing publication/no-install
+authorization remains; do not ship the superseded prepared source.
+
+Final label correction: Export submenu entries are HTML, PDF, PPTX and ZIP.
+This supersedes the earlier .pptx / Project ZIP menu labels only.
