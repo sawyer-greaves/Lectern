@@ -34,3 +34,5 @@ pub mod design_authoring;
 
 pub mod draft_history;
 pub mod citations;
+
+pub mod pptx;

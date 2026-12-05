@@ -177,3 +177,12 @@ IEEE/APA-style citations in prose, Create → Citations and an optional derived
 References slide. See [citations behavior and checks](CITATIONS.md). Also include
 local design-editor Undo/Redo, solid snap guides and explained ZIP rejection.
 Validate/document/normal commit/push, then user testing; no release/install.
+
+## Current development: 1.8 — PowerPoint export
+
+1.7 is accepted and published. The user invoked appearance-first `.pptx` export
+with embedded video and preserved grouped reveal steps (SPEC68). Ordinary content
+may be rasterized; interactive HTML uses its static companion. Implement and
+validate with existing offline libraries, document, normal commit/push, then stop
+for testing. No 1.8 install/publication or further feature is authorized. See
+[PowerPoint export](POWERPOINT.md).

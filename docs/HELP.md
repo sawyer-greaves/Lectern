@@ -380,3 +380,17 @@ Keyboard slide navigation keeps the selected thumbnail in view without moving
 focus away from the current control. Text-entry arrows and selected-object nudging
 retain their editing behavior. Theme/template lists show built-ins first and
 custom designs below a divider; the line is not a selectable design.
+
+
+## Export PowerPoint
+
+Choose Export PowerPoint in the presentation menu and save a `.pptx` file.
+Slides keep their appearance, object stacking and click-driven reveal groups.
+Text, math, citations and figures become images; they are not individually
+editable. Interactive HTML uses its authored static companion. MP4/WebM videos
+are embedded with their posters and playback settings; GIFs are animated pictures.
+Reveal-and-play video starts with its reveal step and stops at the next step.
+PowerPoint version and available codecs affect playback; MP4 with H.264/AAC is
+the most portable choice. Check the file in the recipient's PowerPoint before
+presenting. Presenter notes and source paths are excluded. Export does not alter
+the editable project. Keep that project or a project ZIP for future editing.

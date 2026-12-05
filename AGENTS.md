@@ -337,3 +337,12 @@ No installation occurred; user will manually install from GitHub and test.
 Preserve all releases/tags/data and stop for user acceptance; no later work,
 new downloads/dependencies/integrations or sandbox expansion. Read-only inventory
 at resume did not find an installed Lectern; do not restore/install automatically.
+
+## 1.8 authorization — 2026-12-05
+
+User accepted 1.7 and requested `.pptx` export, appearance-first (no editability
+required), preserving grouped reveal steps and embedding videos. Flatten HTML
+using its static companion. SPEC68 governs. Reuse existing offline inputs and
+native app-only muted checks; implement/check/document/normal commit/push, then
+stop for testing. No 1.8 publication/install/tag, new dependency/download/integration
+or sandbox change. Preserve existing releases, source artwork and user assets.

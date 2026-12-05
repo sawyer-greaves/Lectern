@@ -5,7 +5,7 @@ use lectern::{object_clipboard::{self, ObjectCopy}, editor::{History, Request}, 
 use crate::workspace::Workspace;
 use webkit6::prelude::WebViewExt;
 
-enum Command { Citations, Startup(PathBuf), Own(bool), ExportZip, Interact(String), About, Present(bool), Notes, Help, Demo, New, Open, Save, SaveAs, Rename, Close, OpenPath(PathBuf), Export(bool) }
+enum Command { Citations, Startup(PathBuf), Own(bool), ExportPptx, ExportZip, Interact(String), About, Present(bool), Notes, Help, Demo, New, Open, Save, SaveAs, Rename, Close, OpenPath(PathBuf), Export(bool) }
 
 pub struct ProjectWindow {
     pub window: adw::ApplicationWindow,
@@ -87,6 +87,7 @@ impl ProjectWindow {
         menu.append(Some("Rename Presentation…"), Some("win.rename"));
         menu.append(Some("Export HTML…"), Some("win.export-html"));
         menu.append(Some("Export PDF…"), Some("win.export-pdf"));
+        menu.append(Some("Export PowerPoint"), Some("win.export-pptx"));
         menu.append(Some("Export project ZIP"),Some("win.export-zip"));
         menu.append(Some("Make project copies of all assets"),Some("win.own-assets"));
         let help=gio::Menu::new();help.append(Some("Help & authoring guide…"),Some("win.help"));help.append(Some("Open demo presentation"),Some("win.demo"));menu.append_submenu(Some("Help"),&help);
@@ -110,13 +111,13 @@ impl ProjectWindow {
         let this = Rc::new(Self { window, html_preview:RefCell::new(None),presentation:RefCell::new(None),workspace: RefCell::new(workspace), deck, location: RefCell::new(location),
             title, content, headers, keys: RefCell::new(keys), actions: RefCell::new(Vec::new()),
             saved, history: RefCell::new(History::default()), text_session: RefCell::new(None), dirty: Cell::new(false), rename_folder: Cell::new(false), busy: Cell::new(false), allow_close: Cell::new(false), figure_links, clipboard_busy: Cell::new(false), last_paste: RefCell::new(Vec::new()), paste_serial: Cell::new(0) });
-        for (name, accelerator) in [("export-zip",""),("own-assets",""),("about",""),("present","F5"),("present-current","<Shift>F5"),("notes","<Control><Shift>n"),("help", "F1"), ("demo", "<Control><Alt>d"), ("new", "<Control>n"), ("open", "<Control>o"), ("save", "<Control>s"),
+        for (name, accelerator) in [("export-pptx",""),("export-zip",""),("own-assets",""),("about",""),("present","F5"),("present-current","<Shift>F5"),("notes","<Control><Shift>n"),("help", "F1"), ("demo", "<Control><Alt>d"), ("new", "<Control>n"), ("open", "<Control>o"), ("save", "<Control>s"),
             ("save-as", "<Control><Shift>s"), ("rename", "F2"), ("export-html", "<Control><Alt>h"), ("export-pdf", "<Control><Alt>p")] {
             let action = gio::SimpleAction::new(name, None);
             let weak = Rc::downgrade(&this);
             action.connect_activate(move |_, _| {
                 if let Some(this) = weak.upgrade() {
-                    let command = match name { "export-zip"=>Command::ExportZip,"own-assets"=>Command::Own(true), "about"=>Command::About,"present"=>Command::Present(false),"present-current"=>Command::Present(true),"notes"=>Command::Notes,"help"=>Command::Help,"demo"=>Command::Demo, "new" => Command::New, "open" => Command::Open,
+                    let command = match name { "export-pptx"=>Command::ExportPptx,"export-zip"=>Command::ExportZip,"own-assets"=>Command::Own(true), "about"=>Command::About,"present"=>Command::Present(false),"present-current"=>Command::Present(true),"notes"=>Command::Notes,"help"=>Command::Help,"demo"=>Command::Demo, "new" => Command::New, "open" => Command::Open,
                         "save" => Command::Save, "save-as" => Command::SaveAs, "export-html"=>Command::Export(false), "export-pdf"=>Command::Export(true), _ => Command::Rename };
                     this.start(command);
                 }
@@ -1019,7 +1020,7 @@ impl ProjectWindow {
         }
         if self.busy.replace(true) { return; }
         self.refresh();
-        let this = self.clone();let exporting=matches!(command,Command::Export(_)|Command::ExportZip);let presenting=matches!(command,Command::Present(_));
+        let this = self.clone();let exporting=matches!(command,Command::Export(_)|Command::ExportZip|Command::ExportPptx);let presenting=matches!(command,Command::Present(_));
         glib::spawn_future_local(async move {
             if let Err(error) = this.execute(command).await { this.message(if exporting {"Export failed"}else if presenting {"Presentation"}else{"Project operation failed"}, &error).await; }
             this.busy.set(false);
@@ -1098,6 +1099,26 @@ impl ProjectWindow {
         self.workspace.borrow().stage.status().set_label("Packaging project assets…");
         let shown=path.clone();io(move||lectern::portable::write_archive(&deck,directory.as_deref(),&path)).await?;
         self.workspace.borrow().stage.status().set_label(&format!("Exported {}",shown.display()));Ok(())
+    }
+
+    async fn pptx_choose(self:&Rc<Self>)->Result<(),String>{
+        let filter=gtk::FileFilter::new();filter.set_name(Some("PowerPoint presentation"));filter.add_suffix("pptx");let filters=gio::ListStore::new::<gtk::FileFilter>();filters.append(&filter);
+        let name:String=self.deck.borrow().title.chars().take(120).map(|c|if c.is_control()||c=='/'||c=='\\'{'-'}else{c}).collect();
+        let picker=gtk::FileDialog::builder().title("Export PowerPoint").initial_name(format!("{}.pptx",name.trim_matches([' ','.']))).filters(&filters).build();
+        match picker.save_future(Some(&self.window)).await{Ok(file)=>self.pptx_path(file.path().ok_or("Choose a local PowerPoint destination.")?).await,Err(e)if e.matches(gtk::DialogError::Dismissed)||e.matches(gtk::DialogError::Cancelled)=>Ok(()),Err(e)=>Err(e.to_string())}
+    }
+    pub async fn pptx_path(self:&Rc<Self>,path:PathBuf)->Result<(),String>{
+        if self.workspace.borrow().inspector.pending.get(){return Err("Correct the pending inspector value before exporting.".into());}
+        if !path.extension().is_some_and(|s|s.eq_ignore_ascii_case("pptx")){return Err("Choose a .pptx export filename.".into());}
+        let deck=self.deck_snapshot();let directory=self.location.borrow().as_ref().map(|l|l.directory.clone());
+        lectern::pptx::validate_destination(&deck,directory.as_deref(),&path)?;
+        let destination=lectern::export::Destination::inspect(&path)?;
+        self.workspace.borrow().stage.status().set_label("Preparing PowerPoint…");
+        let snapshot=io(move||lectern::export::Snapshot::freeze(&deck,directory.as_deref())).await?;
+        self.workspace.borrow().stage.status().set_label("Rendering PowerPoint layers…");
+        let bytes=crate::pptx_ui::render(snapshot).await?;
+        io(move||destination.write(&bytes)).await?;
+        self.workspace.borrow().stage.status().set_label(&format!("Exported {}",path.display()));Ok(())
     }
 
     async fn export_choose(self:&Rc<Self>,pdf:bool)->Result<(),String>{
@@ -1268,6 +1289,7 @@ impl ProjectWindow {
             Command::Startup(root)=>{if let Some(deck)=io(move||lectern::startup::prepare(&root,false)).await?{self.replace(deck,None);}},
             Command::Citations=>self.edit_citations().await?,
             Command::Own(all)=>self.own_choose(all).await?,
+            Command::ExportPptx=>self.pptx_choose().await?,
             Command::ExportZip=>self.zip_choose().await?,
             Command::Interact(id)=>self.interact_html(&id).await?,
             Command::About=>{crate::about_ui::show(&self.window);},

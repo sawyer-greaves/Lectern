@@ -101,7 +101,7 @@ fn u16le(out:&mut Vec<u8>,n:u16){out.extend(n.to_le_bytes());}
 fn u32le(out:&mut Vec<u8>,n:u32){out.extend(n.to_le_bytes());}
 /// ZIP32 STORE: existing media is generally compressed already. Bounded sizes
 /// and generated ASCII member paths need neither ZIP64 nor an extraction parser.
-fn zip(entries:Vec<(String,Vec<u8>)>)->Result<Vec<u8>,String>{
+pub(crate) fn zip(entries:Vec<(String,Vec<u8>)>)->Result<Vec<u8>,String>{
     let count=u16::try_from(entries.len()).map_err(|_|"Too many archive members.")?;
     let mut out=Vec::new();let mut central=Vec::new();
     for(name,data)in entries{

@@ -40,8 +40,9 @@ source features below may be newer than the latest published build.
 - **Present privately:** audience display plus private notes, next-slide preview
   and a pausable timer. F5 starts presenting; Escape ends the whole mode.
 - **Save and share offline:** ordinary editable project folders, portable ZIPs
-  with assets, self-contained interactive HTML and 16:9 PDF. Extract a project
-  ZIP before opening its folder. ZIP includes private notes; HTML/PDF exclude
+  with assets, self-contained interactive HTML, 16:9 PDF and appearance-first
+  PowerPoint with reveal groups and embedded video. See [PowerPoint export](docs/POWERPOINT.md). Extract a project
+  ZIP before opening its folder. ZIP includes private notes; HTML/PDF/PowerPoint exclude
   them. See [portable projects](docs/PORTABLE_PROJECTS.md).
 
 A genuinely new profile opens an editable demo covering these workflows.

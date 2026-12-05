@@ -6945,3 +6945,86 @@ will install the GitHub bundle manually and perform actual installed/picker/font
 BibTeX/hardware checks. Stop here after normal verification-record commit/push;
 no later-roadmap work is authorized. The v1.7.0 tag stays on the frozen source,
 while this documentation-only record advances main.
+
+## 2026-12-05 — 1.8 PowerPoint export implementation
+
+User accepted published 1.7 and invoked 1.8. Confirmed appearance matching rather
+than editability, and preserving reveal steps. Explained intended new PPTX
+packager/UI/layer script, existing export/menu/ZIP helpers, tests/docs and
+1.8 development version before edits. No new dependencies or downloads. Added
+SPEC68/current authorization. Prior tree was clean on 83ed9b3.
+
+Initial offline `bash dev/cargo.sh check --locked` passed for the packager.
+Wiring initially exposed signed image dimensions and missing WebKit trait/worker
+panic conversion; fixed. Subsequent offline build passed. Six initial PPTX Rust
+checks passed: static flattening/determinism, reveal grouping/stacking, embedded
+media byte retention/timing/geometry, malformed layer rejection, privacy/XML
+escaping and source/store output protection. Native generated-only fixture/demo
+exports and unchanged editor-state assertions passed; first PDF-to-raster layer
+prototype was opaque (all PNG alpha 255), so rejected it despite valid OPC. Removed
+the prototype raster helper and switched to transparent WebKit snapshots. Current
+snapshot verification is pending; do not treat the prototype as final acceptance.
+Independent ZIP/XML validator passed initial 2-slide/3-step and 15-slide/2-step
+packages, checking CRC, all internal relationship targets, unique shape/timing IDs,
+content types, privacy and byte-exact MP4/WebM/GIF. Initial Impress PDF import
+succeeded; fontconfig warned about inaccessible host cache paths. Use isolated
+writable cache/profile for subsequent checks. No Office playback check claimed.
+
+Transparent snapshot prototype worked unrooted with no extra window or editor
+reparenting, but the first capture was5120×2880 on a2× display instead of the
+requested2560×1440. Added logical/device-size handling and bounded RGBA resize
+fallback. Final transparent native run exited0 with1.8 CHECK PASSED, including
+full15-slide demo,2-slide reveal/media fixture, reference PDF, rejected invalid
+outputs and unchanged deck/index/selection. Captured overlay PNG alpha spans0–255;
+base layers are opaque. All repeated package/CRC/XML/media-byte checks passed.
+
+Independently composited PNG/native poster shapes using their OOXML geometry and
+compared both fully revealed slides to2560×1440 PDF reference rasters. Mean
+absolute RGB deltas were0.680/0.604/0.600 and0.527/0.502/0.507 on0–255 channels;
+viewed composite1 and confirmed logo/text/math/HTML companion/media/roadmap layout.
+Existing headless Impress imported both finalfixture and15-slide demo toPDF;
+demo PDF has15 pages at960×540pt. ODP roundtrip recognized all3 on-click instant
+appear steps with visibility sets. It did NOT preserve embedded MP4/WebM as media
+in the ODP conversion, so this is animation-structure/static-import evidence,
+not a media-playback check. Original PPTX package embeds all media byte-for-byte
+and follows native videoFile/p14 media relationships. Actual Microsoft PowerPoint
+codec/playback/reveal-and-play acceptance is explicitly pending user testing.
+No installation/integration or download was performed to extend these checks.
+
+Final checks (executed, not planned):
+- `bash dev/cargo.sh test --locked > .cache/v18-rust.log 2>&1`: exit0,
+  165 tests (159 existing plus6 new), no Rust warnings. Added the2048-layer bound
+  case afterward; `bash dev/cargo.sh test --locked --test pptx` passed all7
+  (.cache/v18-pptx-final.log), making166 distinct passing Rust checks.
+- `bash dev/cargo.sh build --locked > .cache/v18-build-final.log 2>&1`: exit0,
+  no compiler warnings; waited for the test build artifact lock.
+- `node --test dev/tests/*.test.cjs`: all7 files passed. Also ran each file
+  directly (`for test_file in dev/tests/*.test.cjs; do node "$test_file" || exit;
+  done`) to expose individual TAP counts:31 cases passed,0 failed
+  (.cache/v18-js-cases.log), including2 new layer-preparation checks.
+- Final native command: `env GDK_BACKEND=x11 GDK_SCALE=1
+  G_DEBUG=fatal-criticals LECTERN_VERIFY_APPEARANCE=light LECTERN_VERIFY_RENDER=1
+  LECTERN_VERIFY_1_8=1 ./target/debug/lectern`; repeated with GDK_SCALE=2 and
+  dark appearance. Both exited0 with1.8 CHECK PASSED, including unchanged
+  Undo/Redo availability, deck, selected object and active slide. Logs:
+  .cache/v18-native-final-{light,dark}.log. Both explicitly forced-scale runs
+  reported thumbnail crop retry failures before successful export; do NOT call
+  these warning-free thumbnail checks. The earlier unforced transparent native
+  run passed without these messages (.cache/v18-native-transparent.log). Main
+  stage/thumbnail code was not changed by1.8; final PowerPoint layers and reference
+  PDF still completed successfully at both forced scales.
+- `python3 dev/test-pptx.py .cache/v18-check/fixture.pptx
+  .cache/v18-check/demo.pptx` passed again on final outputs. Independent existing
+  Pillow inspection confirmed all6 fixture rasters2560×1440, opaque base layers
+  and transparent overlays with alpha0–255. Two preliminary inline inspections
+  had an unmatched-parenthesis typo; corrected inspection passed.
+- `git diff --check` passed. Selected SVG remains SHA256
+  65aebd9455236f0f3cfed1f9635ca12522fdb06f3a875a0ccfb1c008fa3c6a74.
+  Cargo lock changes only Lectern's version, with no dependency additions.
+
+User testing remains required for actual PowerPoint playback, entrance navigation,
+GIF behavior and codecs on their destination machine, and real portal picker
+cancel/overwrite interactions. Existing destination atomic/race tests passed in
+the full suite; no actual PowerPoint application or new software was installed.
+No1.8 release/tag/package/install or later feature work. Commit/push this validated
+checkpoint normally, then stop for user testing; published1.7 remains unchanged.

@@ -1498,3 +1498,32 @@ uninstalled Platform/bundle checks recorded in NOTES; no installation performed.
 The user will manually install/test from GitHub. Preserve every release/tag/asset,
 user data and development app. No later-roadmap work, new dependencies/downloads,
 integrations, sandbox expansion or agent installation authorized by publication.
+
+## 68. Version 1.8 — appearance-first PowerPoint export (2026-12-05)
+
+The user accepted 1.7 and explicitly requested `.pptx` export as the final new
+feature for now. Confirmed: ordinary content need not be editable; match Lectern's
+appearance, preserve reveal steps, keep videos embedded. Interactive HTML may be
+flattened or linked; use its authored static companion, without executing HTML.
+
+Add menu → Export PowerPoint and a local `.pptx` picker. Freeze validated sources
+before rendering; preserve text, math, citations, figures, themes, templates and
+backgrounds as raster appearance layers. Keep source stacking order and source
+slide count. Translate grouped reveal steps into click-driven instant whole-object
+entrances; no fades, motion, transitions or timed slide advances. Use native
+embedded original MP4/WebM media with source poster, contained geometry, mute/loop
+settings, click playback and reveal-and-play timing. GIFs remain embedded animated
+pictures. Recipient PowerPoint media/animation support requires manual testing;
+no transcoding, codec installation or new dependency is authorized.
+
+Preserve document/history/selection, private notes, source files and earlier
+releases. Export no private notes, raw bibliography, interactive HTML code or
+linked-source paths. Validate destination separately from project/source assets;
+write atomically and preserve previous output on failure/cancel. Bound layers,
+raster dimensions, source memory and package size. Reuse existing frozen offline
+WebKit rendering and ZIP support. No document schema/migration requirement.
+
+Implement/check/document/normal commit/push, then stop for user testing. Do not
+install, publish/tag 1.8, add dependencies/downloads/integrations, change sandbox
+permissions or begin another feature. The 1.7 publication authorization applied
+to 1.7 only. See docs/POWERPOINT.md for behavior and reproducible checks.

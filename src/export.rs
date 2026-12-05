@@ -19,6 +19,17 @@ fn uri(mime:&str,bytes:&[u8])->String{format!("data:{mime};base64,{}",glib::base
 pub struct Snapshot {deck:Deck,views:Views,images:BTreeMap<String,String>,media:BTreeMap<String,(String,String)>,fonts:String,html_figures:BTreeMap<String,String>}
 impl Snapshot {
     pub fn deck(&self)->&Deck {&self.deck}
+    pub fn pptx_media(&self,ids:&[String])->Result<BTreeMap<String,crate::pptx::Media>,String>{
+        let mut result=BTreeMap::new();
+        for id in ids {
+            let asset=self.deck.assets.iter().find(|a|&a.id==id).ok_or("Missing frozen media asset.")?;
+            let (_,data)=self.media.get(id).ok_or("Missing frozen media bytes.")?;
+            let image=self.views.get(id).and_then(|v|v.image.as_ref()).ok_or("Missing frozen media dimensions.")?;
+            let poster=self.images.get(id).and_then(|s|s.strip_prefix("data:image/png;base64,")).ok_or("Missing frozen media poster.")?;
+            result.insert(id.clone(),crate::pptx::Media{kind:asset.media_type,bytes:glib::base64_decode(data),poster:glib::base64_decode(poster),width:u32::try_from(image.width).map_err(|_|"Invalid video width.")?,height:u32::try_from(image.height).map_err(|_|"Invalid video height.")?});
+        }Ok(result)
+    }
+
     pub fn freeze(deck:&Deck,directory:Option<&Path>)->Result<Self,String>{
         deck.validate()?;let mut used=BTreeSet::new();
         for object in deck.slides.iter().flat_map(|slide|&slide.elements){for id in object.content.asset_ids(){used.insert(id);}}
