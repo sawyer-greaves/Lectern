@@ -246,3 +246,15 @@ Use existing offline inputs and identical finish-args. Export into a fresh,
 unregistered .cache/flatpak/repo-v150-<id> so building does not update the installed
 app's local origin. Preserve existing repos/builds/releases, and do not add a
 remote or install/update a runtime/app. No Flathub or 1.6 work.
+
+## Current1.7 release authorization — 2026-11-25
+
+The user explicitly requested a GitHub1.7.0 release and will manually install and
+run acceptance from GitHub. After final checks, freeze validated source and build
+with the existing offline inputs and unchanged finish-args. Use a fresh,
+unregistered `.cache/flatpak/repo-v170-<id>`; never export into the installed app's
+origin. Verify source/bundle/metadata/commit/digests and uninstalled Platform51
+runtime behavior, then publish matching artifacts and installation instructions.
+No installation/update or new downloads, remotes, keys or Flathub integration.
+See SPEC66 and docs/RELEASE_1_7.md. Installed/picker/hardware acceptance is the
+user's next step; publication does not claim it has passed.

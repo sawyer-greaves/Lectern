@@ -56,11 +56,7 @@ fn design_selector(fields:&gtk::Box,window:&adw::ApplicationWindow,dialog:&adw::
     let (catalog,conflict)=lectern::design_library::selection_catalog(&deck.designs,&library);
     let data=Rc::new(RefCell::new(catalog));let imported=Rc::new(RefCell::new(Vec::<lectern::customization::DesignChange>::new()));
     let choice=gtk::DropDown::new(None::<gtk::StringList>,None::<gtk::Expression>);
-    let refill=move |choice:&gtk::DropDown,d:&lectern::customization::Designs|{
-        let names=lectern::customization::display_names(if palette {lectern::customization::THEMES.iter().map(|(_,name)|name.to_string()).chain(d.palettes.iter().map(|p|p.name.clone())).collect()}else{["Blank".into(),"Lectern".into()].into_iter().chain(d.templates.iter().map(|t|t.name.clone())).collect()});
-        choice.set_model(Some(&gtk::StringList::new(&names.iter().map(String::as_str).collect::<Vec<_>>())));
-    };refill(&choice,&data.borrow());
-    choice.set_selected(if palette {lectern::customization::THEMES.iter().position(|(id,_)|*id==deck.theme_id).map(|i|i as u32).unwrap_or_else(||data.borrow().palettes.iter().position(|p|p.id==deck.theme_id).map_or(0,|i|i as u32+2))}else{data.borrow().templates.iter().position(|t|t.id==deck.template.id).map_or(u32::from(deck.template.id=="academic"),|i|i as u32+2)});
+    crate::design_choices::refill(&choice,&data,palette,if palette{&deck.theme_id}else{&deck.template.id});
     fields.append(&choice);let import=gtk::Button::with_label(if palette {"Import theme"}else{"Import template"});fields.append(&import);
     let info=if !warning.is_empty(){warning}else if conflict{"A library design differs from this presentation's embedded version. The presentation version is retained; rename an edit to keep both.".into()}else{"Apply remembers imported/selected custom designs for future presentations and restarts. Save keeps this project self-contained.".into()};
     let status=gtk::Label::new(Some(&info));status.set_wrap(true);status.set_max_width_chars(55);fields.append(&status);
@@ -84,7 +80,7 @@ fn design_selector(fields:&gtk::Box,window:&adw::ApplicationWindow,dialog:&adw::
                         if conflict{return Err("Design ID conflicts with a saved definition; change the imported ID.".into());}
                         *data.borrow_mut()=all;*library.borrow_mut()=saved;imports.borrow_mut().push(lectern::customization::DesignChange::new(design));Ok(id)
                     });
-                    match result{Ok(id)=>{refill(&choice,&data.borrow());let d=data.borrow();choice.set_selected(if palette {d.palettes.iter().position(|p|p.id==id).unwrap() as u32+2}else{d.templates.iter().position(|t|t.id==id).unwrap() as u32+2});status.set_label("Validated. Apply saves to this presentation and your personal library.");},Err(e)=>status.set_label(&e)}
+                    match result{Ok(id)=>{crate::design_choices::refill(&choice,&data,palette,&id);status.set_label("Validated. Apply saves to this presentation and your personal library.");},Err(e)=>status.set_label(&e)}
                 },Err(e) if e.matches(gtk::DialogError::Dismissed)||e.matches(gtk::DialogError::Cancelled)=>(),Err(e)=>status.set_label(&e.to_string())
             }button.set_sensitive(true);parent.set_response_enabled("apply",true);
         });

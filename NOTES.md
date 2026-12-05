@@ -6771,3 +6771,116 @@ picker interaction and user acceptance of the new layouts/themes remain manual
 checks. Normal commit/push then stop for testing. Recovery: retain logs and
 rebuild/rerun the affected documented offline/native command after any fix;
 never install or overwrite user assets to repair a test fixture.
+
+## 2026-11-25 — Final 1.7 keyboard viewport and design chooser polish
+
+Explained intended files before edits. Native arrows and canvas previous/next
+now share index selection plus minimal Adjustment.clamp_page scrolling, with an
+idle retry for row allocation, retaining keyboard focus. Existing text-edit/
+object-nudge/modifier guards stay unchanged. Chooser refresh uses a shared helper:
+stably group exact bundled definitions before customs in the dialog-only catalog,
+retain IDs, and draw a separator above the first custom popup row without adding
+a model entry. Release catalog borrows and freeze selection notifications while
+rebuilding GTK models; retain standard rendering of the closed control. All
+import/New/Edit/Delete refresh paths use the same helper; bundle protection uses
+the same exact-definition classification. No saved deck/library ordering rewrite.
+
+Planned focused checks: offline compile/test/build; generated native polish mode
+with15-slide demo, two window/panel sizes, keyboard scroll bounds/focus, canvas
+navigation, real theme/template popup lines, built-in Delete protection and custom
+Apply/Undo mapping. Capture in light/dark and inspect. No new dependency, download,
+installation, release/tag/publication, integration or sandbox change.
+
+`bash dev/cargo.sh check --locked` passed (.cache/v17-polish-check.log) with one
+unused import warning in the new diagnostic; removed it explicitly. Then
+`bash dev/cargo.sh test --locked` passed159 tests with no warnings/failures
+(.cache/v17-polish-rust.log). `bash dev/cargo.sh build --locked` passed
+(.cache/v17-polish-build.log). No JS, stage-rendering or export-data changes in this polish.
+
+Native command now running: `timeout 600s env GDK_BACKEND=x11
+G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_APPEARANCE=light
+LECTERN_VERIFY_BUNDLES=1 LECTERN_VERIFY_1_7_POLISH=1 ./target/debug/lectern`.
+Expect viewport/focus and grouped-chooser assertions, `BUNDLES CHECK PASSED` and
+exit0. Repeat with dark appearance. Retain failed logs; rebuild with the same
+offline command after a fix and rerun the affected check. No installation or
+permission expansion is a recovery step. Actual physical keyboard acceptance
+remains the user's testing gate.
+
+First combined native run passed all viewport/focus/canvas assertions and found
+one mapped popup divider with correct choice/Delete states. Its window capture
+omitted the separate GTK popup surface, then preview preparation timed out after
+Apply and it ultimately exited1 (Design settings missing), so it is not a clean
+full native pass (.cache/v17-polish-native-light.log). The attempted diagnostic-
+process cleanup found no matching live process and sent no signal; the check had
+finished on its own. Replace only diagnostic capture with the popup's own GTK
+render node, explicitly pop it down/allow frames before Apply, and poll for the
+expected settings dialog instead of assuming250ms. Keep this failure evidence;
+these test changes do not establish the old timeout's cause. Rerun with current
+binary; a chooser-only mode permits focused popup capture in a fresh process.
+
+The chooser-only rerun stalled before producing a fresh popup image. Stopped
+only PID1581546 after verifying its executable and exact diagnostic environment;
+the session returned143 by that explicit stop (.cache/v17-polish-choosers-light.log),
+not a pass. Switch diagnostic capture from the native GtkPopover to its GtkListView
+content using the main renderer, and add fixture/popup/Apply progress markers.
+No product code changes or new display/capture integration. A clean rerun is still
+required; the stall's location/cause must not be inferred from the old log alone.
+
+Focused chooser rerun passed all popup/grouping/Apply/Undo/ID-collision/Delete
+assertions and exited0 without warnings (.cache/v17-polish-choosers-light-2.log).
+Capturing the popup list content avoids capturing its native surface; the PNG is
+transparent because the surrounding popover paints its backdrop. Add that actual
+native named background color to the diagnostic snapshot for visual review.
+Retain the selected-item checkmark in the custom popup factory (GtkListItem
+selected binding), alongside the new divider. Rebuild/check current final code;
+no change to the closed selector or selectable model items.
+
+## 2026-11-25 — Explicit1.7 GitHub release request
+
+User requested creating the release and will manually install/test from GitHub.
+Explained intended release metadata/notes, exact source freeze, fresh unregistered
+Flatpak repo and explicit bundle/source/checksum/instructions assets before edits.
+Updated AppStream1.7.0 stable/client date2026-11-25, retaining previous entries;
+added release guide and current authorization. No agent installation authorized.
+
+Read existing preparation/release workflow. Existing Flatpak tools and GNOME
+Platform51/SDK51/Rust26.08 inventory passed, unchanged commits2ec125d2…112663 /
+7e690e58…98020 /14774ceb…14ebc. gh release list succeeded: Latest1.5.0, no1.7.0.
+Read-only remote tags1.5.0/1.3.0 remain9f58ce1… /26659dd…; no1.7.0 tag exists.
+Final UI native validation remains in progress; offline preparation/build/source/
+bundle/API-digest checks and publication follow after exact source freeze.
+
+## 2026-12-05 — Resume explicit1.7 release handoff
+
+User resumed publication work, retaining SPEC66/no-agent-install authorization.
+Working changes are the pending final polish and release metadata; no source
+commit/prepared1.7 package or GitHub1.7 release existed at resume. The earlier dark
+native log completed all viewport/chooser/Apply/Undo assertions and printed
+BUNDLES CHECK PASSED, with one recovered thumbnail-preparation timeout; its old
+exec session no longer exists, so no fresh zero-exit observation is claimed.
+Run the final focused light chooser check now before source freeze.
+
+Inventory recheck: existing GNOME Platform51 is now8aba85f0de529e165481ae5e7162643aae8b85ef3522e09680b7fb7fa277dcac,
+SDK51 now17ad4fe17f65974cd25cbe07a55c06e836a4370bd339727bf871bf71f8ab9d58;
+Rust26.08 remains14774ceb…14ebc. These changed externally during the pause; no
+update/download was performed here. Inspect their identities and record current
+commits in fresh preparation/build metadata rather than claiming old pins.
+Read-only `flatpak info --user --show-commit io.github.sawyer_greaves.Lectern`
+reported not installed; do not restore/install anything or claim installed1.3 is
+currently present. GitHub still lists1.5 as Latest and no1.7 release. Adjusted only
+new AppStream1.7 release date to the actual client publication date2026-12-05.
+
+Final focused native command repeated with LECTERN_VERIFY_1_7_CHOOSERS_ONLY=1
+in light appearance on the current environment: all grouping/divider/Apply/Undo/
+Delete/collision assertions passed, no warnings, observed exit0
+(.cache/v17-polish-choosers-light-final.log). Viewed both popup list captures on
+their native background: complete built-in group, one line, custom last, selected
+checkmark visible. Final159 Rust tests remain passing in
+.cache/v17-polish-rust-final.log, and build in .cache/v17-polish-build-final.log.
+Full dark navigation/chooser assertions passed as recorded above, retaining the
+one recovered preview timeout rather than calling that run warning-free.
+AppStream validation and git diff --check passed. Current SDK/Platform identities
+reviewed as GNOME51 system Flathub deployments; SDK parent is the prior pinned
+7e690e58… commit. Use fresh preparation with these current existing inputs.
+Freeze this validated source for packaging; user installed acceptance follows
+manual GitHub installation. No install/update or new download performed.

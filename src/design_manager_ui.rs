@@ -26,48 +26,7 @@ fn selected_design(
         Imported::Template(data.templates[i - 2].clone())
     }
 }
-fn refresh_choices(
-    choice: &gtk::DropDown,
-    data: &lectern::customization::Designs,
-    palette: bool,
-    id: &str,
-) {
-    let names: Vec<String> = if palette {
-        lectern::customization::THEMES
-            .iter()
-            .map(|(_, n)| n.to_string())
-            .chain(data.palettes.iter().map(|p| p.name.clone()))
-            .collect()
-    } else {
-        ["Blank".into(), "Lectern".into()]
-            .into_iter()
-            .chain(data.templates.iter().map(|p| p.name.clone()))
-            .collect()
-    };
-    let names = lectern::customization::display_names(names);
-    choice.set_model(Some(&gtk::StringList::new(
-        &names.iter().map(String::as_str).collect::<Vec<_>>(),
-    )));
-    choice.set_selected(if palette {
-        data.palettes
-            .iter()
-            .position(|p| p.id == id)
-            .map_or(0, |i| i as u32 + 2)
-    } else {
-        data.templates
-            .iter()
-            .position(|p| p.id == id)
-            .map_or(u32::from(id == "academic"), |i| i as u32 + 2)
-    });
-}
-fn bundled(design: &lectern::customization::Imported) -> bool {
-    use lectern::customization::Imported;
-    let b = lectern::customization::bundled_designs();
-    match design {
-        Imported::Palette(p) => b.palettes.contains(p),
-        Imported::Template(t) => b.templates.contains(t),
-    }
-}
+fn bundled(design: &lectern::customization::Imported) -> bool { design.is_bundled() }
 pub(crate) fn management(
     fields: &gtk::Box,
     window: &adw::ApplicationWindow,
@@ -144,7 +103,7 @@ pub(crate) fn management(
                                 Imported::Template(t)=>{let mut all=data.borrow_mut();if let Some(old)=all.templates.iter_mut().find(|v|v.id==t.id){*old=t.clone();}else{all.templates.push(t.clone());}},
                             }
                             imports.borrow_mut().push(change);
-                            refresh_choices(&choice,&data.borrow(),palette,&id);
+                            crate::design_choices::refill(&choice,&data,palette,&id);
                             status.set_label("Design ready. Apply saves it to this presentation and your library; Cancel discards it.");
                         }
                         Err(e)=>status.set_label(&e),
@@ -249,8 +208,9 @@ pub(crate) fn management(
                     if retained {let mut all=data.borrow_mut();if let Some(original)=embedded.palettes.iter().find(|p|&p.id==id){if let Some(row)=all.palettes.iter_mut().find(|p|&p.id==id){*row=original.clone();}}if let Some(original)=embedded.templates.iter().find(|t|&t.id==id){if let Some(row)=all.templates.iter_mut().find(|t|&t.id==id){*row=original.clone();}}}
                     if !retained {
                         {let mut all=data.borrow_mut();all.palettes.retain(|p|&p.id!=id);all.templates.retain(|t|&t.id!=id);}
-                        refresh_choices(&choice,&data.borrow(),palette,"");
+                        crate::design_choices::refill(&choice,&data,palette,"");
                     }
+                    if retained {crate::design_choices::refill(&choice,&data,palette,id);}
                     status.set_label(if retained {"Removed from your library. This presentation retains its design; Apply remembers it again."}else{"Removed from your library and draft choices. Saved presentations retain their own definitions."});
                 }
                 Err(e)=>status.set_label(&e),

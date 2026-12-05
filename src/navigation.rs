@@ -14,12 +14,27 @@ fn target(key: gdk::Key, modifiers: gdk::ModifierType, current: usize, count: us
     }
 }
 
+/// Reveal the selected paper with the smallest scroll; never transfer keyboard focus.
+fn reveal_selected(slides:&gtk::ListBox) {
+    let Some(row)=slides.selected_row() else{return;};
+    let Some(scroll)=slides.ancestor(gtk::ScrolledWindow::static_type()).and_then(|w|w.downcast::<gtk::ScrolledWindow>().ok()) else{return;};
+    let Some(bounds)=row.compute_bounds(slides) else{return;};
+    scroll.vadjustment().clamp_page(bounds.y() as f64,(bounds.y()+bounds.height()) as f64);
+}
+pub fn select_index(slides:&gtk::ListBox,index:usize) {
+    slides.select_row(slides.row_at_index(index as i32).as_ref());
+    reveal_selected(slides);
+    // A structural edit can select a row before GTK allocates its final height.
+    let weak=slides.downgrade();
+    glib::idle_add_local_once(move||{if let Some(slides)=weak.upgrade(){reveal_selected(&slides);}});
+}
+
 pub fn select(slides: &gtk::ListBox, key: gdk::Key, modifiers: gdk::ModifierType, count: usize) -> glib::Propagation {
     let Some(current) = slides.selected_row().and_then(|row| usize::try_from(row.index()).ok()) else {
         return glib::Propagation::Proceed;
     };
     let Some(next) = target(key, modifiers, current, count) else { return glib::Propagation::Proceed; };
-    slides.select_row(slides.row_at_index(next as i32).as_ref());
+    select_index(slides,next);
     glib::Propagation::Stop
 }
 

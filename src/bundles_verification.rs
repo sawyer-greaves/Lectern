@@ -12,7 +12,12 @@ pub fn fixture() -> project::Loaded {
     let root = crate::verification::directory()
         .unwrap()
         .join(format!(".cache/bundles-{}", new_id()));
-    let deck = lectern::demo::prepare(&root).unwrap();
+    let mut deck = lectern::demo::prepare(&root).unwrap();
+    if std::env::var_os("LECTERN_VERIFY_1_7_POLISH").is_some(){
+        let mut theme=lectern::design_authoring::theme(&deck);theme.id="polish-theme".into();theme.name="Custom theme".into();
+        let mut template=lectern::design_authoring::template(&deck);template.id="polish-template".into();template.name="Custom template".into();
+        deck.designs.palettes.push(theme);deck.designs.templates.push(template);
+    }
     project::save(&root, &deck, None).unwrap();
     eprintln!("BUNDLES FIXTURE: {}", root.display());
     project::load(&root).unwrap()
@@ -22,6 +27,7 @@ pub fn run(controller: &Rc<ProjectWindow>, failed: Rc<Cell<bool>>) {
     glib::spawn_future_local(async move {
         let result:Result<(),String>=async {
             wait(&c).await?;
+            if std::env::var_os("LECTERN_VERIFY_1_7_POLISH").is_some(){return crate::v17_polish_verification::run(&c).await;}
             let directory=c.project_directory().ok_or("Missing fixture directory")?;
             let original=c.deck_snapshot();
             if c.workspace.borrow().previews.iter().any(|p|p.paintable().is_none()){return Err("Missing demo thumbnail".into());}

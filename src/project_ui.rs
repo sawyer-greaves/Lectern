@@ -791,7 +791,7 @@ impl ProjectWindow {
                 let workspace = self.workspace.borrow();
                 let index = workspace.stage.index();
                 let next = if matches!(request, Request::Next) { (index + 1).min(self.deck.borrow().slides.len() - 1) } else { index.saturating_sub(1) };
-                workspace.slides.select_row(workspace.slides.row_at_index(next as i32).as_ref());
+                crate::navigation::select_index(&workspace.slides,next);
             }
             Request::Editing { .. } | Request::CancelEditing | Request::Playback {..} => (),
         }

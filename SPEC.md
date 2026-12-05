@@ -1453,3 +1453,34 @@ Show invalid bibliography selection/source errors in native error red; clear
 error styling on successful replacement/removal. Retain status text and Cancel.
 Validate, document, normal commit/push, then stop for testing. No release/tag,
 installation, new dependencies/downloads/integrations or sandbox expansion.
+
+## 65. Final 1.7 navigation and chooser refinements
+
+On 2026-11-25 the user accepted the refreshed designs/demo and requested that
+arrow-key slide changes keep the selected thumbnail visible. Cover native
+capture-key navigation and canvas previous/next requests. Scroll just enough to
+reveal the row, including after allocation, without transferring focus or changing
+objects, document data/history or text-entry/object-nudge keyboard behavior.
+
+Theme/template drop-downs group built-ins first and customs afterward, separated
+by one popup divider when custom entries exist. The divider is not a model item,
+keyboard stop or design. Preserve design IDs, saved-definition collision policy,
+custom selection, imported/edited/new/deleted catalog refresh and bundled Delete
+protection. Changing presentation-only ordering must not rewrite saved definitions.
+Use existing GTK APIs and no new dependencies or integrations. Validate/document,
+normal commit/push, then stop for testing; no1.7 installation/release/tag/publication.
+
+## 66. Explicit 1.7 GitHub release handoff
+
+On 2026-11-25, while final1.7 checks were running, the user explicitly requested
+creating the GitHub release and said they will manually install from GitHub and
+run acceptance there. This supersedes the1.7 stop-before-publication gate, not
+the no-agent-install boundary. Finish current validated changes/docs and normal
+commit/push; freeze the exact source, prepare/build offline with existing inputs,
+unchanged sandbox and a fresh unregistered export repo, verify packaged metadata,
+uninstalled runtime/ABI, bundle import/commit/content and matching source/notices/
+checksums, then publish v1.7.0 with explicit assets to the existing repository.
+Preserve installed1.3.0, development app, user data/assets and all previous releases/
+tags/repos. No Flatpak/runtime installation/update, Flathub publication, new
+packages/downloads/integrations, remote, signing key or sandbox expansion. User
+will perform installed-app/picker/hardware acceptance after publication.

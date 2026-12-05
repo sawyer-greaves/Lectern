@@ -375,3 +375,8 @@ a References slide with only cited entries. Linked sources refresh automatically
 use Choose / relink for source errors. See [citations](CITATIONS.md) for ownership,
 formatting limits, history, export and testing details. Theme/template editors
 also have their own Undo/Redo buttons and Ctrl+Z/Ctrl+Shift+Z.
+
+Keyboard slide navigation keeps the selected thumbnail in view without moving
+focus away from the current control. Text-entry arrows and selected-object nudging
+retain their editing behavior. Theme/template lists show built-ins first and
+custom designs below a divider; the line is not a selectable design.

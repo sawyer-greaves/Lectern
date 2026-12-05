@@ -161,3 +161,13 @@ preview warnings. It writes disposable projects/captures under `.cache`, checks
 all15 demo slides and thumbnails, then exports HTML/PDF/ZIP and inspects native
 error styling. Build offline first with `bash dev/cargo.sh build --locked`.
 Keep a failed log, fix/rebuild, and rerun; installation is not a recovery step.
+
+Theme/template popup choices group bundled designs above custom definitions with
+one divider when custom choices exist. Saved project versions still win matching
+IDs; an edited saved variation is treated as custom. The divider does not add a
+choice or affect which design Apply/Edit/Export/Delete targets.
+
+For the focused final1.7 navigation/chooser check, add
+`LECTERN_VERIFY_1_7_POLISH=1` to that generated native command. It checks thumbnail
+visibility/focus at two sizes, canvas arrows, popup separators, grouped IDs,
+Apply/Undo and bundled Delete protection using disposable custom designs.

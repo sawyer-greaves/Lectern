@@ -310,3 +310,20 @@ editable demo/README, two discretionary themes and red bibliography errors.
 Validate/document/normal commit/push, stop for testing. Preserve installed and
 published versions, exact source artwork and user files. No install/publication,
 new dependencies/downloads/integrations or sandbox change.
+
+## Final 1.7 polish — 2026-11-25
+
+User accepted previous refinements. Implement SPEC65: keep the selected editing
+slide's thumbnail visible during keyboard navigation; group built-in designs above
+customs with a nonselectable popup divider. Preserve identity/history/focus and
+all existing offline/native limits. Validate/document/normal commit/push, then
+stop for testing; no installation or release publication.
+
+## 1.7 publication explicitly requested — 2026-11-25
+
+User now requests GitHub1.7 release and will manually install/test it themselves.
+SPEC66 supersedes1.7's no-publication gate. Finish checks/docs/normal commit/push,
+freeze exact source, offline package in a fresh unregistered export repo, verify
+uninstalled runtime and matching bundle/source/notices/checksums, then publish.
+NO agent installation/update, new downloads/dependencies/integrations or sandbox
+change. Preserve installed1.3, development app and every prior release/tag/asset.

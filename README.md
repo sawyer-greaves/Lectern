@@ -7,7 +7,7 @@ without relying on a cloud service.
 This software is in active development and is not intended for production use.
 Presentation-format compatibility across development versions is not guaranteed.
 
-The current source version is **1.7.0 development**. Published downloads are
+The current source version is **1.7.0**. Published downloads are
 listed on [GitHub Releases](https://github.com/sawyer-greaves/Lectern/releases);
 source features below may be newer than the latest published build.
 
@@ -47,6 +47,8 @@ source features below may be newer than the latest published build.
 A genuinely new profile opens an editable demo covering these workflows.
 **Help → Demo presentation** opens a fresh copy later; New creates an empty deck
 with the Lectern template. Each project embeds its selected custom definitions.
+
+See the [1.7.0 release notes](docs/RELEASE_1_7.md) for changes and testing limits.
 
 ## App screenshots
 
