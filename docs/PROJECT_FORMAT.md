@@ -339,3 +339,15 @@ runtime iframe/player instances are transient, never saved. See [appearances](AP
 ZIP members now start at deck.json/assets rather than inside a wrapper folder;
 extract into a named directory and Open that directory. All 1.x compatibility is
 optional; preserve originals on invalid/unsupported Open.
+
+## Video playback placement (1.8)
+
+Schema13 video content retains playback metadata alongside the asset ID:
+
+```json
+{"type":"video","asset_id":"clip-id","playback":{"looping":false,"muted":true,"placement":"slide"}}
+```
+
+`placement` is `fullscreen` (default, including when absent) or `slide`. It controls
+manual and reveal-and-play playback in native presentations and HTML. It does not
+change the element rectangle, editor preview or native PowerPoint video placement.

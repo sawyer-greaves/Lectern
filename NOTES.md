@@ -7028,3 +7028,52 @@ cancel/overwrite interactions. Existing destination atomic/race tests passed in
 the full suite; no actual PowerPoint application or new software was installed.
 No1.8 release/tag/package/install or later feature work. Commit/push this validated
 checkpoint normally, then stop for user testing; published1.7 remains unchanged.
+
+## 2026-12-05 — Final 1.8 playback placement and release authorization
+
+User accepted PowerPoint and requested per-video Full screen/default or On slide
+for native presenting and HTML, then explicit GitHub1.8 release. Explained intended
+model/inspector/render/shared player, demo/checks/docs/authoring-kit and release
+files before edits. Added SPEC69/authorization. No agent installation authorized.
+
+Added saved VideoPlacement metadata, inspector Playback size selector, shared
+manual/reveal playback mounting and cleanup. Existing objects without placement
+use Full screen. Editor preview and PowerPoint in-slide media remain unchanged.
+Demo MP4 now uses On slide, WebM/GIF Full screen; demo/export notes and Help (the
+authoring-kit source) now cover PowerPoint and placement. No source media/artwork
+bytes changed, no dependency added. Updated1.8 AppStream metadata and guides.
+First targeted test compile exposed a mutable/immutable borrow in the new test;
+cloned the slide ID first. Two offline checks of application code already passed;
+full build/native/automated/release checks remain pending at this entry.
+
+Final playback/release checks observed:
+- Targeted video/PPTX tests passed after the borrow correction (7 each).
+- `bash dev/cargo.sh test --locked > .cache/v18-release-rust.log 2>&1`
+  exited0:167 Rust tests,0 failures/compiler warnings. All31 JS cases passed via
+  the per-file node loop (.cache/v18-release-js.log); node --check passed on the
+  shared export player. AppStream --no-net validation passed (one pedantic note).
+- Final offline build passed without warnings (.cache/v18-release-build.log).
+  Added real presenter key-controller Escape assertions, then rebuilt and ran
+  `env GDK_BACKEND=x11 G_DEBUG=fatal-criticals LECTERN_VERIFY_APPEARANCE=dark
+  LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_1_8=1 ./target/debug/lectern`.
+  Exit0,1.8 CHECK PASSED, no warning/retry messages
+  (.cache/v18-release-native-final.log). Both Full screen and On slide passed
+  manual/reveal playback, actual player geometry, muted decoding/time advancement,
+  close/next/backward cleanup, real inspector changes/Undo/Redo with fixed geometry,
+  reopened embedded-only HTML and native presenter Escape during playback.
+  Document/index/selection/history remained unchanged by export. Updated15-slide
+  demo and2-slide media fixture exported toPPTX, and referencePDF succeeded.
+  Earlier light native run also passed (.cache/v18-playback-native.log).
+- Independent dev/test-pptx.py passed both final PPTX packages: CRC/XML/content
+  types/internal relationship/timing targets,2/15 slides,3/2 reveal steps, exact
+  original MP4/WebM/GIF and privacy. Prior appearance/recipient-codec limitations
+  remain as recorded above and in POWERPOINT/RELEASE_1_8.
+- Inventory `bash dev/check-flatpak-tools.sh` passed; existing GNOME51 Platform,
+  SDK and Rust26.08 commits remain8aba85f0…dcac /17ad4fe1…9d58 /
+  14774ceb…14ebc. gh release list shows1.7 Latest and no1.8. Remote1.7/1.5 tags
+  still19372005… /9f58ce1…. No CLI login or download performed.
+- git diff --check passed; selected SVG remains65aebd9455236f0f3cfed1f9635ca12522fdb06f3a875a0ccfb1c008fa3c6a74.
+
+Freeze this source by normal commit/push, then prepare/package offline in a fresh
+unregistered export repo. Publication is now explicitly authorized by SPEC69;
+installation/update and further features remain excluded. Preserve prior artifacts.

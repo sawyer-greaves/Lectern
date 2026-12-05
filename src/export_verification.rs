@@ -19,16 +19,16 @@ async fn inspect_html(path:&std::path::Path)->Result<(),String>{
         for kind in ["webm","mp4"] {
             script(&renderer,&format!("document.querySelector('.video-element[data-kind=\"{kind}\"] .play-media').click();return true;")).await?;
             script(&renderer,r#"
-                const video=document.querySelector('video.preview-player');
+                const video=document.querySelector('video.reveal-player');
                 for(let i=0;i<60&&video.readyState<2&&!video.error;i++)await new Promise(resolve=>setTimeout(resolve,100));
                 if(video.error||video.readyState<2||!video.muted)throw Error('Frozen media readiness');await video.play();await new Promise(resolve=>setTimeout(resolve,300));
                 if(!video.currentTime)throw Error('Frozen media did not advance');
                 const canvas=document.createElement('canvas');canvas.width=video.videoWidth;canvas.height=video.videoHeight;const context=canvas.getContext('2d');context.drawImage(video,0,0);
                 if(!context.getImageData(0,0,canvas.width,canvas.height).data.some((value,i)=>i%4===0&&value>200))throw Error('Frozen media frame absent');
-                document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));if(document.querySelector('.media-preview'))throw Error('Media cleanup');return true;
+                document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));if(document.querySelector('.reveal-player,.reveal-media-fullscreen'))throw Error('Media cleanup');return true;
             "#).await?;
         }
-        script(&renderer,"window.lecternShow(4);document.querySelector('.video-element[data-kind=gif] .play-media').click();await document.querySelector('img.preview-player').decode();return true;").await?;
+        script(&renderer,"window.lecternShow(4);document.querySelector('.video-element[data-kind=gif] .play-media').click();await document.querySelector('img.reveal-player').decode();return true;").await?;
         async fn pixel(renderer:&crate::export_ui::Renderer)->Result<[u8;4],String>{let texture=renderer.view.snapshot_future(webkit6::SnapshotRegion::Visible,webkit6::SnapshotOptions::NONE).await.map_err(|e|e.to_string())?;let(w,h)=(texture.width() as usize,texture.height() as usize);let mut data=vec![0;w*h*4];texture.download(&mut data,w*4);let n=((h/2)*w+w/2)*4;Ok(data[n..n+4].try_into().unwrap())}
         let first=pixel(&renderer).await?;let mut changed=false;for _ in 0..12{glib::timeout_future(Duration::from_millis(150)).await;if pixel(&renderer).await?!=first{changed=true;break;}}
         if !changed{return Err("Frozen GIF rendered frames did not animate".into());}

@@ -59,6 +59,7 @@ pub struct Inspector {
     pub interact_html:gtk::Button,
     pub add_video: gtk::Button,
     pub video_fields: gtk::Box,
+    pub video_placement: gtk::DropDown,
     pub video_loop: gtk::CheckButton,
     pub video_muted: gtk::CheckButton,
     pub video_hint: gtk::Label,
@@ -196,6 +197,8 @@ impl Inspector {
         let interact_html=gtk::Button::with_label("Interact with HTML");interact_html.set_visible(false);figure_fields.append(&interact_html);
         let video_fields=gtk::Box::new(gtk::Orientation::Vertical,8); fields.append(&video_fields);
         let preview_video=gtk::Button::with_label("Preview video");video_fields.append(&preview_video);
+        let video_placement=gtk::DropDown::from_strings(&["Full screen","On slide"]);video_placement.set_tooltip_text(Some("Playback size in Lectern presentation mode and exported HTML"));
+        let placement_label=gtk::Label::new(Some("Playback size"));placement_label.set_xalign(0.0);video_fields.append(&placement_label);video_fields.append(&video_placement);
         let video_loop=gtk::CheckButton::with_label("Loop video");video_loop.set_tooltip_text(Some("Repeat playback while the preview is open"));video_fields.append(&video_loop);
         let video_muted=gtk::CheckButton::with_label("Muted");video_muted.set_tooltip_text(Some("Keep video audio muted"));video_fields.append(&video_muted);
         let video_hint=gtk::Label::new(None);video_hint.set_wrap(true);video_hint.set_xalign(0.0);video_fields.append(&video_hint);
@@ -233,7 +236,7 @@ impl Inspector {
         let finish_inline=gtk::Button::from_icon_name("object-select-symbolic");finish_inline.set_tooltip_text(Some("Finish editing · Ctrl+Enter"));finish_inline.update_property(&[gtk::accessible::Property::Label("Finish editing")]);finish_inline.set_focus_on_click(false);actions.append(&finish_inline);
         let cancel_inline=gtk::Button::from_icon_name("process-stop-symbolic");cancel_inline.set_tooltip_text(Some("Cancel editing · Escape"));cancel_inline.update_property(&[gtk::accessible::Property::Label("Cancel editing")]);cancel_inline.set_focus_on_click(false);actions.append(&cancel_inline);
         fields.set_visible(false);
-        Self { citations,default_code_font,appearances,snapping,objects,object_ids:Rc::new(RefCell::new(Vec::new())),object_labels:Rc::new(RefCell::new(Vec::new())),inline_tools,inline_format,inline_alignment,finish_inline,cancel_inline,rich_panel,code_font, paint, preview_video, position_error,reference:Rc::new(Cell::new(Default::default())),reference_buttons,current_rect:Rc::new(Cell::new(None)),source_details,make_copy,add_html,interact_html,text_preset,reset_text_preset,reset_style:Rc::new(Cell::new(false)),add_video, video_fields, video_loop, video_muted, video_hint, alignment, dimensions, rect_values: Rc::new(Cell::new([0.0;4])), rect_display: Rc::new(RefCell::new(Default::default())), palette, template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
+        Self { citations,default_code_font,appearances,snapping,objects,object_ids:Rc::new(RefCell::new(Vec::new())),object_labels:Rc::new(RefCell::new(Vec::new())),inline_tools,inline_format,inline_alignment,finish_inline,cancel_inline,rich_panel,code_font, paint, preview_video, position_error,reference:Rc::new(Cell::new(Default::default())),reference_buttons,current_rect:Rc::new(Cell::new(None)),source_details,make_copy,add_html,interact_html,text_preset,reset_text_preset,reset_style:Rc::new(Cell::new(false)),add_video, video_fields, video_placement, video_loop, video_muted, video_hint, alignment, dimensions, rect_values: Rc::new(Cell::new([0.0;4])), rect_display: Rc::new(RefCell::new(Default::default())), palette, template, sections, section, root, pending: Rc::new(Cell::new(false)), revision: Rc::new(Cell::new(0)), syncing: Rc::new(Cell::new(false)), error, label, fields, rect, text, text_fields, math_fields, latex, caption, panel, appearance, font, presentation_font, family, inherit_font, color, color_picker, delete, add, add_equation, add_figure, figure_fields, figure_source, figure_status, relink, fit_figure, macros, add_slide, layers }
     }
     pub fn connect_commits(&self, commit: impl Fn() + 'static) {
         let commit: Rc<dyn Fn()> = Rc::new(commit);
@@ -259,6 +262,7 @@ impl Inspector {
         let changed = notify.clone(); self.latex.buffer().connect_changed(move |_| changed());
         let changed = notify.clone(); self.caption.connect_changed(move |_| changed());
         let changed = notify.clone(); let apply = commit.clone(); self.panel.connect_toggled(move |_| { changed(); apply(); });
+        let changed=notify.clone();let apply=commit.clone();let syncing=self.syncing.clone();self.video_placement.connect_selected_notify(move |_|{if !syncing.get(){changed();apply();}});
         for button in [&self.video_loop,&self.video_muted] {
             let changed=notify.clone();let apply=commit.clone();let syncing=self.syncing.clone();
             button.connect_toggled(move |_|{if !syncing.get(){changed();apply();}});
@@ -369,7 +373,7 @@ impl Inspector {
         self.interact_html.set_visible(matches!(element.content,Content::InteractiveHtml{..}));self.relink.set_label(if matches!(element.content,Content::InteractiveHtml{..}){"Relink HTML + preview…"}else{"Relink…"});
         self.video_fields.set_visible(matches!(element.content,Content::Video {..}));
         if let Content::Video {playback,..}=&element.content {
-            self.video_loop.set_active(playback.looping); self.video_muted.set_active(playback.muted);
+            self.video_placement.set_selected(if playback.placement==lectern::model::VideoPlacement::Fullscreen{0}else{1});self.video_loop.set_active(playback.looping); self.video_muted.set_active(playback.muted);
         }
         self.appearance.set_visible(matches!(element.content, Content::Text { .. } | Content::Math { .. }));
         if let Content::Math { latex, caption, style } = &element.content {
@@ -426,7 +430,7 @@ impl Inspector {
             }
             style.align = match self.alignment.selected() { 1 => lectern::model::Alignment::Center, 2 => lectern::model::Alignment::Right, _ => lectern::model::Alignment::Left };
         }
-        if let Content::Video {playback,..}=&mut element.content {playback.looping=self.video_loop.is_active();playback.muted=self.video_muted.is_active();}
+        if let Content::Video {playback,..}=&mut element.content {playback.placement=if self.video_placement.selected()==1{lectern::model::VideoPlacement::Slide}else{lectern::model::VideoPlacement::Fullscreen};playback.looping=self.video_loop.is_active();playback.muted=self.video_muted.is_active();}
         if let Content::Math { latex, caption, style } = &mut element.content {
             let buffer = self.latex.buffer(); *latex = buffer.text(&buffer.start_iter(), &buffer.end_iter(), true).to_string();
             *caption = self.caption.text().to_string(); style.panel = self.panel.is_active();

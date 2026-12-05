@@ -202,3 +202,8 @@ zoom-out are removed; use the object dropdown and X/Y for off-slide objects.
 For explicit project-owned source copies and editable ZIP sharing, see
 [portable projects](PORTABLE_PROJECTS.md). Existing standalone HTML continues to
 include its assets through Export HTML; ZIP is for editable Lectern projects.
+
+1.8 adds [PowerPoint export](POWERPOINT.md): raster appearance layers, instant
+reveal groups, static HTML companions and embedded original videos. HTML and native
+presentations also share the selected video's Full screen / On slide setting;
+PowerPoint retains embedded in-slide media and PDF remains static.

@@ -101,8 +101,12 @@ impl Content {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct VideoPlayback { pub looping: bool, pub muted: bool }
-impl Default for VideoPlayback { fn default() -> Self { Self {looping:false,muted:true} } }
+pub struct VideoPlayback { pub looping: bool, pub muted: bool, #[serde(default)] pub placement: VideoPlacement }
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all="snake_case")]
+pub enum VideoPlacement { #[default] Fullscreen, Slide }
+impl VideoPlacement {pub fn key(self)->&'static str{match self{Self::Fullscreen=>"fullscreen",Self::Slide=>"slide"}}}
+impl Default for VideoPlayback { fn default() -> Self { Self {looping:false,muted:true,placement:VideoPlacement::default()} } }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

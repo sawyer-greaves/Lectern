@@ -99,6 +99,7 @@ fn native_video_is_internal_and_source_bytes_are_preserved() {
                 playback: VideoPlayback {
                     muted: true,
                     looping: true,
+                    ..Default::default()
                 },
             },
         },

@@ -28,7 +28,7 @@ fn media_ranges_are_bounded_and_reject_invalid_requests(){
 #[test]
 fn video_settings_links_clipboard_history_and_roundtrip_are_atomic(){
     let mut deck=Deck::blank();let slide_id=deck.slides[0].id.clone();let asset=video::asset_for_path(&fixture("video.webm"),None).unwrap();let image=video::load(&fixture("video.webm"),MediaType::Webm).unwrap();
-    let element=Element{id:new_id(),rect:lectern::figures::initial_rect(&image,&deck),content:Content::Video {asset_id:asset.id.clone(),playback:VideoPlayback{looping:true,muted:true}}};let id=element.id.clone();let rect=element.rect;
+    let element=Element{id:new_id(),rect:lectern::figures::initial_rect(&image,&deck),content:Content::Video {asset_id:asset.id.clone(),playback:VideoPlayback{looping:true,muted:true,..Default::default()}}};let id=element.id.clone();let rect=element.rect;
     let mut history=History::default();history.apply(&mut deck,Operation::AddVideo{slide_id:slide_id.clone(),element,asset:asset.clone()}).unwrap();let original=deck.clone();
     let mut views=lectern::figures::Views::new();views.insert(asset.id.clone(),lectern::figures::View{bibliography:None,image:Some(image),message:String::new()});
     let html=render::document_with_figures(&deck,0,&views).unwrap();assert!(html.contains("Preview video"));assert!(html.contains("lectern://app/media/asset-"));assert!(!html.contains("/tests/fixtures/"));
@@ -61,4 +61,17 @@ fn project_relative_video_links_rebase_in_save_as_and_history(){
     assert!(history.undo(&mut deck));assert!(matches!(&deck.assets[0].source,AssetSource::External{path:source} if Path::new(source)==path));
     assert_eq!(deck.slides,original.slides);assert!(history.redo(&mut deck));assert!(matches!(&deck.assets[0].source,AssetSource::External{path:source} if Path::new(source)==path));
     assert_eq!(video::media_type(Path::new("movie.M4V")).unwrap(),MediaType::Mp4);
+}
+
+#[test]
+fn playback_placement_defaults_and_edits_survive_history_clipboard_and_disk(){
+    assert_eq!(VideoPlayback::default().placement,VideoPlacement::Fullscreen);
+    let old:VideoPlayback=serde_json::from_str(r#"{"looping":false,"muted":true}"#).unwrap();assert_eq!(old.placement,VideoPlacement::Fullscreen);
+    let mut d=Deck::blank();let asset=video::asset_for_path(&fixture("video.mp4"),None).unwrap();d.assets.push(asset.clone());
+    let e=Element{id:new_id(),rect:Rect{x:80.,y:90.,width:400.,height:220.},content:Content::Video{asset_id:asset.id,playback:Default::default()}};d.slides[0].elements.push(e.clone());
+    let mut changed=e.clone();if let Content::Video{playback,..}=&mut changed.content{playback.placement=VideoPlacement::Slide;}
+    let slide=d.slides[0].id.clone();let mut h=History::default();h.apply(&mut d,Operation::Replace{slide_id:slide,element:changed.clone()}).unwrap();
+    assert_eq!(d.slides[0].elements[0].rect,e.rect);assert!(h.undo(&mut d));assert_eq!(d.slides[0].elements[0],e);assert!(h.redo(&mut d));assert_eq!(d.slides[0].elements[0],changed);
+    assert_eq!(project::decode(&serde_json::to_vec(&d).unwrap()).unwrap(),d);
+    let copied=ObjectCopy::capture(&d,&changed,None).unwrap();let mut target=Deck::blank();let slide=target.slides[0].id.clone();target.apply(copied.prepare(&target,&slide,None,1).unwrap().0).unwrap();assert!(matches!(&target.slides[0].elements[0].content,Content::Video{playback,..} if playback.placement==VideoPlacement::Slide));
 }

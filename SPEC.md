@@ -1527,3 +1527,26 @@ Implement/check/document/normal commit/push, then stop for user testing. Do not
 install, publish/tag 1.8, add dependencies/downloads/integrations, change sandbox
 permissions or begin another feature. The 1.7 publication authorization applied
 to 1.7 only. See docs/POWERPOINT.md for behavior and reproducible checks.
+
+## 69. Final 1.8 video placement and explicit release request (2026-12-05)
+
+User accepted the PowerPoint feature and requested a per-video choice between
+Full screen (default) and On slide in both native presentation mode and exported
+HTML. Apply it consistently to click-to-play and reveal-and-play, preserving
+mute/loop settings and whole-presentation native Escape. Full screen fills the
+audience/browser viewport, without another display integration. On slide keeps
+the authored frame and stacking. Next advance, slide changes, close and teardown
+stop playback; backward entry does not automatically play. Editor previews remain
+unchanged. PowerPoint retains native embedded in-slide videos. Persist placement
+as ordinary undoable video metadata, with no geometry changes; clipboard, project
+copies and project ZIPs preserve it. Missing placement defaults to Full screen.
+
+Refresh the editable demo, README and offline Help/authoring kit for current
+PowerPoint and playback behavior. The user explicitly requests the GitHub1.8.0
+release after this change and checks; this supersedes SPEC68's publication gate.
+Normal commit/push, freeze exact validated source, prepare/package with existing
+offline inputs in a fresh unregistered repo, verify uninstalled Platform ABI/data,
+bundle commit/content and matching prepared source/notices/checksums, then publish
+to the existing GitHub repo. No agent installation/update, downloads, dependencies,
+integrations, sandbox change, Flathub publication or additional feature work.
+Preserve every previous release/tag/asset, user data and exact app artwork.

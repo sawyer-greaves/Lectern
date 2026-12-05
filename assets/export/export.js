@@ -48,12 +48,17 @@
     if(!source||element.inert||element.closest('[hidden]'))return;
     const url=sourceURL(source),player=document.createElement(source[0]==='image/gif'?'img':'video');
     player.className='reveal-player';player.src=url;
+    const fullscreen=object.dataset.placement!=='slide';
+    const mount=document.createElement('div');mount.className=fullscreen?'reveal-media-fullscreen':'reveal-media-inline';
     if(player.tagName==='VIDEO'){player.controls=true;player.playsInline=true;player.muted=object.dataset.muted==='true';player.loop=object.dataset.loop==='true';}
     else player.alt='Revealed animated GIF';
     const status=document.createElement('p');status.className='reveal-play-status';status.setAttribute('role','status');
     player.onerror=()=>status.textContent='This browser could not decode the video.';
-    object.classList.add('reveal-playing');object.append(player,status);
-    inlineMedia.add(()=>{player.pause?.();player.removeAttribute('src');player.load?.();player.remove();status.remove();object.classList.remove('reveal-playing');URL.revokeObjectURL(url);});
+    object.classList.add('reveal-playing');mount.append(player,status);
+    const close=document.createElement('button');close.className='reveal-media-close';close.textContent='Close video';mount.append(close);
+    if(fullscreen)document.body.append(mount);else object.append(mount);
+    const dispose=()=>{player.pause?.();player.removeAttribute('src');player.load?.();mount.remove();object.classList.remove('reveal-playing');URL.revokeObjectURL(url);inlineMedia.delete(dispose);};
+    close.onclick=()=>{dispose();object.querySelector('.play-media')?.focus();};inlineMedia.add(dispose);
     player.play?.().catch(()=>{if(player.isConnected)status.textContent='Press Play on the video to begin.';});
   }
   function interactInline(element){
@@ -68,16 +73,7 @@
   document.addEventListener('click',event=>{
     const button=event.target?.closest?.('.play-media');if(!button||button.closest('[inert], [hidden]')||window.lecternPDF||closeMedia)return;
     const object=button.closest('.video-element'),source=window.lecternMedia[object.dataset.mediaId];if(!source)return;
-    stopInlineMedia();const mime=source[0],url=sourceURL(source),overlay=document.createElement('section');overlay.className='media-preview';
-    const nav=document.createElement('nav'),close=document.createElement('button');close.textContent='Close preview (Esc)';nav.append(close);
-    const player=document.createElement(mime==='image/gif'?'img':'video');player.className='preview-player';player.src=url;
-    const message=document.createElement('p');message.setAttribute('role','status');
-    if(player.tagName==='VIDEO'){player.controls=true;player.playsInline=true;player.muted=object.dataset.muted==='true';player.loop=object.dataset.loop==='true';}
-    else player.alt='Animated GIF';
-    player.onerror=()=>message.textContent='This browser could not decode the frozen media.';
-    overlay.append(nav,player,message);document.body.append(overlay);
-    closeMedia=()=>{if(player.pause)player.pause();player.removeAttribute('src');if(player.load)player.load();URL.revokeObjectURL(url);overlay.remove();closeMedia=null;button.focus();};
-    close.onclick=closeMedia;close.focus();if(player.play)player.play().catch(()=>message.textContent='Press Play to begin.');
+    stopInlineMedia();playInline(button.closest('.element'));
   });
   document.addEventListener('click',event=>{
     const button=event.target.closest?.('.interact-html');if(!button||button.closest('[inert], [hidden]')||window.lecternPDF||closeMedia)return;

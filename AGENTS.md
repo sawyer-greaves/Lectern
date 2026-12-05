@@ -346,3 +346,14 @@ using its static companion. SPEC68 governs. Reuse existing offline inputs and
 native app-only muted checks; implement/check/document/normal commit/push, then
 stop for testing. No 1.8 publication/install/tag, new dependency/download/integration
 or sandbox change. Preserve existing releases, source artwork and user assets.
+
+## Final 1.8 video placement and publication — 2026-12-05
+
+User accepted PowerPoint and requested per-video Full screen (default)/On slide
+playback in both native presenter and HTML, for manual and reveal-and-play.
+Update demo/README/authoring kit as needed. SPEC69 supersedes the1.8 publication
+gate: validate/document/normal commit/push, freeze exact source, offline package
+in a fresh unregistered repo, verify uninstalled runtime/bundle/source/notices/
+checksums and publish1.8.0 GitHub release. No installation/update, dependencies,
+downloads/integrations, sandbox change or further features. Preserve prior releases,
+user assets/data and source artwork. Native app-only muted checks remain approved.

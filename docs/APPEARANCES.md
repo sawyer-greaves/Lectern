@@ -146,3 +146,9 @@ Use a disposable project and keep originals.
 Automated events supplement physical input/display acceptance. These features are
 included in the user-authorized1.5.0 GitHub release. Installation and 1.6 work
 require a separate request.
+
+
+Video playback size is chosen per object in the inspector: Full screen (default)
+or On slide. Both click-to-play and reveal-and-play respect it in Lectern and
+standalone HTML. Playback still stops on the next advance; backwards/jump entry
+never starts it. Native Escape ends presentation mode; HTML Escape closes media.

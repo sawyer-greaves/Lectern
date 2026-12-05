@@ -4,7 +4,7 @@ use adw::{gtk,glib,prelude::*};
 use crate::{project_ui::ProjectWindow,presenter_verification::{wait,dialog,start,js,collect,button}};
 use lectern::{model::*,presenter::Navigation};
 pub fn fixture()->lectern::project::Loaded{
- let loaded=crate::presenter_verification::fixture();let mut d=loaded.deck;
+ let loaded=crate::presenter_verification::fixture();let mut d=loaded.deck;for e in d.slides.iter_mut().flat_map(|s|&mut s.elements){if let Content::Video{playback,..}=&mut e.content{playback.placement=VideoPlacement::Slide;}}
  let base=crate::verification::directory().unwrap();
  let html=lectern::interactive::asset_for_path(&base.join("tests/fixtures/interactive-security.html"),None).unwrap();
  let poster=lectern::figures::asset_for_path(&base.join("examples/interactive/curve.svg"),None).unwrap();

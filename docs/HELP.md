@@ -259,7 +259,7 @@ and PowerPoint theme/template import are not available.
 
 Edit → Assign reveal order uses the Sections-style ↑/↓/− row controls. Choose an
 object to add a step, or add objects to an existing step to reveal them together.
-Video objects offer Reveal or Reveal and play in the object's frame. Playback
+Video objects offer Reveal or Reveal and play at their saved Playback size. Playback
 stops on the next advance; backward/jump entry never starts it. HTML offers
 Reveal or Reveal and interact, opening its isolated iframe in the object frame
 only on that forward reveal. Navigation stops interaction; other entries stay static. Apply is one history step; Cancel discards the whole draft.
@@ -394,3 +394,21 @@ PowerPoint version and available codecs affect playback; MP4 with H.264/AAC is
 the most portable choice. Check the file in the recipient's PowerPoint before
 presenting. Presenter notes and source paths are excluded. Export does not alter
 the editable project. Keep that project or a project ZIP for future editing.
+
+
+## Video playback size
+
+Select a video and choose Playback size → Full screen (default) or On slide.
+Lectern presentation mode and exported HTML respect the same per-video choice,
+for both Play and reveal-and-play. Full screen fills the audience/browser area;
+On slide keeps the video in its authored box with the other objects visible.
+Hover or focus exposes playback/close controls. Close video or advance to stop;
+HTML Escape stops media, while native Escape ends the whole presentation.
+Changing playback size is undoable and never moves/resizes the object. Project
+copies, clipboard and editable ZIPs preserve it. Editor previews keep their large
+preview; PDF uses a still, and PowerPoint keeps embedded in-slide media.
+
+For structured authoring, video playback metadata uses
+`"playback":{"looping":false,"muted":true,"placement":"slide"}`.
+Placement values are `fullscreen` (default) or `slide`; do not encode live player
+state. The inspector edits this metadata through the normal document history.

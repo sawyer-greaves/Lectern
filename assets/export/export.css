@@ -46,3 +46,11 @@ html:not([data-pdf]) .element[data-appearance]:not(.appearance-visible) { visibi
 .reveal-interact-close { position:absolute; top:4px; right:4px; opacity:0; pointer-events:none; }
 .reveal-interactive:hover .reveal-interact-close,.reveal-interactive:focus-within .reveal-interact-close { opacity:1; pointer-events:auto; }
 @media print { .reveal-interactive { display:none !important; } }
+
+/* Playback placement is per video and shared by native presenting and HTML. */
+.reveal-media-inline { position:absolute; inset:0; }
+.reveal-media-fullscreen { position:fixed; inset:0; z-index:100; background:#181818; color:white; }
+.reveal-media-close { position:absolute; top:8px; right:8px; z-index:1; opacity:0; pointer-events:none; font:14px sans-serif; }
+.reveal-media-inline:hover .reveal-media-close,.reveal-media-inline:focus-within .reveal-media-close,
+.reveal-media-fullscreen:hover .reveal-media-close,.reveal-media-fullscreen:focus-within .reveal-media-close { opacity:1; pointer-events:auto; }
+@media print { .reveal-media-inline,.reveal-media-fullscreen { display:none!important; } }

@@ -127,3 +127,14 @@ action labels. See [1.1 acceptance](ACCEPTANCE_1_1.md) for physical input checks
 For explicit project-owned source copies and editable ZIP sharing, see
 [portable projects](PORTABLE_PROJECTS.md). Existing standalone HTML continues to
 include its assets through Export HTML; ZIP is for editable Lectern projects.
+
+## 1.8 playback size and exports
+
+The selected video's inspector offers Playback size → Full screen (default) or
+On slide. Both native presentation and standalone HTML use it for manual Play
+and reveal-and-play. On slide keeps the authored box and stacking; Full screen
+fills the presentation viewport. Close or the next advance stops playback.
+Native Escape still ends the whole presentation. Changing size is undoable and
+never changes geometry; project/clipboard/ZIP copies retain it. Editor previews
+keep their separate large preview. PowerPoint embeds original native in-slide
+media; PDF and PowerPoint's HTML companions remain stills. See [PowerPoint](POWERPOINT.md).

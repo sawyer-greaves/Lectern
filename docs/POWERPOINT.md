@@ -2,6 +2,8 @@
 
 In the presentation menu, choose **Export PowerPoint** and save a `.pptx` file.
 Keep the Lectern project for future editing: this export prioritizes appearance.
+Playback size (Full screen / On slide) applies to Lectern and HTML; PowerPoint
+keeps native embedded videos on the slide.
 The same source slides remain in the same order, at 16:9.
 
 - Text, math, citations, figures, template components and backgrounds are frozen

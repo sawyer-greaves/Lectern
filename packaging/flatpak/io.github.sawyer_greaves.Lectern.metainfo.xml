@@ -13,7 +13,7 @@
       <li>Edit freeform slides with offline mathematics and shared academic branding</li>
       <li>Link images, PDFs, videos and isolated interactive HTML figures</li>
       <li>Present with private notes, a next-slide preview and an audience display</li>
-      <li>Export self-contained HTML and PDF presentations</li>
+      <li>Export self-contained HTML, PDF and PowerPoint presentations</li>
     </ul>
     <p>Lectern’s application code and documentation are AI-generated, with human direction and testing. It uses third-party open-source libraries.</p>
   </description>
@@ -23,6 +23,9 @@
   <url type="bugtracker">https://github.com/sawyer-greaves/Lectern/issues</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.8.0" date="2026-12-05" type="stable">
+      <description><p>Appearance-first PowerPoint export with grouped instant reveals, static HTML companions and embedded original video. Choose Full screen or On slide for each video in Lectern and standalone HTML. Refreshed demo and authoring guide. All 1.x project compatibility remains optional.</p></description>
+    </release>
     <release version="1.7.0" date="2026-12-05" type="stable">
       <description><p>Visual theme and template authoring with local Undo/Redo, presentation backgrounds, local BibTeX citations with IEEE/APA formatting and cited references, refreshed Lectern templates and demo, new bundled themes, visible keyboard thumbnail selection and grouped design choosers. All 1.x project compatibility remains optional.</p></description>
     </release>

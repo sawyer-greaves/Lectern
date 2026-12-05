@@ -186,3 +186,6 @@ may be rasterized; interactive HTML uses its static companion. Implement and
 validate with existing offline libraries, document, normal commit/push, then stop
 for testing. No 1.8 install/publication or further feature is authorized. See
 [PowerPoint export](POWERPOINT.md).
+
+1.8 PowerPoint is accepted. Final video placement and GitHub1.8.0 publication are
+authorized in SPEC69; no agent installation or further feature work.

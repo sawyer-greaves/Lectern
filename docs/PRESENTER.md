@@ -210,3 +210,8 @@ between presentations preserves the source's appearance. No fonts are installed.
 Theme, Template, Math macros and Sections buttons have no ellipses. The selected
 object-type indicator is flat. The two pasteboard/recovery buttons and automatic
 zoom-out are removed; use the object dropdown and X/Y for off-slide objects.
+
+In1.8 the selected video's Playback size controls both explicit Play and
+reveal-and-play: Full screen fills the audience viewport; On slide preserves its
+object frame and stacking. Standalone HTML respects the same metadata. Native
+Escape continues ending the entire mode, including with a video open.

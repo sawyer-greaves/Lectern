@@ -31,7 +31,8 @@ source features below may be newer than the latest published build.
 - **Reveal at your pace:** group objects into ordered steps; optionally reveal
   and play a video or reveal and interact with an HTML figure. Whole objects
   appear without fades, motion, transitions or timed effects. See
-  [reveal order](docs/APPEARANCES.md).
+  [reveal order](docs/APPEARANCES.md). Videos can play Full screen or On slide;
+  the per-video choice applies to Lectern and exported HTML.
 - **Cite local research:** link a BibTeX file for automatic refresh or keep a
   project copy; search and insert editable `\cite{key}` commands. IEEE numbered
   and APA author–year formats include a preview and an optional cited-only
@@ -49,7 +50,7 @@ A genuinely new profile opens an editable demo covering these workflows.
 **Help → Demo presentation** opens a fresh copy later; New creates an empty deck
 with the Lectern template. Each project embeds its selected custom definitions.
 
-See the [1.7.0 release notes](docs/RELEASE_1_7.md) for changes and testing limits.
+See the [1.8.0 release notes](docs/RELEASE_1_8.md) for changes and testing limits.
 
 ## App screenshots
 

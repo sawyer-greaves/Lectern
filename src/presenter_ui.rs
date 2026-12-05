@@ -71,7 +71,7 @@ impl Session {
         deck.validate()?;let state=Talk::with_appearances(deck.slides.iter().map(|s|s.appearances.len()).collect(),start.index)?;
         if start.monitor.iter().chain(start.console_monitor.iter()).any(|m|!m.is_valid()){return Err("The chosen audience display was disconnected. Choose a screen again.".into());}
         // The export snapshot is already notes-free; these extra styles affect this live view only.
-        let audience_html=snapshot.html(false)?.replace("</head>","<style>#viewer-controls{display:none!important}html,body{background:#000!important}.media-preview video::-webkit-media-controls-fullscreen-button{display:none}</style></head>");
+        let audience_html=snapshot.html(false)?.replace("</head>","<style>#viewer-controls{display:none!important}html,body{background:#000!important}.media-preview video::-webkit-media-controls-fullscreen-button,.reveal-player::-webkit-media-controls-fullscreen-button{display:none}</style></head>");
         let next_html=snapshot.html(true)?.replace("</head>","<style>html,body{background:#000!important}</style></head>");
         let audience_renderer=crate::export_ui::Renderer::load(&audience_html).await?;let next_renderer=crate::export_ui::Renderer::load(&next_html).await?;
         let audience_view=audience_renderer.view;if let Some(settings)=webkit6::prelude::WebViewExt::settings(&audience_view){settings.set_enable_fullscreen(false);}let next=next_renderer.view;audience_view.connect_context_menu(|_,_,_|true);next.connect_context_menu(|_,_,_|true);next.set_size_request(1,1);next.set_can_target(false);next.set_focusable(false);next.set_hexpand(true);next.set_vexpand(true);
