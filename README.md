@@ -1,16 +1,19 @@
 # Lectern
 
-Lectern is an offline presentation editor for Linux, built for research and
-teaching. Compose slides visually, work with mathematics, and present or export
-without relying on a cloud service.
+Lectern is an offline presentation editor for Linux, built for research and teaching. Compose slides visually, work with mathematics, and present or export
+without relying on a cloud service. Features full live-preview markdown-style text editing, LaTeX equation support, linked media that updates as you edit the source file, embedded interactive .html for live demonstrations, a fully featured presentation mode, custom themes and templates, and a basic reveal order editor.
 
-This software is in active development and is not intended for production use.
-Presentation-format compatibility across development versions is not guaranteed.
+> [!IMPORTANT]
+> Lectern’s application code and documentation are **100% AI-generated**, with
+> human direction and testing.
 
-The current source version is **1.7.0**. Published downloads are
-listed on [GitHub Releases](https://github.com/sawyer-greaves/Lectern/releases);
-source features below may be newer than the latest published build.
+## Quick Start
+Download the latest [release](https://github.com/sawyer-greaves/Lectern/releases), navigate to your `Downloads` directory, and install with
+```
+flatpak install ./Lectern-1.8.0-x86_64.flatpak
+```
 
+## Features
 - **Edit visually:** move, resize, reorder and nudge whole objects; use rulers,
   nine-point position references and snapping with an Alt-drag bypass. Undo/Redo
   tracks document edits. Text supports Markdown lists, tasks, code, inline/display
@@ -47,9 +50,9 @@ source features below may be newer than the latest published build.
   ZIP before opening its folder. ZIP includes private notes; HTML/PDF/PowerPoint exclude
   them. See [portable projects](docs/PORTABLE_PROJECTS.md).
 
-A genuinely new profile opens an editable demo covering these workflows.
-**Help → Demo presentation** opens a fresh copy later; New creates an empty deck
-with the Lectern template. Each project embeds its selected custom definitions.
+Launching the app for the first time opens an editable demo covering these workflows.
+**Help → Demo presentation** opens a fresh copy of this demo at any time; New creates an empty deck
+with the default Lectern template. Each project embeds its selected custom definitions.
 
 See the [1.8.0 release notes](docs/RELEASE_1_8.md) for changes and testing limits.
 
@@ -70,8 +73,9 @@ The bundled top-roadmap layout in Midnight Plum.
 
 The same editing workspace in dark app appearance.
 
-Lectern’s application code and documentation are **100% AI-generated**, with
-human direction and testing. The app uses third-party open-source libraries,
+## Development and Usage
+
+The app uses third-party open-source libraries,
 including GTK4, Libadwaita, WebKitGTK and KaTeX.
 
 Download the Linux x86_64 Flatpak and installation instructions from
@@ -86,6 +90,3 @@ Read the [user guide](docs/HELP.md), [presenter guide](docs/PRESENTER.md), or
 [theme and template authoring guide](docs/CUSTOMIZATION.md).
 
 See [interactive HTML figures](docs/INTERACTIVE_HTML.md) for Plotly/mpld3 preparation.
-
-See the [future release roadmap](docs/ROADMAP.md) for proposed priorities and
-planned features. It describes future work, not capabilities in the current release.
