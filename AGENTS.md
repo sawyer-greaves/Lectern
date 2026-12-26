@@ -385,3 +385,9 @@ supersedes the earlier stop for this scope. Check, document, commit/push,
 package and verify offline using existing inputs and publish 1.8.1 with matching
 source, notices and checksums. Preserve earlier releases and user data. No
 installation, new dependency, sandbox change or additional milestones.
+
+## v1.8.1 published — 2026-12-26
+
+GitHub Latest is v1.8.1 with §71–73 PDF and notes fixes. See SPEC 74 and
+NOTES.md for checks. No installation occurred. Preserve tags, releases, user
+data and installed apps. Await user direction for subsequent milestones.

@@ -7282,3 +7282,34 @@ Repeated both checks on the final executable. Both exited zero. Startup repeated
 the allocation warning, but the inspected v1-startup.png shows the complete
 toolbar, slide and inspector. WebKit logged a closed connection while releasing
 its bus name after the presenter check passed and exited.
+
+## 2026-12-26 — v1.8.1 published
+
+Pushed 165956b6a311935b1ae1e0bb291d100f2adffa40. Ran
+`python3 packaging/flatpak/prepare.py` and
+`python3 packaging/flatpak/prepare.py --check .cache/flatpak/prepared-1b4de5a73cfc`.
+77 cached crates, 255 source inputs matched git archive and 4578 prepared
+hashes verified. Ran the following offline build successfully.
+
+```sh
+flatpak-builder --sandbox --ccache --disable-rofiles-fuse --disable-download --jobs=2 --default-branch=stable --state-dir=.cache/flatpak/builder-state --repo=.cache/flatpak/repo-v181-1b4de5a73cfc .cache/flatpak/build-1b4de5a73cfc .cache/flatpak/prepared-1b4de5a73cfc/io.github.sawyer_greaves.Lectern.json
+```
+
+Upstream Poppler Boost recommendation and ignored Clang pragmas in
+.cache/flatpak/build-1b4de5a73cfc.log. Used fresh unregistered repositories.
+Ran `python3 .cache/v181-check-release.py`, `python3 .cache/v181-run-platform.py`
+and `python3 .cache/v181-make-release-assets.py`. Matched 92 embedded assets,
+icon, AppStream, notices, and unchanged 1.8.0 sandbox Context. Uninstalled
+Platform 51 runtime with network, desktop sockets and devices disabled read a
+disposable schema 13 project (15 slides and 42 elements). Export commit
+0072c5922e2e757415e14fc003c1f2fb1909d3318b969d56993667ccc47f4818.
+Separate flatpak build-import-bundle and ostree fsck in verify-v181-1b4de5a73cfc
+verified 342 objects. `python3 .cache/v181-verify-artifacts.py` checked identical
+executable/metadata, 4577 public source hashes and all five SHA256SUMS entries.
+Bundle SHA256 241f26e60583277275701ffc939e7c231d885085845f93f7718ac53cf6bc6396.
+
+Uploaded six explicit dist/v1.8.1 files to draft 498783737. Verified file sizes
+and SHA256 digests before publication and via both Latest and tag responses
+after publication. Git ls-remote verified exact source and unchanged earlier
+tags. https://github.com/sawyer-greaves/Lectern/releases/tag/v1.8.1
+No installation or update performed. Preserve the published tag and assets.

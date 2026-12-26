@@ -1617,3 +1617,9 @@ Include both PDF fixes and the notes panel in 1.8.1. Validate, commit and push,
 package from frozen source offline, check the uninstalled runtime and matching
 source, notices and bundle, then publish the GitHub release. The user handles
 installation. No other milestones, downloads, new permissions or dependencies.
+
+## 74. v1.8.1 published (2026-12-26)
+
+GitHub Latest v1.8.1 is live at source 165956b6a311935b1ae1e0bb291d100f2adffa40.
+Verified all six assets and uninstalled Flatpak as recorded in NOTES.md.
+The user will update manually. Other planned milestones remain pending.
