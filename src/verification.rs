@@ -448,6 +448,47 @@ pub fn run_editor(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc<
             let original = controller.deck_snapshot();
             // Use the real private-MIME clipboard and atomic history operation.
             script(&controller, "const element=document.querySelector('.element'); element.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerId:65})); document.querySelector('.slide').dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:65})); return true;").await?;
+            if std::env::var_os("LECTERN_VERIFY_CUT").is_some() {
+                let controls = controller.window.observe_controllers();
+                let keys = (0..controls.n_items())
+                    .filter_map(|i| controls.item(i)?.downcast::<gtk::EventControllerKey>().ok())
+                    .find(|k| k.name().as_deref() == Some("lectern-object-clipboard"))
+                    .ok_or("Missing clipboard controller")?;
+                use gtk::gdk::ModifierType as M;
+                let cut = |m: M| keys.emit_by_name::<bool>("key-pressed", &[&gtk::gdk::Key::x, &0u32, &m]);
+                let text = controller.workspace.borrow().inspector.text.clone();
+                if !text.grab_focus() || cut(M::CONTROL_MASK) {
+                    return Err("Cut intercepted text editing".into());
+                }
+                let view = controller.workspace.borrow().stage.view.clone();
+                view.grab_focus();
+                if cut(M::CONTROL_MASK | M::SHIFT_MASK) || !cut(M::CONTROL_MASK) {
+                    return Err("Incorrect Ctrl+X handling".into());
+                }
+                wait(&controller).await?;
+                let mut expected = original.clone();
+                let object = expected.slides[0].elements.remove(0);
+                if controller.deck_snapshot() != expected { return Err("Cut changed unrelated content".into()); }
+                let activate = |name| controller.window.lookup_action(name).unwrap().activate(None);
+                activate("undo"); wait(&controller).await?;
+                if controller.deck_snapshot() != original { return Err("Cut undo failed".into()); }
+                activate("redo"); wait(&controller).await?;
+                if controller.deck_snapshot() != expected { return Err("Cut redo failed".into()); }
+                let list = controller.workspace.borrow().slides.clone();
+                list.select_row(list.row_at_index(1).as_ref());
+                wait(&controller).await?;
+                activate("paste-object"); wait(&controller).await?;
+                let mut pasted = controller.deck_snapshot();
+                let copy = pasted.slides[1].elements.pop().ok_or("Cut paste missing")?;
+                if copy.id == object.id || copy.content != object.content || pasted != expected {
+                    return Err("Cross-slide cut paste failed".into());
+                }
+                activate("undo"); wait(&controller).await?;
+                activate("undo"); wait(&controller).await?;
+                if controller.deck_snapshot() != original { return Err("Cut/paste undo failed".into()); }
+                eprintln!("EDITOR CHECK: Ctrl+X, text focus, cross-slide paste and history passed");
+                return Ok(());
+            }
             if std::env::var_os("LECTERN_VERIFY_INPUT").is_some() {
                 let baseline=controller.deck_snapshot();let rect=baseline.slides[0].elements[0].rect;
                 script(&controller,"document.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));return true;").await?;wait(&controller).await?;

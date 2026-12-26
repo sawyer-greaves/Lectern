@@ -90,3 +90,30 @@ fn plain_text_does_not_transfer_unrelated_macros_and_math_keeps_transitive_depen
     assert_eq!(target.math_macros.len(),2);assert!(!target.math_macros.contains_key(r"\unrelated"));
     assert_eq!(original.math_macros.len(),3);assert!(Deck::blank().math_macros.is_empty());
 }
+
+#[test]
+fn cut_then_paste_across_slides_restores_reveal_on_undo() {
+    let mut deck = source(Content::Text { text: "Move me".into(), style: Default::default() });
+    let element = deck.slides[0].elements[0].clone();
+    deck.slides[0].appearances.push(RevealStep::objects([element.id.clone()]));
+    deck.slides.push(Deck::blank().slides.remove(0));
+    let original = deck.clone();
+    let bytes = ObjectCopy::capture(&deck, &element, None).unwrap().encode().unwrap();
+    let mut history = History::default();
+    history.apply(&mut deck, Operation::Remove {
+        slide_id: original.slides[0].id.clone(), element_id: element.id.clone(),
+    }).unwrap();
+    assert!(deck.slides[0].elements.is_empty() && deck.slides[0].appearances.is_empty());
+    let cut = deck.clone();
+    let (op, id) = ObjectCopy::decode(&bytes).unwrap().prepare(&deck, &deck.slides[1].id, None, 1).unwrap();
+    history.apply(&mut deck, op).unwrap();
+    assert_ne!(id, element.id);
+    assert_eq!(deck.slides[1].elements[0].content, element.content);
+    let pasted = deck.clone();
+    assert!(history.undo(&mut deck));
+    assert_eq!(deck, cut);
+    assert!(history.undo(&mut deck));
+    assert_eq!(deck, original);
+    assert!(history.redo(&mut deck) && history.redo(&mut deck));
+    assert_eq!(deck, pasted);
+}

@@ -43,7 +43,11 @@ scrolls. Click blank body/header space to clear field focus.
 
 ## Template components
 
-Choose a component and toggle **Include this component**. The nine fixed kinds
+Choose a component in the library. Choose **Add component** to place it. To remove it, select it and click the red
+**Delete component** button or press Delete with the preview focused. Undo restores
+it. Adding it again in the same draft also restores its position and styling.
+
+The nine fixed kinds
 are Logo, Institution, Department, Roadmap, Section indicator, Slide number,
 Divider, Presentation title and Date. Each is optional and appears at most once;
 all-off is valid. Presentation title uses the deck's name. **Presentation date**

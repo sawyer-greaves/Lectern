@@ -469,10 +469,7 @@ async fn local_history(c: &Rc<ProjectWindow>) -> Result<(), String> {
     let d = dialog(c, "Edit template").await?;
     let v = preview(&d).await?;
     let choice = widgets::<gtk::DropDown>(&d)[0].clone();
-    let include = widgets::<gtk::CheckButton>(&d)
-        .into_iter()
-        .find(|b| b.label().as_deref() == Some("Include this component"))
-        .unwrap();
+    let action = named::<gtk::Button>(&d, "template-component-action")?;
     let snapping = widgets::<gtk::CheckButton>(&d)
         .into_iter()
         .find(|b| b.label().as_deref() == Some("Snap to objects and slide"))
@@ -480,7 +477,7 @@ async fn local_history(c: &Rc<ProjectWindow>) -> Result<(), String> {
     snapping.set_active(false);
     named::<gtk::ToggleButton>(&d, "template-reference-0")?.emit_clicked();
     choice.set_selected(7);
-    include.set_active(true);
+    action.emit_clicked();
     let canvas = named::<gtk::DrawingArea>(&d, "template-canvas")?;
     let controls = canvas.observe_controllers();
     let drag = (0..controls.n_items())
@@ -510,20 +507,52 @@ async fn local_history(c: &Rc<ProjectWindow>) -> Result<(), String> {
     named::<gtk::Button>(&d, "design-undo")?.grab_focus();
     named::<gtk::Button>(&d, "design-undo")?.emit_clicked();
     delay().await;
-    if include.is_active() {
+    if action.label().as_deref() != Some("Add component") {
         return Err("Second undo did not remove included component".into());
     }
     for _ in 0..2 {
         named::<gtk::Button>(&d, "design-redo")?.emit_clicked();
         delay().await;
     }
-    if !include.is_active()
+    if !action.has_css_class("destructive-action")
         || snapping.is_active()
         || !named::<gtk::ToggleButton>(&d, "template-reference-0")?.is_active()
     {
         return Err("Redo lost component or changed preferences".into());
     }
     js(&v,"const e=document.querySelector('[data-component=\"Presentation title\"]');if(!e||Math.abs(parseFloat(e.style.left)-16)>.001)throw Error('drag redo: '+e?.style.left);return true;").await?;
+    canvas.grab_focus();
+    let keys = (0..controls.n_items())
+        .find_map(|i| controls.item(i)?.downcast::<gtk::EventControllerKey>().ok())
+        .ok_or("Missing template key controller")?;
+    use gtk::gdk::ModifierType as M;
+    let delete = |m: M| keys.emit_by_name::<bool>("key-pressed", &[&gtk::gdk::Key::Delete, &0u32, &m]);
+    if delete(M::CONTROL_MASK) || !delete(M::empty()) || delete(M::empty()) {
+        return Err("Incorrect modified or repeated template Delete handling".into());
+    }
+    delay().await;
+    if action.label().as_deref() != Some("Add component") || action.has_css_class("destructive-action") {
+        return Err("Deleted component still present".into());
+    }
+    js(&v, r#"if(document.querySelector('[data-component="Presentation title"]'))throw Error('title remained');return true;"#).await?;
+    let restored = r#"const e=document.querySelector('[data-component="Presentation title"]');if(!e||Math.abs(parseFloat(e.style.left)-16)>.001)throw Error('lost title geometry');return true;"#;
+    named::<gtk::Button>(&d, "design-undo")?.emit_clicked();
+    delay().await;
+    js(&v, restored).await?;
+    named::<gtk::Button>(&d, "design-redo")?.emit_clicked();
+    delay().await;
+    if action.label().as_deref() != Some("Add component") {
+        return Err("Redo did not delete title".into());
+    }
+    action.emit_clicked();
+    delay().await;
+    js(&v, restored).await?;
+    action.emit_clicked();
+    if action.has_css_class("destructive-action") { return Err("Button did not delete title".into()); }
+    action.emit_clicked();
+    delay().await;
+    js(&v, restored).await?;
+    eprintln!("TEMPLATE CHECK: Delete, repeat guard, undo/redo and re-add passed");
     crate::verification::snapshot_after_frame(
         &c.window,
         &format!(

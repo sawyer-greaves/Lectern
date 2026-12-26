@@ -778,8 +778,9 @@ fn template_fields(
     label(fields, "Component library");
     let choice = gtk::DropDown::from_strings(&ComponentKind::ALL.map(|k| k.label()));
     fields.append(&choice);
-    let include = gtk::CheckButton::with_label("Include this component");
-    fields.append(&include);
+    let component_action = gtk::Button::new();
+    component_action.set_widget_name("template-component-action");
+    fields.append(&component_action);
     let snapping = gtk::CheckButton::with_label("Snap to objects and slide");
     snapping.set_active(true);
     snapping.set_tooltip_text(Some(
@@ -841,12 +842,12 @@ fn template_fields(
     let syncing = Rc::new(Cell::new(false));
     let selected = Rc::new(Cell::new(ComponentKind::Logo));
     let sync: Rc<dyn Fn()> = {
-        let (data, coords, size, color, include, syncing, selected, canvas) = (
+        let (data, coords, size, color, action, syncing, selected, canvas) = (
             data.clone(),
             coords.clone(),
             size.clone(),
             color.clone(),
-            include.downgrade(),
+            component_action.downgrade(),
             syncing.clone(),
             selected.clone(),
             canvas.downgrade(),
@@ -877,7 +878,7 @@ fn template_fields(
         let (view, guides, reference) = (view.downgrade(), guides.clone(), reference.clone());
         let vertical_group = vertical_group.downgrade();
         Rc::new(move || {
-            let (Some(include), Some(_canvas)) = (include.upgrade(), canvas.upgrade()) else {
+            let (Some(action), Some(_canvas)) = (action.upgrade(), canvas.upgrade()) else {
                 return;
             };
             let (
@@ -904,7 +905,13 @@ fn template_fields(
                     .unwrap()
                     .iter()
                     .find(|p| p.kind == selected.get());
-                include.set_active(p.is_some());
+                if p.is_some() {
+                    action.set_label("Delete component");
+                    action.add_css_class("destructive-action");
+                } else {
+                    action.set_label("Add component");
+                    action.remove_css_class("destructive-action");
+                }
                 properties.set_visible(selection.get() && p.is_some());
                 typography.set_visible(!matches!(
                     selected.get(),
@@ -996,27 +1003,43 @@ fn template_fields(
         s.set(ComponentKind::ALL[c.selected() as usize]);
         update();
     });
-    let (d, s, lock, change, update) = (
+    let (d, s, active, change, update) = (
         data.clone(),
         selected.clone(),
-        syncing.clone(),
+        selection.clone(),
         dirty.clone(),
         sync.clone(),
     );
-    let active = selection.clone();
-    include.connect_toggled(move |b| {
-        if lock.get() {
+    // Keep removed placements only for the lifetime of this draft. Their
+    // geometry, style and layer position survive a deliberate re-add.
+    let removed = RefCell::new(std::collections::HashMap::new());
+    let capture = capture_before_drag.clone();
+    let in_drag = dragging.clone();
+    let lines = guides.clone();
+    let focus = canvas.downgrade();
+    component_action.connect_clicked(move |_| {
+        if in_drag.get() {
             return;
         }
-        active.set(true);
+        if let Some(canvas) = focus.upgrade() {
+            canvas.grab_focus();
+        }
+        capture();
+        let kind = s.get();
         if let Draft::Template(t) = &mut *d.borrow_mut() {
             let parts = t.placements.as_mut().unwrap();
-            parts.retain(|p| p.kind != s.get());
-            if b.is_active() {
-                parts.push(lectern::design_authoring::component(s.get()));
+            if let Some(index) = parts.iter().position(|p| p.kind == kind) {
+                removed.borrow_mut().insert(kind, (index, parts.remove(index)));
+            } else if let Some((index, part)) = removed.borrow().get(&kind).cloned() {
+                parts.insert(index.min(parts.len()), part);
+            } else {
+                parts.push(lectern::design_authoring::component(kind));
             }
         }
+        active.set(true);
+        lines.borrow_mut().clear();
         change.set(true);
+        capture();
         update();
     });
     for (i, c) in coords.iter().enumerate() {
@@ -1223,6 +1246,7 @@ fn template_fields(
         guides.clone(),
     );
     let dimensions = base.dimensions;
+    let action = component_action.downgrade();
     keys.connect_key_pressed(move |_, key, _, modifiers| {
         use gtk::gdk::{Key, ModifierType as M};
         if !active.get()
@@ -1230,6 +1254,16 @@ fn template_fields(
                 M::CONTROL_MASK | M::META_MASK | M::ALT_MASK | M::SHIFT_MASK | M::SUPER_MASK,
             )
         {
+            return adw::glib::Propagation::Proceed;
+        }
+        if matches!(key, Key::Delete | Key::KP_Delete) {
+            // Repeated Delete must never toggle an absent component back on.
+            let present = matches!(&*d.borrow(), Draft::Template(t)
+                if t.placements.as_ref().unwrap().iter().any(|p| p.kind == s.get()));
+            if present && let Some(button) = action.upgrade() {
+                button.emit_clicked();
+                return adw::glib::Propagation::Stop;
+            }
             return adw::glib::Propagation::Proceed;
         }
         use lectern::editor::NudgeDirection as N;

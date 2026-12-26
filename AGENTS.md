@@ -398,3 +398,10 @@ The user requested R26 only. SPEC 75 covers the chooser and recent projects.
 Use existing offline tools and isolated native checks, document and push the
 implementation for user testing. Preserve installed and published versions.
 No R25, installation, publication, downloads, new integration or sandbox change.
+
+## 2026-12-26 — Milestone 3 and GitHub release
+
+User requested object cut, template component deletion and a GitHub release
+after verification. See SPEC 76. Include R26 in 1.8.2, use the existing
+offline build and scoped checks, commit/push normally and verify release
+assets. User will update manually. Preserve prior releases and user data.

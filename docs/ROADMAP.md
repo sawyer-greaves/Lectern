@@ -193,8 +193,9 @@ authorized in SPEC69; no agent installation or further feature work.
 ## Follow-ups after 1.8.1 (2026-12-26)
 
 Milestones 1 (PDF quality and startup performance) and 4 (presenter notes)
-shipped in 1.8.1. The remaining milestones are 2 (object movement and
-thumbnails), 3 (Cut and template deletion), 5 (WebP support) and 6 (editable
+shipped in 1.8.1. Milestone 3 (Cut and template component deletion) and R26
+are included in 1.8.2. The remaining milestones are 2 (object movement and
+thumbnails), 5 (WebP support) and 6 (editable
 template text placeholders).
 
 - **R25 — Preserve the project path after presenting.** The header shows the
@@ -202,7 +203,7 @@ template text placeholders).
   show a path under `/flatpak/`. Investigate whether only the displayed path
   changes. Verify that the header and Save still point to the original project
   after returning to the editor. The cause is unconfirmed.
-- **R26 — Startup chooser.** Implemented for testing after 1.8.1. Returning
+- **R26 — Startup chooser.** Included in 1.8.2. Returning
   users can choose from ten recent projects, Open or New. Direct file opens
   bypass the chooser. The editable first-launch demo remains available.
   See SPEC 75.

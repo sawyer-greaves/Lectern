@@ -119,8 +119,10 @@ project and terminal output for diagnosis. Do not begin Milestone 7 while testin
 
 ## Object clipboard
 
-Select an object, then Ctrl+C/Ctrl+V to copy/paste it. The presentation menu also
-has Copy Object/Paste Object. Paste works on the current slide, another slide or
+Select an object and use Ctrl+X to cut, Ctrl+C to copy or Ctrl+V to paste.
+The presentation menu also has Cut Object, Copy Object and Paste Object.
+Cut removes the object only after the clipboard accepts it. Undo restores its
+original position and reveal membership. Paste works on the current slide, another slide or
 another open Lectern project. Copies retain content, dimensions and styling, get
 fresh IDs, and move slightly so they are visible. Each paste is one undo step.
 All current types are supported, including equation, diagram and linked-figure
@@ -130,7 +132,7 @@ relative figure links become absolute references to their source project files.
 Text inheriting a different source default font retains its appearance through
 an explicit override in the destination. Oversized objects are rejected.
 
-While editing canvas text or a native text field, Ctrl+C/Ctrl+V copy/paste text.
+While editing canvas text or a native text field, Ctrl+X, Ctrl+C and Ctrl+V work on text.
 Finish editing and select the object to copy the entire box. The private object
 format is limited to 1 MiB and validated before changing the deck. Other apps
 receive a plain-text fallback. Clipboard ownership across application exit is

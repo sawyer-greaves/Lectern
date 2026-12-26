@@ -46,8 +46,8 @@ Typed properties commit on Enter or focus loss; +/- steppers act immediately.
 Escape or a blank inspector click commits and leaves a field, retaining selection
 and scroll. An unfocused numeric field does not change when you scroll over it.
 
-Arrange controls stacking. Ctrl+C/Ctrl+V copy objects when not editing text;
-inside a text field they copy text. Undo/Redo restore edits, geometry, stacking
+Arrange controls stacking. Ctrl+X cuts, Ctrl+C copies and Ctrl+V pastes the
+selected object. In a text field these shortcuts work on text. Undo/Redo restore edits, geometry, stacking
 and design selection. Drag thumbnails or use their menu to duplicate/delete.
 
 ## Mathematics and media
@@ -335,8 +335,11 @@ Theme drafts expose twelve color swatches and the four named text styles, with
 explicit presentation-font inheritance. Preview uses the current template and
 sample rich text/code/tasks/math; named color swatches remain in the right inspector. Template drafts
 use the current theme and a fixed optional library: logo, institution, department,
-roadmap, section indicator, slide number, divider, Presentation title and fixed Date. Include components, drag
-them, resize with the lower-right handle or edit fractional X/Y/Width/Height.
+roadmap, section indicator, slide number, divider, Presentation title and fixed Date.
+Choose **Add component** to place it. To remove it, select it and click the red
+**Delete component** button or press Delete with the preview focused. Undo restores
+it. Adding it again in the same draft also restores its position and styling.
+Drag components, resize with the lower-right handle or edit fractional X/Y/Width/Height.
 Set component font sizes, roles, justification and optional surfaces. An all-off
 layout is valid. Existing authored objects never move/resize on template Apply.
 Preview-only outlines/handles never appear in presentation or HTML/PDF export.

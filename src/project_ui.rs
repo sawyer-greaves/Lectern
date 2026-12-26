@@ -147,6 +147,7 @@ impl ProjectWindow {
         menu.append(Some("New Presentation"), Some("win.new"));
         menu.append(Some("Open Project…"), Some("win.open"));
         menu.append(Some("Present…"),Some("win.present"));menu.append(Some("Presenter notes"),Some("win.notes"));
+        menu.append(Some("Cut Object"), Some("win.cut-object"));
         menu.append(Some("Copy Object"), Some("win.copy-object"));
         menu.append(Some("Paste Object"), Some("win.paste-object"));
         menu.append(Some("Rename Presentation…"), Some("win.rename"));
@@ -207,20 +208,35 @@ impl ProjectWindow {
             app.set_accels_for_action(&format!("win.{name}"), &accelerators);
             this.window.add_action(&action); this.actions.borrow_mut().push(action);
         }
-        for name in ["copy-object", "paste-object"] {
+        for name in ["cut-object", "copy-object", "paste-object"] {
             let action = gio::SimpleAction::new(name,None); let weak = Rc::downgrade(&this);
             action.connect_activate(move |_,_| { if let Some(this) = weak.upgrade() {
-                if name == "copy-object" { this.copy_object(); } else { this.paste_object(); }
+                if name == "paste-object" {
+                    this.paste_object();
+                } else {
+                    this.copy_object(name == "cut-object");
+                }
             } });
             this.window.add_action(&action); this.actions.borrow_mut().push(action);
         }
         let clipboard_keys = gtk::EventControllerKey::new(); clipboard_keys.set_propagation_phase(gtk::PropagationPhase::Capture);
         let weak = Rc::downgrade(&this);
+        clipboard_keys.set_name(Some("lectern-object-clipboard"));
         clipboard_keys.connect_key_pressed(move |_,key,_,modifiers| {
             let Some(this) = weak.upgrade() else { return glib::Propagation::Proceed; };
-            if !modifiers.contains(gtk::gdk::ModifierType::CONTROL_MASK) || modifiers.intersects(gtk::gdk::ModifierType::ALT_MASK | gtk::gdk::ModifierType::SHIFT_MASK) { return glib::Propagation::Proceed; }
+            use gtk::gdk::ModifierType as M;
+            if !modifiers.contains(M::CONTROL_MASK)
+                || modifiers.intersects(M::ALT_MASK | M::SHIFT_MASK | M::META_MASK | M::SUPER_MASK) {
+                return glib::Propagation::Proceed;
+            }
             if this.workspace.borrow().stage.editing.get() || gtk::prelude::RootExt::focus(&this.window).is_some_and(|widget| widget.is::<gtk::Editable>() || widget.is::<gtk::TextView>() || widget.downcast_ref::<gtk::Label>().is_some_and(|label|label.is_selectable())) { return glib::Propagation::Proceed; }
-            if key == gtk::gdk::Key::c && this.selected().is_some() { this.copy_object(); glib::Propagation::Stop }
+            if this.window.visible_dialog().is_some() || this.busy.get() || this.workspace.borrow().stage.previewing.get() {
+                return glib::Propagation::Proceed;
+            }
+            if matches!(key, gtk::gdk::Key::x | gtk::gdk::Key::c) && this.selected().is_some() {
+                this.copy_object(key == gtk::gdk::Key::x);
+                glib::Propagation::Stop
+            }
             else if key == gtk::gdk::Key::v { this.paste_object(); glib::Propagation::Stop }
             else { glib::Propagation::Proceed }
         });
@@ -278,10 +294,14 @@ impl ProjectWindow {
         Some((slide.id.clone(), slide.elements.iter().find(|element| element.id == id)?.clone()))
     }
 
-    fn copy_object(self: &Rc<Self>) {
+    fn copy_object(self: &Rc<Self>, cut: bool) {
         self.commit_inspector(false);
         if self.busy.get() || self.workspace.borrow().stage.editing.get() { return; }
-        let Some((_,element)) = self.selected() else { return; };
+        if cut && (!self.can_edit() || self.clipboard_busy.get() || self.workspace.borrow().inspector.pending.get()) {
+            self.workspace.borrow().stage.status().set_label("Finish the current edit before cutting.");
+            return;
+        }
+        let Some((slide_id,element)) = self.selected() else { return; };
         let result = (|| {
             let data = self.deck.borrow(); let location = self.location.borrow();
             let copy = ObjectCopy::capture(&data,&element,location.as_ref().map(|location| location.directory.as_path()))?;
@@ -292,7 +312,14 @@ impl ProjectWindow {
             self.window.clipboard().set_content(Some(&provider)).map_err(|error| error.to_string())
         })();
         let status = self.workspace.borrow().stage.status();
-        match result { Ok(()) => status.set_label("Object copied"), Err(error) => status.set_label(&error) }
+        match result {
+            Ok(()) if cut => {
+                // Only remove the exact captured object after GTK owns both clipboard formats.
+                self.apply_edit(Operation::Remove { slide_id, element_id: element.id });
+            }
+            Ok(()) => status.set_label("Object copied"),
+            Err(error) => status.set_label(&error),
+        }
     }
 
     fn paste_object(self: &Rc<Self>) {
@@ -1091,6 +1118,7 @@ impl ProjectWindow {
             let enabled = match action.name().as_str() {
                 "own-assets" => lectern::portable::used_ids(&data).iter().any(|id|data.assets.iter().any(|a|a.id==*id&&!matches!(a.source,AssetSource::Owned{..}))),
                 "undo" => self.history.borrow().can_undo(), "redo" => self.history.borrow().can_redo(),
+                "cut-object" => !self.clipboard_busy.get() && workspace.stage.selection.borrow().is_some(),
                 "copy-object" => workspace.stage.selection.borrow().is_some(),
                 "paste-object" => !self.clipboard_busy.get() && self.window.clipboard().formats().contain_mime_type(object_clipboard::MIME),
                 "save" => self.dirty.get() || location.is_none(), _ => true,

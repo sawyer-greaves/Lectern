@@ -10,11 +10,12 @@ without relying on a cloud service. Features full live-preview markdown-style te
 ## Quick Start
 Download the latest [release](https://github.com/sawyer-greaves/Lectern/releases), navigate to your `Downloads` directory, and install with
 ```
-flatpak install ./Lectern-1.8.1-x86_64.flatpak
+flatpak install ./Lectern-1.8.2-x86_64.flatpak
 ```
 
 ## Features
-- **Edit visually:** move, resize, reorder and nudge whole objects; use rulers,
+- **Resume work** with a choice of recent projects, Open or New after the first launch.
+- **Edit visually:** cut, copy, paste, resize, reorder and nudge whole objects; use rulers,
   nine-point position references and snapping with an Alt-drag bypass. Undo/Redo
   tracks document edits. Text supports Markdown lists, tasks, code, inline/display
   mathematics, offline KaTeX and presentation-wide math macros.
@@ -59,7 +60,7 @@ The × beside a recent project removes only the shortcut.
 **Help → Demo presentation** opens a fresh copy of this demo at any time; New creates an empty deck
 with the default Lectern template. Each project embeds its selected custom definitions.
 
-See the [1.8.1 release notes](docs/RELEASE_1_8_1.md) for changes and testing limits.
+See the [1.8.2 release notes](docs/RELEASE_1_8_2.md) for changes and testing limits.
 
 ## App screenshots
 

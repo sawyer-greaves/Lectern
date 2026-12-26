@@ -1637,3 +1637,20 @@ the local profile only. Update on successful use, retain both copies for Save
 As and retire the prior path on rename. The remove action forgets a shortcut
 without changing files or grants. No scanning projects at startup. Preserve
 normal validation and permissions. No R25, release, installation or later work.
+
+## 76. Milestone 3 and 1.8.2 release (2026-12-26)
+
+Cut Object and Ctrl+X use Lectern's existing object clipboard formats. Remove
+the selected object only after a successful clipboard write. Cut and paste
+are separate undo steps. Undo cut restores the original ID and reveal order.
+Keep text editing shortcuts local to text editors.
+
+In template drafts, replace the inclusion checkbox with Add component or a
+destructive Delete component button. Delete on a focused preview removes only
+the selected component. Retain local undo/redo and restore removed placement
+and styling on re-add within that draft. Preserve branding data and assets.
+
+User requests GitHub publication after validation, superseding the preceding
+release boundary. Ship the startup chooser and these changes as 1.8.2 with
+matching source, notices, bundle and checksums. No installation, new
+dependencies or permission changes. Leave R25 and other milestones pending.

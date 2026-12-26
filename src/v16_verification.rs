@@ -83,7 +83,7 @@ pub fn run(controller: &Rc<ProjectWindow>, failed: Rc<Cell<bool>>) {
  js(&v,"if(getComputedStyle(document.querySelector('.slide')).backgroundColor!=='rgb(255, 244, 223)')throw Error('theme preview paper');if(!document.querySelector('.text-element').textContent.includes('Theme preview'))throw Error('representative');return true;").await?;
  wheel(&c,&editor).await?;
  crate::verification::snapshot_after_frame(&c.window,&format!("v16-theme-editor-{}",std::env::var("LECTERN_VERIFY_APPEARANCE").unwrap_or_default())).await?;response(&editor,"save");let parent=dialog(&c,"Theme").await?;response(&parent,"apply");wait(&c).await?;let themed=c.deck_snapshot();if themed.slides!=original.slides||themed.theme_id==original.theme_id{return Err("Theme Apply did not preserve objects or apply revision".into());}
- c.window.set_default_size(1050,700);delay().await;let b=c.workspace.borrow().inspector.template.clone();b.emit_clicked();let parent=dialog(&c,"Template & branding").await?;button(&parent,"New")?.emit_clicked();let editor=dialog(&c,"Edit template").await?;let v=preview(&editor).await?;widgets::<gtk::CheckButton>(&editor).into_iter().find(|b|b.label().as_deref()==Some("Snap to objects and slide")).unwrap().set_active(false);widgets::<gtk::ToggleButton>(&editor).into_iter().find(|w|w.widget_name()=="template-reference-0").unwrap().emit_clicked();widgets::<gtk::Entry>(&editor)[0].set_text("Native 1.6 layout");let choices=widgets::<gtk::DropDown>(&editor);let include=widgets::<gtk::CheckButton>(&editor)[0].clone();for i in 0..7{choices[0].set_selected(i);include.set_active(true);}choices[0].set_selected(1);delay().await;
+ c.window.set_default_size(1050,700);delay().await;let b=c.workspace.borrow().inspector.template.clone();b.emit_clicked();let parent=dialog(&c,"Template & branding").await?;button(&parent,"New")?.emit_clicked();let editor=dialog(&c,"Edit template").await?;let v=preview(&editor).await?;widgets::<gtk::CheckButton>(&editor).into_iter().find(|b|b.label().as_deref()==Some("Snap to objects and slide")).unwrap().set_active(false);widgets::<gtk::ToggleButton>(&editor).into_iter().find(|w|w.widget_name()=="template-reference-0").unwrap().emit_clicked();widgets::<gtk::Entry>(&editor)[0].set_text("Native 1.6 layout");let choices=widgets::<gtk::DropDown>(&editor);for i in 0..7{choices[0].set_selected(i);button(&editor,"Add component")?.emit_clicked();}choices[0].set_selected(1);delay().await;
  // Drive the real canvas drag callback and verify fractional movement at its actual viewport size.
  let canvas=widgets::<gtk::DrawingArea>(&editor).into_iter().find(|w|w.widget_name()=="template-canvas").ok_or("Template canvas missing")?;
  let(width,height)=(canvas.width()as f64,canvas.height()as f64);let scale=((width-48.0)/1280.0).min((height-64.0)/720.0).max(0.01);let(w,h)=(1280.0*scale,720.0*scale);let(left,top)=((width+36.0-w)/2.0,(height-h)/2.0);let controllers=canvas.observe_controllers();let drag=(0..controllers.n_items()).find_map(|i|controllers.item(i).and_then(|o|o.downcast::<gtk::GestureDrag>().ok())).ok_or("Canvas drag missing")?;
@@ -667,13 +667,10 @@ async fn components(c: &Rc<ProjectWindow>) -> Result<(), String> {
     let editor = dialog(c, "Edit template").await?;
     let view = preview(&editor).await?;
     let choices = widgets::<gtk::DropDown>(&editor);
-    let include = widgets::<gtk::CheckButton>(&editor)
-        .into_iter()
-        .find(|b| b.label().as_deref() == Some("Include this component"))
-        .unwrap();
+
     for i in [7, 8] {
         choices[0].set_selected(i);
-        include.set_active(true);
+        if let Ok(add) = button(&editor, "Add component") { add.emit_clicked(); }
     }
     choices[0].set_selected(7);
     delay().await;

@@ -7357,3 +7357,32 @@ Expected output is 1.5 FIRST LAUNCH CHECK PASSED. If absent, check the
 isolated profile and generated fixture and retry with a fresh test directory.
 Manual checks remaining are the system folder picker including cancellation,
 and actual Flatpak portal reauthorization. No installation or release.
+
+## 2026-12-26 — Milestone 3 and 1.8.2 source
+
+Cut writes both clipboard formats before validated removal. Cut and paste
+undo separately. Added cross-slide reveal restoration coverage. The template
+button and focused Delete key share the same draft action. Re-adding a removed
+component in that draft reuses its settings. R26 included. No install.
+
+Passed bash dev/cargo.sh build --locked, bash dev/cargo.sh test --locked
+(175 tests), node --test dev/tests/*.test.cjs (seven files), git diff --check.
+Logs under .cache/v182-{build,rust,js}.log. Native checks used disposable
+fixtures and replaced clipboard contents. To repeat in light mode run
+
+```sh
+export GDK_BACKEND=x11 G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_APPEARANCE=light
+LECTERN_VERIFY_EDITOR=1 LECTERN_VERIFY_CUT=1 ./target/debug/lectern
+LECTERN_VERIFY_1_7=1 LECTERN_VERIFY_1_7_HISTORY_ONLY=1 ./target/debug/lectern
+LECTERN_VERIFY_1_6=1 ./target/debug/lectern
+```
+
+All exited zero (.cache/v182-light.log). Observed editor, template history
+and design checks passing, including text focus, cross-slide cut/paste,
+modified/repeated Delete, button deletion, restored geometry and nine-component
+export. First two also passed in dark mode before the final modifier guard
+and formatting. Reviewed the dark red delete action in the app capture using
+PIL after convert produced no preview. On failure inspect the named log and
+retry with fresh fixtures before packaging. GitHub release list and remote
+tags showed latest 1.8.1 and no 1.8.2. Physical keyboard and installed portal
+behavior remain for user testing.
