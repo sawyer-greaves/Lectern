@@ -7,7 +7,7 @@ demo can always be opened again from Help.
 
 ## Make your first presentation
 
-1. The very first launch of a new Lectern profile opens the editable demo. Later launches open an empty deck with the Lectern template; opening a project always takes precedence. Menu → New Presentation (Ctrl+N) starts an empty deck with the Lectern template. Add Slide creates another page.
+1. The very first launch of a new Lectern profile opens the editable demo. On later launches, choose a recent project, **Open** a project folder or select **New** for an empty deck. Opening a project directly skips this chooser. The ten most recent projects you open or save are listed in this profile. Use the × beside a project to remove the shortcut. Its files stay in place. If a folder moved or access expired, choose **Open** to locate it again. Menu → New Presentation (Ctrl+N) starts an empty deck with the Lectern template. Add Slide creates another page.
 2. Under Create > Add Object, choose Rich text, Figure, Video / animated GIF or Interactive HTML.
 3. Select an object to edit its properties. Double-click text to type directly.
 4. Save (Ctrl+S) creates a named project folder containing deck.json. Reopen that

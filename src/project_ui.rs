@@ -26,6 +26,9 @@ pub struct ProjectWindow {
     rename_folder: Cell<bool>,
     busy: Cell<bool>,
     allow_close: Cell<bool>,
+    profile: RefCell<Option<PathBuf>>,
+    choosing: Cell<bool>,
+    requested: RefCell<Option<PathBuf>>,
     clipboard_busy: Cell<bool>,
     figure_links: Rc<crate::figure_links::Links>,
     last_paste: RefCell<Vec<u8>>,
@@ -38,11 +41,73 @@ async fn io<T: Send + 'static>(task: impl FnOnce() -> Result<T, String> + Send +
 
 impl ProjectWindow {
     pub(crate) fn initialize_startup(self:&Rc<Self>,root:PathBuf,opening_file:bool){
-        if opening_file{
-            // Do not set the document's busy state: the requested Open must run.
-            glib::spawn_future_local(async move{if let Err(e)=io(move||lectern::startup::prepare(&root,true)).await{eprintln!("First-launch preference: {e}");}});
-        }else{self.start(Command::Startup(root));}
+        self.profile.replace(Some(root.clone()));
+        if !opening_file {
+            self.choosing.set(true);
+            self.start(Command::Startup(root));
+        }
     }
+
+    async fn remember(&self, renamed: Option<PathBuf>) {
+        let Some(root) = self.profile.borrow().clone() else { return };
+        let Some(directory) = self.project_directory() else { return };
+        let entry = lectern::startup::Recent { title: self.deck.borrow().title.clone(), directory };
+        if let Err(e) = io(move || lectern::startup::update_recents(&root, Some(entry), renamed.as_deref())).await {
+            eprintln!("Could not update recent projects: {e}");
+        }
+    }
+
+    async fn load_project(self: &Rc<Self>, path: PathBuf) -> Result<(), String> {
+        let loaded = io(move || project::load(&path)).await?;
+        self.replace(loaded.deck, Some(loaded.location));
+        self.remember(None).await;
+        Ok(())
+    }
+
+    async fn startup(self: &Rc<Self>, root: PathBuf) -> Result<(), String> {
+        use crate::startup_ui::Choice;
+        let profile = root.clone();
+        let demo = io(move || lectern::startup::prepare(&profile, false)).await?;
+        if let Some(deck) = demo.filter(|_| self.requested.borrow().is_none()) {
+            self.replace(deck, None);
+            return Ok(());
+        }
+        loop {
+            let profile = root.clone();
+            let entries = io(move || lectern::startup::recents(&profile).map_err(|e| e.to_string()))
+                .await.unwrap_or_else(|e| { eprintln!("Recent projects unavailable: {e}"); vec![] });
+            let choice = if let Some(path) = self.requested.take() {
+                Choice::Recent(path)
+            } else {
+                let selected = crate::startup_ui::choose(&self.window, entries).await;
+                // A file manager can send Open while the chooser is visible.
+                self.requested.take().map(Choice::Recent).unwrap_or(selected)
+            };
+            let path = match choice {
+                Choice::New => return Ok(()), // The initial editor already has an empty deck.
+                Choice::Open => match self.choose_folder(false).await {
+                    Ok(Some(path)) => path,
+                    Ok(None) => continue,
+                    Err(e) => { self.message("Could not choose a project", &e).await; continue; }
+                },
+                Choice::Recent(path) => path,
+                Choice::Forget(path) => {
+                    let profile = root.clone();
+                    if let Err(e) = io(move || lectern::startup::update_recents(&profile, None, Some(&path))).await {
+                        self.message("Could not update recent projects", &e).await;
+                    }
+                    continue;
+                }
+            };
+            match self.load_project(path).await {
+                Ok(()) => return Ok(()),
+                Err(e) => self.message("Could not open project", &format!(
+                    "{e}\n\nIf the folder moved or needs permission, use Open to select it again."
+                )).await,
+            }
+        }
+    }
+
     pub fn new(app: &adw::Application, initial: Option<Loaded>) -> Rc<Self> {
         let (data, location) = match initial {
             Some(loaded) => (loaded.deck, Some(loaded.location)),
@@ -112,6 +177,7 @@ impl ProjectWindow {
         let keys = crate::navigation::install(&window, &workspace.slides, workspace.prepared.clone(), deck.borrow().slides.len(), workspace.stage.clone());
         let this = Rc::new(Self { window, html_preview:RefCell::new(None),presentation:RefCell::new(None),workspace: RefCell::new(workspace), deck, location: RefCell::new(location),
             title, content, headers, keys: RefCell::new(keys), actions: RefCell::new(Vec::new()),
+            profile: RefCell::default(), choosing: Cell::new(false), requested: RefCell::default(),
             saved, history: RefCell::new(History::default()), text_session: RefCell::new(None), dirty: Cell::new(false), rename_folder: Cell::new(false), busy: Cell::new(false), allow_close: Cell::new(false), figure_links, clipboard_busy: Cell::new(false), last_paste: RefCell::new(Vec::new()), paste_serial: Cell::new(0) });
         for (name, accelerator) in [("export-pptx",""),("export-zip",""),("own-assets",""),("about",""),("present","F5"),("present-current","<Shift>F5"),("notes","<Control><Shift>n"),("help", "F1"), ("demo", "<Control><Alt>d"), ("new", "<Control>n"), ("open", "<Control>o"), ("save", "<Control>s"),
             ("save-as", "<Control><Shift>s"), ("rename", "F2"), ("export-html", "<Control><Alt>h"), ("export-pdf", "<Control><Alt>p")] {
@@ -952,7 +1018,14 @@ impl ProjectWindow {
 
     pub fn is_busy(&self) -> bool { self.busy.get() || self.clipboard_busy.get() }
 
-    pub fn open_path(self: &Rc<Self>, path: PathBuf) { self.start(Command::OpenPath(path)); }
+    pub fn open_path(self: &Rc<Self>, path: PathBuf) {
+        if self.choosing.get() {
+            self.requested.replace(Some(path));
+            if let Some(dialog) = self.window.visible_dialog() { dialog.close(); }
+        } else {
+            self.start(Command::OpenPath(path));
+        }
+    }
 
     fn hold_slide_creation_status(self:&Rc<Self>){
         let stage=self.workspace.borrow().stage.clone();let status=stage.status();let epoch=stage.epoch();status.begin_activity("Creating slide…");let weak=Rc::downgrade(self);
@@ -1288,10 +1361,13 @@ impl ProjectWindow {
         self.history.borrow_mut().rebase_title(&deck.title);
         if save_as { if let Some(previous) = &previous { self.history.borrow_mut().externalize_project_links(&previous.directory); } }
         *self.deck.borrow_mut() = deck;
+        let renamed = previous.filter(|old| !save_as && old.directory != saved.location.directory)
+            .map(|old| old.directory);
         *self.location.borrow_mut() = Some(saved.location);
         self.dirty.set(false);
         self.rename_folder.set(false);
         self.refresh();
+        self.remember(renamed).await;
         if let Some(warning) = saved.durability_warning { self.message("Deck saved", &warning).await; }
         Ok(true)
     }
@@ -1350,7 +1426,12 @@ impl ProjectWindow {
 
     async fn execute(self: &Rc<Self>, command: Command) -> Result<(), String> {
         match command {
-            Command::Startup(root)=>{if let Some(deck)=io(move||lectern::startup::prepare(&root,false)).await?{self.replace(deck,None);}},
+            Command::Startup(root) => {
+                let result = self.startup(root).await;
+                self.choosing.set(false);
+                if let Some(path) = self.requested.take() { self.load_project(path).await?; }
+                result?;
+            },
             Command::Citations=>self.edit_citations().await?,
             Command::Own(all)=>self.own_choose(all).await?,
             Command::ExportPptx=>self.pptx_choose().await?,
@@ -1381,12 +1462,19 @@ impl ProjectWindow {
             Command::New => { if self.confirm_changes().await? { self.replace(Deck::blank(), None); } }
             Command::Open | Command::OpenPath(_) => {
                 if !self.confirm_changes().await? { return Ok(()); }
-                let path = if let Command::OpenPath(path) = command { path } else {
+                let path = if let Command::OpenPath(path) = command {
+                    let profile = self.profile.borrow().clone();
+                    if let Some(root) = profile {
+                        if let Err(e) = io(move || lectern::startup::prepare(&root, true)).await {
+                            eprintln!("First-launch preference: {e}");
+                        }
+                    }
+                    path
+                } else {
                     let Some(path) = self.choose_folder(false).await? else { return Ok(()); };
                     path
                 };
-                let loaded = io(move || project::load(&path)).await?;
-                self.replace(loaded.deck, Some(loaded.location));
+                self.load_project(path).await?;
             }
             Command::Close => {
                 if self.confirm_changes().await? { self.allow_close.set(true); self.window.close(); }

@@ -3,6 +3,7 @@ use adw::{gio, gtk};
 use std::{cell::{Cell, RefCell}, rc::Rc};
 
 mod stage;
+mod startup_ui;
 mod polish_verification;
 mod notes_ui;
 mod appearances_ui;

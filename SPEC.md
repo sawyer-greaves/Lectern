@@ -1623,3 +1623,17 @@ installation. No other milestones, downloads, new permissions or dependencies.
 GitHub Latest v1.8.1 is live at source 165956b6a311935b1ae1e0bb291d100f2adffa40.
 Verified all six assets and uninstalled Flatpak as recorded in NOTES.md.
 The user will update manually. Other planned milestones remain pending.
+
+## 75. R26 startup project chooser (2026-12-26)
+
+User requested the startup chooser with recent projects, Open and New. Keep
+the one-time demo on a fresh profile. On subsequent unqualified launches,
+present the chooser. Direct project opens take priority. New or dismissing the
+chooser enters an empty editor. Open uses the regular project folder picker.
+Canceling the picker or failing to load a project returns to the chooser.
+
+Keep ten most recently opened or saved project titles and folder paths in
+the local profile only. Update on successful use, retain both copies for Save
+As and retire the prior path on rename. The remove action forgets a shortcut
+without changing files or grants. No scanning projects at startup. Preserve
+normal validation and permissions. No R25, release, installation or later work.

@@ -7313,3 +7313,47 @@ and SHA256 digests before publication and via both Latest and tag responses
 after publication. Git ls-remote verified exact source and unchanged earlier
 tags. https://github.com/sawyer-greaves/Lectern/releases/tag/v1.8.1
 No installation or update performed. Preserve the published tag and assets.
+
+## 2026-12-26 — Planning only
+
+Added R25 (project path after presenting) and R26 (startup project choices)
+to docs/ROADMAP.md. Checked unique IDs and whitespace with grep and
+`git diff --check`. No application changes or runtime tests. Both items await
+a future implementation request.
+
+## 2026-12-26 — R26 startup chooser (SPEC 75)
+
+Implemented Recent projects, Open and New on returning launch. A fresh profile
+retains the welcome demo and explicit project opens take priority. History
+starts empty and records up to ten successful opens/saves in the profile's
+private recent-projects.json. Projects are accessed only on selection. Save As
+keeps both entries, rename retires the old path and × forgets a shortcut.
+Failure to update this index does not fail a successful project operation.
+R25 remains pending.
+
+Executed `bash dev/cargo.sh build --locked`, `bash dev/cargo.sh test --locked --test startup`
+(7 passed), `bash dev/cargo.sh test --locked` (174 passed, no warnings,
+.cache/r26-check-OLMSAE7s/tests.log), `node --test dev/tests/*.test.cjs`
+(7 files passed) and `git diff --check`. The startup diagnostic now expects
+the current 15-slide demo. Used isolated profiles under .cache/r26-check-OLMSAE7s
+and a copy of the generated Requested presentation fixture. Commands for
+repeating the fresh and returning profile checks with unused test data:
+
+```sh
+d=$(mktemp -d "$PWD/.cache/r26-check-XXXXXXXX")
+export GDK_BACKEND=x11 G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1
+export LECTERN_VERIFY_FIRST_LAUNCH=1 LECTERN_VERIFY_STARTUP_ROOT="$d/profile"
+LECTERN_VERIFY_FIRST_EXPECT=demo ./target/debug/lectern
+LECTERN_VERIFY_FIRST_EXPECT=blank ./target/debug/lectern
+```
+
+Both passed. The blank case chooses New in the empty chooser. Also passed
+file with a project folder and a fresh profile with deck.json, recent across
+processes, missing with a stale shortcut plus a valid entry, and direct with
+LECTERN_VERIFY_DIRECT pointing at the test project during the chooser.
+Inspected app-only light/dark captures with empty, single and ten-entry lists.
+Verified removal, error recovery, long titles and literal markup characters.
+Expected output is 1.5 FIRST LAUNCH CHECK PASSED. If absent, check the
+isolated profile and generated fixture and retry with a fresh test directory.
+Manual checks remaining are the system folder picker including cancellation,
+and actual Flatpak portal reauthorization. No installation or release.

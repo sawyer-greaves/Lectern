@@ -52,7 +52,10 @@ flatpak install ./Lectern-1.8.1-x86_64.flatpak
   ZIP before opening its folder. ZIP includes private notes; HTML/PDF/PowerPoint exclude
   them. See [portable projects](docs/PORTABLE_PROJECTS.md).
 
-Launching the app for the first time opens an editable demo covering these workflows.
+The first launch opens an editable demo. On subsequent launches, select one of
+your ten most recently opened or saved projects, choose **Open** to browse for
+a project folder, or choose **New**. Opening a project directly skips the chooser.
+The × beside a recent project removes only the shortcut.
 **Help → Demo presentation** opens a fresh copy of this demo at any time; New creates an empty deck
 with the default Lectern template. Each project embeds its selected custom definitions.
 

@@ -391,3 +391,10 @@ installation, new dependency, sandbox change or additional milestones.
 GitHub Latest is v1.8.1 with §71–73 PDF and notes fixes. See SPEC 74 and
 NOTES.md for checks. No installation occurred. Preserve tags, releases, user
 data and installed apps. Await user direction for subsequent milestones.
+
+## R26 startup chooser — 2026-12-26
+
+The user requested R26 only. SPEC 75 covers the chooser and recent projects.
+Use existing offline tools and isolated native checks, document and push the
+implementation for user testing. Preserve installed and published versions.
+No R25, installation, publication, downloads, new integration or sandbox change.

@@ -34,15 +34,61 @@ async fn finish(c:&ProjectWindow,failed:&Cell<bool>,result:Result<(),String>,lab
 }
 pub fn first_launch(controller:&Rc<ProjectWindow>,failed:Rc<Cell<bool>>){let c=controller.clone();glib::spawn_future_local(async move{
  let result:Result<(),String>=async{
+  let expected=std::env::var("LECTERN_VERIFY_FIRST_EXPECT").unwrap_or_else(|_|"demo".into());
+  if matches!(expected.as_str(), "blank" | "recent" | "missing" | "direct") {
+    let chooser = dialog(&c).await?;
+    if chooser.heading().as_deref() != Some("Lectern") || !chooser.has_response("open") || !chooser.has_response("new") {
+        return Err("Startup choices missing".into());
+    }
+    glib::timeout_future(Duration::from_millis(450)).await;
+    crate::verification::snapshot_after_frame(&c.window,&format!("startup-{expected}")).await?;
+    let mut rows = vec![];
+    collect::<adw::ActionRow>(&chooser.extra_child().unwrap(), &mut rows);
+    match expected.as_str() {
+        "blank" => {
+            if !rows.is_empty() { return Err("Unexpected recent project".into()); }
+            chooser.emit_by_name::<()>("response",&[&"new"]);
+            chooser.close();
+        }
+        "direct" => c.open_path(std::env::var_os("LECTERN_VERIFY_DIRECT").ok_or("Missing test path")?.into()),
+        _ => {
+            let first = rows.first().ok_or("Recent list is empty")?;
+            adw::prelude::ActionRowExt::activate(first);
+            if expected == "missing" {
+                for _ in 0..100 {
+                    glib::timeout_future(Duration::from_millis(50)).await;
+                    if let Some(alert) = c.window.visible_dialog().and_then(|d| d.downcast::<adw::AlertDialog>().ok()) {
+                        if alert.heading().as_deref()==Some("Could not open project") {
+                            alert.emit_by_name::<()>("response",&[&"ok"]);
+                            alert.close();
+                            break;
+                        }
+                    }
+                }
+                let retry = dialog(&c).await?;
+                let mut buttons = vec![];
+                collect::<gtk::Button>(&retry.extra_child().unwrap(), &mut buttons);
+                buttons.iter().find(|b| b.tooltip_text().as_deref()==Some("Remove from recent projects"))
+                    .ok_or("Missing remove action")?.emit_clicked();
+                glib::timeout_future(Duration::from_millis(500)).await;
+                let remaining = dialog(&c).await?;
+                let mut rows = vec![];
+                collect::<adw::ActionRow>(&remaining.extra_child().unwrap(), &mut rows);
+                if rows.len()!=1 {return Err("Removal did not update the list".into());}
+                adw::prelude::ActionRowExt::activate(&rows[0]);
+            }
+        }
+    }
+  }
   wait(&c).await?;let root=std::path::PathBuf::from(std::env::var_os("LECTERN_VERIFY_STARTUP_ROOT").ok_or("Missing isolated startup root")?);
   for _ in 0..100{if root.join(lectern::startup::MARKER).is_file(){break;}glib::timeout_future(Duration::from_millis(20)).await;}
   if !root.join(lectern::startup::MARKER).is_file(){return Err("First-launch marker was not written".into());}
-  let d=c.deck_snapshot();let expected=std::env::var("LECTERN_VERIFY_FIRST_EXPECT").unwrap_or_else(|_|"demo".into());
+  let d=c.deck_snapshot();
   match expected.as_str(){
-   "demo"=>{if d.title!="Welcome to Lectern"||d.slides.len()!=10||c.project_directory().is_some(){return Err("First launch did not open the editable unsaved demo".into());}footer(&c).map_err(|e|format!("Demo: {e}"))?;
+   "demo"=>{if d.title!="Welcome to Lectern"||d.slides.len()!=15||c.project_directory().is_some(){return Err("First launch did not open the editable unsaved demo".into());}footer(&c).map_err(|e|format!("Demo: {e}"))?;
     crate::verification::snapshot_after_frame(&c.window,"v15-first-launch-demo").await?;c.window.lookup_action("new").unwrap().activate(None);wait(&c).await?;if !c.deck_snapshot().slides[0].elements.is_empty(){return Err("New reopened the demo".into());}},
    "blank"=>{if d.slides.len()!=1||!d.slides[0].elements.is_empty(){return Err("Returning launch did not stay blank".into());}},
-   "file"=>{if d.title!="Requested presentation"||c.project_directory().is_none(){return Err(format!("First-file Open was replaced by {}",d.title));}},
+   "file"|"recent"|"missing"|"direct"=>{if d.title!="Requested presentation"||c.project_directory().is_none(){return Err(format!("First-file Open was replaced by {}",d.title));}},
    _=>return Err("Unknown first-launch expectation".into()),
   }Ok(())
  }.await;finish(&c,&failed,result,"1.5 FIRST LAUNCH").await;

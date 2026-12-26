@@ -189,3 +189,20 @@ for testing. No 1.8 install/publication or further feature is authorized. See
 
 1.8 PowerPoint is accepted. Final video placement and GitHub1.8.0 publication are
 authorized in SPEC69; no agent installation or further feature work.
+
+## Follow-ups after 1.8.1 (2026-12-26)
+
+Milestones 1 (PDF quality and startup performance) and 4 (presenter notes)
+shipped in 1.8.1. The remaining milestones are 2 (object movement and
+thumbnails), 3 (Cut and template deletion), 5 (WebP support) and 6 (editable
+template text placeholders).
+
+- **R25 — Preserve the project path after presenting.** The header shows the
+  correct path when a project opens. After leaving presentation mode it can
+  show a path under `/flatpak/`. Investigate whether only the displayed path
+  changes. Verify that the header and Save still point to the original project
+  after returning to the editor. The cause is unconfirmed.
+- **R26 — Startup chooser.** Implemented for testing after 1.8.1. Returning
+  users can choose from ten recent projects, Open or New. Direct file opens
+  bypass the chooser. The editable first-launch demo remains available.
+  See SPEC 75.
