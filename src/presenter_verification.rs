@@ -20,11 +20,55 @@ pub(crate) fn button(c:&ProjectWindow,label:&str)->Result<gtk::Button,String>{le
 pub fn fixture()->lectern::project::Loaded{
     let mut d=lectern::samples::deck();d.slides[1].notes="Second slide private notes".into();
     let source=crate::verification::directory().unwrap().join("tests/fixtures/video.mp4");let asset=lectern::video::asset_for_path(&source,None).unwrap();let asset_id=asset.id.clone();d.assets.push(asset);d.slides[0].elements.push(lectern::model::Element{id:lectern::model::new_id(),rect:lectern::model::Rect{x:820.0,y:430.0,width:340.0,height:180.0},content:lectern::model::Content::Video{asset_id,playback:Default::default()}});
+    if let Some(paths) = std::env::var_os("LECTERN_VERIFY_PDFS") {
+        let mut slides = Vec::new();
+        for path in std::env::split_paths(&paths) {
+            let asset = lectern::figures::asset_for_path(&path, None).unwrap();
+            for height in [720., 620.] {
+                let mut slide = lectern::model::Deck::blank().slides.remove(0);
+                slide.elements.push(lectern::model::Element {
+                    id: lectern::model::new_id(),
+                    rect: lectern::model::Rect { x: 0., y: (720.-height)/2., width: 1280., height },
+                    content: lectern::model::Content::Figure { asset_id: asset.id.clone() },
+                });
+                slides.push(slide);
+            }
+            d.assets.push(asset);
+        }
+        d.slides.splice(0..0, slides);
+    }
     let root=crate::verification::directory().unwrap().join(format!(".cache/presenter-source-{}",lectern::model::new_id()));std::fs::create_dir(&root).unwrap();lectern::project::save(&root,&d,None).unwrap();lectern::project::load(&root).unwrap()
 }
 pub fn run(controller:&Rc<ProjectWindow>,failed:Rc<Cell<bool>>){let c=controller.clone();adw::glib::spawn_future_local(async move{
     let result:Result<(),String>=async{
         wait(&c).await?;let root=crate::verification::directory().unwrap().join(format!(".cache/presenter-check-{}",lectern::model::new_id()));std::fs::create_dir(&root).map_err(|e|e.to_string())?;
+        if let Some(paths) = std::env::var_os("LECTERN_VERIFY_PDFS") {
+            let editor = c.workspace.borrow().stage.view.clone();
+            editor.snapshot_future(webkit6::SnapshotRegion::Visible,webkit6::SnapshotOptions::NONE)
+                .await.map_err(|e|e.to_string())?.save_to_png(root.join("editor.png")).map_err(|e|e.to_string())?;
+            let began = std::time::Instant::now();
+            let session = start(&c, false).await?;
+            eprintln!("Windowed presenter startup including chooser: {:?}", began.elapsed());
+            for index in 0..2*std::env::split_paths(&paths).count() {
+                if index > 0 { session.navigate(lectern::presenter::Navigation::Next); }
+                let view = session.audience_view();
+                adw::glib::timeout_future(Duration::from_millis(450)).await;
+                js(view, "const img=document.querySelector('.slide:not([hidden]) .linked-figure'); await img.decode(); if(!img.naturalWidth)throw Error('Missing PDF'); return true;").await?;
+                view.snapshot_future(webkit6::SnapshotRegion::Visible,webkit6::SnapshotOptions::NONE)
+                    .await.map_err(|e|e.to_string())?.save_to_png(root.join(format!("pdf-{index}.png"))).map_err(|e|e.to_string())?;
+            }
+            session.audience.fullscreen();
+            adw::glib::timeout_future(Duration::from_millis(850)).await;
+            if !session.audience.is_fullscreen() { return Err("Audience did not enter fullscreen".into()); }
+            session.audience_view().snapshot_future(webkit6::SnapshotRegion::Visible,webkit6::SnapshotOptions::NONE)
+                .await.map_err(|e|e.to_string())?.save_to_png(root.join("fullscreen.png")).map_err(|e|e.to_string())?;
+            session.end();
+            wait(&c).await?;
+            c.export_path(root.join("figures.html"), false).await?;
+            c.export_path(root.join("figures.pdf"), true).await?;
+            eprintln!("PDF PRESENTER CHECK PASSED: {}",root.display());
+            return Ok(());
+        }
         let before_about=c.deck_snapshot();c.window.lookup_action("about").ok_or("About action missing")?.activate(None);let about=dialog(&c).await?;let mut links=vec![];collect::<gtk::LinkButton>(&about.extra_child().ok_or("About content missing")?,&mut links);if about.heading().as_deref()!=Some("About Lectern") || !about.body().contains("100% AI-generated") || links.first().is_none_or(|b|b.uri()!=crate::about_ui::REPOSITORY){return Err("About content or repository link incorrect".into());}adw::glib::timeout_future(Duration::from_millis(400)).await;crate::verification::snapshot_after_frame(&c.window,"about-lectern").await?;about.close();wait(&c).await?;adw::glib::timeout_future(Duration::from_millis(400)).await;if c.deck_snapshot()!=before_about{return Err("About changed presentation".into());}
         crate::verification::snapshot_after_frame(&c.window,"presenter-editor-controls").await?;
         button(&c,"Presenter notes")?.emit_clicked();let d=dialog(&c).await?;let mut fields=vec![];collect::<gtk::TextView>(&d.extra_child().unwrap(),&mut fields);fields[0].buffer().set_text(SECRET);d.emit_by_name::<()>("response",&[&"apply"]);d.close();wait(&c).await?;

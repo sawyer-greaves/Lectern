@@ -1572,3 +1572,21 @@ exact source tag, independent bundle import/fsck/content, unchanged sandbox and
 uninstalled Platform run passed. No agent installation/update occurred. Prior
 releases/tags/assets and user data were retained. Stop here; the user anticipates
 no additional features for now. Future work requires a new request.
+
+## 71. PDF presentation quality and startup (2026-12-26)
+
+The user authorized the first post-1.8 maintenance milestone. Preserve the
+resolution of linked and project-owned single-page PDF figures when presenting,
+especially labels over photographs when slightly reduced. Investigate slow
+startup with media-heavy decks. Keep original assets intact and offline.
+
+Use Poppler's printing renderer on the existing Cairo SVG surface for frozen
+views. Preserve vector paths and original JPEG data where supported. Cairo may
+still rasterize unsupported effects. The editor retains its bounded PNG preview.
+Do not pass active PDF content to WebKit. Keep single-page, size and resource
+checks. Avoid discarded PDF previews and redundant media work during startup.
+Reuse editor video posters only for the matching asset and file revision, while
+freezing the current playback bytes. Preserve notes privacy and media behavior.
+
+Check both supplied examples locally. Commit only synthetic test material.
+Stop for manual testing before further milestones, packaging or installation.

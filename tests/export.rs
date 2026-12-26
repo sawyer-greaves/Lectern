@@ -45,3 +45,39 @@ fn unavailable_fonts_are_reported_and_untrusted_titles_stay_literal(){
     let html=Snapshot::freeze(&deck,None).unwrap().html(false).unwrap();assert!(html.contains("&lt;/title&gt;&lt;script&gt;bad()&lt;/script&gt;"));assert!(!html.contains("<script>bad()"));
     assert!(html.contains("U+2610"));assert!(html.contains("U+2611"));assert!(!html.contains("url(fonts/"));
 }
+
+#[test]
+fn labeled_pdf_preserves_vector_text_and_original_jpeg() {
+    let pdf = include_bytes!("fixtures/labeled-image.pdf");
+    let svg = lectern::export_vector::convert(pdf, true, 0., 0.).unwrap();
+    let svg = String::from_utf8(svg).unwrap();
+    assert!(svg.contains("<path"), "text was flattened into the photo");
+    assert!(svg.contains("data:image/jpeg;base64,"));
+    assert!(svg.contains("width=\"320\" height=\"180\""));
+    assert!(!svg.contains("data:image/png"));
+}
+
+#[test]
+fn presenter_rechecks_cached_video_revision() {
+    let mut deck = deck();
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/video.gif");
+    let asset = lectern::video::asset_for_path(&path, None).unwrap();
+    let id = asset.id.clone();
+    deck.assets.push(asset);
+    deck.slides[0].elements.push(Element {
+        id: new_id(), rect: Rect { x: 0., y: 0., width: 200., height: 100. },
+        content: Content::Video { asset_id: id.clone(), playback: Default::default() },
+    });
+    let mut image = lectern::video::load(&path, MediaType::Gif).unwrap();
+    let original = image.png.clone();
+    image.png = b"cached poster".to_vec();
+    let poster = |image| {
+        let mut views = lectern::figures::Views::new();
+        views.insert(id.clone(), lectern::figures::View { image: Some(image), ..Default::default() });
+        Snapshot::freeze_with_posters(&deck, None, &views).unwrap()
+            .pptx_media(std::slice::from_ref(&id)).unwrap().remove(&id).unwrap().poster
+    };
+    assert_eq!(poster(image.clone()), b"cached poster");
+    image.revision.clear();
+    assert_eq!(poster(image), original);
+}

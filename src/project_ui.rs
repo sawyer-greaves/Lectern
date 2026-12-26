@@ -1246,7 +1246,15 @@ impl ProjectWindow {
         let deck=self.deck_snapshot();let index=self.workspace.borrow().stage.index();let Some(start)=crate::presenter_ui::choose(&self.window,&deck,index,!current).await else{return Ok(());};
         let status=self.workspace.borrow().stage.status();let previous=status.text();status.set_label("Preparing presentation…");
         let result=async {
-            let directory=self.location.borrow().as_ref().map(|l|l.directory.clone());let snapshot_deck=deck.clone();let snapshot=io(move||lectern::export::Snapshot::freeze(&snapshot_deck,directory.as_deref())).await?;
+            let directory=self.location.borrow().as_ref().map(|l|l.directory.clone());let snapshot_deck=deck.clone();
+            let posters = {
+                let workspace = self.workspace.borrow();
+                let views = workspace.stage.figures.borrow();
+                deck.assets.iter().filter(|asset| asset.media_type.is_video())
+                    .filter_map(|asset| views.get(&asset.id).map(|v| (asset.id.clone(), v.clone())))
+                    .collect()
+            };
+            let snapshot=io(move||lectern::export::Snapshot::freeze_with_posters(&snapshot_deck,directory.as_deref(),&posters)).await?;
             let session=crate::presenter_ui::Session::prepare(&self.window,deck,snapshot,start).await?;let phase=self.keys.borrow().propagation_phase();self.keys.borrow().set_propagation_phase(gtk::PropagationPhase::None);self.presentation.replace(Some(session.clone()));let result=session.run().await;self.presentation.borrow_mut().take();self.keys.borrow().set_propagation_phase(phase);result
         }.await;status.set_label(&previous);result
     }

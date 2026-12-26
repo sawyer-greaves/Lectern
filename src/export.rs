@@ -31,6 +31,11 @@ impl Snapshot {
     }
 
     pub fn freeze(deck:&Deck,directory:Option<&Path>)->Result<Self,String>{
+        Self::freeze_with_posters(deck, directory, &Views::new())
+    }
+
+    /// Only the native presenter supplies already decoded editor posters.
+    pub fn freeze_with_posters(deck:&Deck, directory:Option<&Path>, posters:&Views) -> Result<Self,String> {
         deck.validate()?;let mut used=BTreeSet::new();
         for object in deck.slides.iter().flat_map(|slide|&slide.elements){for id in object.content.asset_ids(){used.insert(id);}}
         if let Some(id)=&deck.template.logo_asset_id {if deck.template.id=="academic" || crate::customization::layout(deck).is_some_and(|t|t.shared_components.header.visible){used.insert(id);}}
@@ -42,6 +47,7 @@ impl Snapshot {
             let asset=deck.assets.iter().find(|asset|asset.id==id).ok_or("Export asset is missing.")?;
             let path=crate::figures::resolve(asset,directory)?;
             let label=path.file_name().and_then(|name|name.to_str()).unwrap_or("linked asset");
+            let video_stamp = asset.media_type.is_video().then(|| crate::video::stamp(&path)).transpose()?;
             let source=read_regular(&path,if asset.media_type==MediaType::Bibtex{crate::citations::MAX_BYTES}else if asset.media_type.is_video(){crate::video::MAX_SOURCE_BYTES}else{crate::figures::MAX_SOURCE_BYTES}).map_err(|error|format!("Cannot export {label}: {error}"))?;
             total+=source.len();if total>MAX_INPUT{return Err("Frozen media exceeds the 128 MiB export budget. Use smaller source files.".into());}
             if asset.media_type==MediaType::Bibtex {
@@ -50,16 +56,40 @@ impl Snapshot {
                 views.insert(id.to_string(),View{bibliography:Some(entries),image:None,message:String::new()});continue;
             }
             if asset.media_type==MediaType::Html {let data=crate::interactive::encoded(crate::interactive::validate(&source)?)?;encoded+=data.len();if encoded>192*1024*1024{return Err("Interactive HTML exceeds the export budget.".into());}html_figures.insert(id.to_string(),data);continue;}
-            let mut image:Image=if asset.media_type.is_video(){
-                let before=crate::video::stamp(&path)?;let image=crate::video::load(&path,asset.media_type).map_err(|error|format!("Cannot export {label}: {error}"))?;
-                // Ensure media and poster came from the same immutable source version.
-                if read_regular(&path,crate::video::MAX_SOURCE_BYTES)?!=source || crate::video::stamp(&path)?!=before{return Err("Video changed while freezing. Retry export.".into());}
-                media.insert(id.to_string(),(asset.media_type.mime().into(),glib::base64_encode(&source).to_string()));image
-            }else{crate::figures::decode(&source,asset.media_type).map_err(|error|format!("Cannot export {label}: {error}"))?};
-            let frozen=match asset.media_type {
-                MediaType::Svg|MediaType::Pdf=>uri("image/svg+xml",&crate::export_vector::convert(&source,asset.media_type==MediaType::Pdf,image.width as f64,image.height as f64).map_err(|error|format!("Cannot export {label}: {error}"))?),
-                MediaType::Png|MediaType::Jpeg=>uri(asset.media_type.mime(),&source),
-                _=>uri("image/png",&image.png),
+            let (mut image, frozen) = if let Some(before) = video_stamp {
+                let revision = crate::video::revision(&before)?;
+                let cached = posters.get(id).and_then(|v| v.image.as_ref())
+                    .filter(|image| image.revision == revision);
+                let image = match cached {
+                    Some(poster) => poster.clone(),
+                    None => crate::video::load(&path,asset.media_type)
+                        .map_err(|error|format!("Cannot export {label}: {error}"))?,
+                };
+                if image.revision != revision || crate::video::stamp(&path)? != before {
+                    return Err("Video changed while freezing. Retry export.".into());
+                }
+                media.insert(id.to_string(),(asset.media_type.mime().into(),glib::base64_encode(&source).to_string()));
+                let frozen = uri("image/png", &image.png);
+                (image, frozen)
+            } else if asset.media_type == MediaType::Pdf {
+                // The original PDF is already validated and measured by Poppler
+                // here. Never render a second, unused editor PNG for this view.
+                let (svg, w, h) = crate::export_vector::convert_sized(&source,true,0.,0.)
+                    .map_err(|error|format!("Cannot export {label}: {error}"))?;
+                let revision = glib::compute_checksum_for_data(glib::ChecksumType::Sha256,&source)
+                    .ok_or("Cannot identify PDF.")?.to_string();
+                (Image { png: Vec::new(), width: w.ceil() as i32, height: h.ceil() as i32, revision },
+                    uri("image/svg+xml", &svg))
+            } else {
+                let image = crate::figures::decode(&source,asset.media_type)
+                    .map_err(|error|format!("Cannot export {label}: {error}"))?;
+                let frozen = if asset.media_type == MediaType::Svg {
+                    uri("image/svg+xml",&crate::export_vector::convert(&source,false,image.width as f64,image.height as f64)
+                        .map_err(|error|format!("Cannot export {label}: {error}"))?)
+                } else {
+                    uri(asset.media_type.mime(),&source)
+                };
+                (image, frozen)
             };
             encoded+=frozen.len()+media.get(id).map_or(0,|(_,data)|data.len());
             if encoded>192*1024*1024{return Err("Frozen vector/media data exceeds the 192 MiB export budget.".into());}
@@ -79,7 +109,9 @@ impl Snapshot {
             for (id,view) in &self.views {
                 let Some(image)=view.image.as_ref() else {continue;};
                 let old=format!("lectern://app/figures/asset-{id}/{}.png",image.revision);
-                body=body.replace(&format!("src=\"{old}\""),&format!("src=\"{}\"",self.images[id]));
+                let src = format!("src=\"{old}\"");
+                if !body.contains(&src) { continue; }
+                body=body.replace(&src,&format!("src=\"{}\"",self.images[id]));
                 if self.media.contains_key(id){let media_type=self.deck.assets.iter().find(|a|a.id==*id).unwrap().media_type;
                     body=body.replace(&format!("data-media=\"lectern://app/media/asset-{id}/{}.{}\"",image.revision,media_type.extension()),&format!("data-media-id=\"{}\"",render::escape(id)));
                 }

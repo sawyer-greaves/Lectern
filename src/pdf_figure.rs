@@ -18,6 +18,13 @@ impl Drop for OwnedObject {
     fn drop(&mut self) { unsafe { glib::gobject_ffi::g_object_unref(self.0); } }
 }
 
+pub(crate) fn validate_dimensions(width: f64, height: f64) -> Result<(), String> {
+    if !width.is_finite() || !height.is_finite() || width <= 0.0 || height <= 0.0 || width > 32768.0 || height > 32768.0 {
+        return Err("PDF page dimensions are unsupported.".into());
+    }
+    Ok(())
+}
+
 pub fn decode(data: &[u8]) -> Result<crate::figures::Image,String> {
     let bytes = glib::Bytes::from_owned(data.to_vec());
     let mut error = ptr::null_mut();
@@ -35,9 +42,7 @@ pub fn decode(data: &[u8]) -> Result<crate::figures::Image,String> {
     let page = OwnedObject(page);
     let (mut width,mut height) = (0.0,0.0);
     unsafe { poppler_page_get_size(page.0,&mut width,&mut height); }
-    if !width.is_finite() || !height.is_finite() || width <= 0.0 || height <= 0.0 || width > 32768.0 || height > 32768.0 {
-        return Err("PDF page dimensions are unsupported.".into());
-    }
+    validate_dimensions(width, height)?;
     let scale = 2048.0/width.max(height);
     let (width,height) = ((width*scale).round().max(1.0) as i32,(height*scale).round().max(1.0) as i32);
     let mut surface = cairo::ImageSurface::create(cairo::Format::Rgb24,width,height).map_err(|_| "Cannot prepare PDF preview.")?;

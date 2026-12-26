@@ -13,7 +13,7 @@ unsafe extern "C" {
     fn poppler_document_get_n_pages(document:Obj)->i32;
     fn poppler_document_get_page(document:Obj,index:i32)->Obj;
     fn poppler_page_get_size(page:Obj,width:*mut f64,height:*mut f64);
-    fn poppler_page_render(page:Obj,cr:*mut cairo::ffi::cairo_t);
+    fn poppler_page_render_for_printing(page:Obj,cr:*mut cairo::ffi::cairo_t);
 }
 #[link(name="libcairo.so.2",kind="dylib",modifiers="+verbatim")]
 unsafe extern "C" {fn cairo_svg_surface_create_for_stream(write:Option<unsafe extern "C" fn(*mut c_void,*const u8,u32)->i32>,closure:*mut c_void,width:f64,height:f64)->*mut cairo::ffi::cairo_surface_t;}
@@ -26,6 +26,9 @@ unsafe extern "C" fn write(closure:*mut c_void,bytes:*const u8,len:u32)->i32 {
     output.extend_from_slice(unsafe{std::slice::from_raw_parts(bytes,len as usize)});0
 }
 pub fn convert(bytes:&[u8],pdf:bool,width:f64,height:f64)->Result<Vec<u8>,String>{
+    convert_sized(bytes, pdf, width, height).map(|(svg, _, _)| svg)
+}
+pub(crate) fn convert_sized(bytes:&[u8],pdf:bool,width:f64,height:f64)->Result<(Vec<u8>,f64,f64),String>{
     let mut error=ptr::null_mut();let owned=glib::Bytes::from_owned(bytes.to_vec());
     let object=if pdf {unsafe{poppler_document_new_from_bytes(owned.to_glib_none().0,ptr::null(),&mut error)}}else{unsafe{rsvg_handle_new_from_data(bytes.as_ptr(),bytes.len(),&mut error)}};discard(error);
     if object.is_null(){return Err("Cannot freeze vector figure.".into());}let object=Object(object);
@@ -34,6 +37,7 @@ pub fn convert(bytes:&[u8],pdf:bool,width:f64,height:f64)->Result<Vec<u8>,String
         let page=unsafe{poppler_document_get_page(object.0,0)};if page.is_null(){return Err("Cannot read PDF figure.".into());}Some(Object(page))
     }else{None};
     let (mut width,mut height)=(width,height);if let Some(page)=&page{unsafe{poppler_page_get_size(page.0,&mut width,&mut height);}}
+    if pdf { crate::pdf_figure::validate_dimensions(width, height)?; }
     let mut result=Vec::new();
     // The surface/context are dropped before the callback's output buffer.
     let raw=unsafe{cairo_svg_surface_create_for_stream(Some(write),(&mut result as *mut Vec<u8>).cast(),width,height)};
@@ -42,7 +46,10 @@ pub fn convert(bytes:&[u8],pdf:bool,width:f64,height:f64)->Result<Vec<u8>,String
     if let Some(page)=page {
         // Match the editor's opaque white PDF paper, including overlapping figures.
         context.set_source_rgb(1.0,1.0,1.0);context.paint().map_err(|_|"Cannot paint PDF paper.")?;
-        unsafe{poppler_page_render(page.0,context.to_raw_none());}
+        // Poppler's screen renderer can force Cairo to rasterize the entire
+        // page at 300 dpi for an interpolated photo, including overlaid text.
+        // The printing API targets vector surfaces and preserves JPEG streams.
+        unsafe{poppler_page_render_for_printing(page.0,context.to_raw_none());}
     }
     else {
         let viewport=Rectangle{x:0.0,y:0.0,width,height};error=ptr::null_mut();
@@ -50,7 +57,7 @@ pub fn convert(bytes:&[u8],pdf:bool,width:f64,height:f64)->Result<Vec<u8>,String
         if ok==0{return Err("Cannot freeze SVG figure.".into());}
     }
     context.status().map_err(|_|"Vector rendering failed.")?;drop(context);surface.finish();surface.status().map_err(|_|"Vector output exceeded its budget or failed.")?;drop(surface);
-    Ok(result)
+    Ok((result, width, height))
 }
 /// Validate final PDF pagination independently of the print callback.
 pub fn verify_pdf(bytes:&[u8],pages:usize,width:f64,height:f64)->Result<(),String>{

@@ -7173,3 +7173,47 @@ portal/hardware acceptance remains available to the user; no sound-output or
 physical-display test was performed. Stop after this documentation-only commit/
 push. The release tag remains on the validated source, not this publication record.
 No further feature work is authorized.
+
+## 2026-12-26 — PDF presentation fidelity and startup (SPEC 71)
+
+Read-only pdfinfo/pdfimages/pdffonts inspection found one page per supplied
+figure, embedded TrueType labels and 4000×3000 / 3600×2562 JPEG photos.
+A local Poppler GLib/Cairo comparison showed the screen call flattened the
+second page's content to an 11250×8009 PNG inside SVG (zero paths). The two
+isolated conversions took ~10.3 s together vs ~0.25 s with the printing API
+targeting the same SVG surface. No physical print operation. Printing semantics
+can differ for PDF annotations. The editor still uses its bounded PNG preview.
+
+The synthetic interpolated JPEG + label fixture uses a generated gradient,
+Helvetica and a small PDF stream (local Pillow, no ReportLab dependency).
+Before the fix, `bash dev/cargo.sh test --locked --test export labeled_pdf`
+failed with "text was flattened into the photo". After the fix the test checks
+paths, original JPEG dimensions/encoding and absence of PNG fallback for that
+fixture. Also tested stale vs current cached video posters. Snapshot creation
+checks video revision around a bounded regular-file read, avoids a duplicate
+read, skips unused PDF preview generation and skips absent image replacements.
+
+Executed from the repository:
+- `bash dev/cargo.sh build --locked` and `bash dev/cargo.sh test --locked`
+  passed offline with the existing rootless image (169 Rust tests).
+- `node --test dev/tests/*.test.cjs` passed all seven files.
+- `GDK_BACKEND=x11 G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_PRESENTER=1 ./target/debug/lectern`
+  passed the existing windowed presenter, muted playback, notes privacy and export checks.
+- With A and B set to the absolute paths of the supplied single-page PDFs, ran
+  `LECTERN_VERIFY_PDFS="$A:$B" GDK_BACKEND=x11 G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_PRESENTER=1 ./target/debug/lectern`.
+  Seven slides, two PDF assets each placed at 720 and 620 units high, sample
+  content and a small MP4. Timed from invoking Present through chooser to visible
+  audience, after editor readiness. Baseline 23.25 s, updated 3.93 and 3.92 s.
+  These are local observations, not a benchmark for the user's full presentation.
+  App-only captures under .cache/presenter-check-{24d38734…,7cd1c454…,189590e7…}.
+  Initial sandboxed ImageMagick comparison hit a syscall restriction, scoped
+  rerun succeeded. Compared label crops at both sizes. Letters and callout edges
+  visibly sharper. Final run also captured editor and 3072×1920 fullscreen on
+  the same display, validated HTML and exported a seven-page PDF. Inspected
+  the rendered fourth page with pdftoppm and confirmed both SVGs in HTML retain
+  JPEG and paths (37 and 31). No user figures or captures in Git.
+
+Expected PDF PRESENTER CHECK PASSED. If missing, check the two file paths,
+single-page input, build and display session, then rerun the diagnostic.
+Manual acceptance pending on the real media-heavy deck and separate display
+when available. No new dependencies, installation, release or later milestone.
