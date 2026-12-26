@@ -127,7 +127,9 @@ links, not live state, so keep both source files available.
 
 Click Presenter notes in the top bar beside Present, or use the presentation menu's
 Presenter notes (Ctrl+Shift+N), for the current slide.
-Apply is undoable; Save keeps the notes with the project. They are plain text,
+Drag the divider above the notes to resize the panel. The panel follows the
+selected slide. Use the down arrow to hide it. Typing updates the project and
+nearby edits undo together. Save writes the changes to disk. Notes are plain text,
 private to the native console, and omitted from thumbnails, copied objects,
 audience/next-preview documents, HTML and PDF. Duplicate slide copies its notes.
 

@@ -67,3 +67,29 @@ fn eight_hour_simulation_keeps_timer_monotonic_across_navigation_pause_and_reset
  talk.clock.start(Duration::from_secs(10*3600));assert_eq!(format_time(talk.clock.elapsed(Duration::from_secs(10*3600+1))),"8:00:01");
  assert_eq!(format_time(Duration::from_secs(100*3600)),"100:00:00");talk.clock.reset();assert_eq!(talk.clock.elapsed(Duration::from_secs(12*3600)),Duration::ZERO);
 }
+
+#[test]
+fn notes_group_typing_but_separate_slides_saves_and_other_edits() {
+    let mut d = lectern::samples::deck();
+    let mut h = History::default();
+    let first = d.slides[0].id.clone();
+    let second = d.slides[1].id.clone();
+    let original = d.clone();
+    h.edit_notes(&mut d, first.clone(), "One".into()).unwrap();
+    h.edit_notes(&mut d, first.clone(), "One line".into()).unwrap();
+    let saved = d.clone();
+    h.finish_notes();
+    h.edit_notes(&mut d, first.clone(), "One line\nTwo".into()).unwrap();
+    let extra = d.clone();
+    h.edit_notes(&mut d, second, "Another slide".into()).unwrap();
+    assert!(h.undo(&mut d));
+    assert_eq!(d, extra);
+    assert!(h.undo(&mut d));
+    assert_eq!(d, saved);
+    assert!(h.undo(&mut d));
+    assert_eq!(d, original);
+    assert!(h.redo(&mut d));
+    assert_eq!(d, saved);
+    assert!(h.edit_notes(&mut d, first, "🦆".repeat(8193)).is_err());
+    assert_eq!(d, saved);
+}

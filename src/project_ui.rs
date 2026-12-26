@@ -5,7 +5,7 @@ use lectern::{object_clipboard::{self, ObjectCopy}, editor::{History, Request}, 
 use crate::workspace::Workspace;
 use webkit6::prelude::WebViewExt;
 
-enum Command { Citations, Startup(PathBuf), Own(bool), ExportPptx, ExportZip, Interact(String), About, Present(bool), Notes, Help, Demo, New, Open, Save, SaveAs, Rename, Close, OpenPath(PathBuf), Export(bool) }
+enum Command { Citations, Startup(PathBuf), Own(bool), ExportPptx, ExportZip, Interact(String), About, Present(bool), Help, Demo, New, Open, Save, SaveAs, Rename, Close, OpenPath(PathBuf), Export(bool) }
 
 pub struct ProjectWindow {
     pub window: adw::ApplicationWindow,
@@ -77,11 +77,11 @@ impl ProjectWindow {
         }
         let starts=gio::Menu::new();starts.append(Some("From first slide"),Some("win.present"));starts.append(Some("From current slide"),Some("win.present-current"));
         let present=adw::SplitButton::builder().label("Present").action_name("win.present").menu_model(&starts).build();present.add_css_class("suggested-action");present.set_tooltip_text(Some("Present from the first slide (F5) · dropdown for current slide (Shift+F5)"));headers[1].pack_end(&present);
-        let notes=gtk::Button::with_label("Presenter notes");notes.set_action_name(Some("win.notes"));notes.set_tooltip_text(Some("Edit notes for the current slide (Ctrl+Shift+N)"));headers[1].pack_end(&notes);
+        let notes=gtk::Button::with_label("Presenter notes");notes.set_action_name(Some("win.notes"));notes.set_tooltip_text(Some("Show or hide private notes (Ctrl+Shift+N)"));headers[1].pack_end(&notes);
         let menu = gio::Menu::new();
         menu.append(Some("New Presentation"), Some("win.new"));
         menu.append(Some("Open Project…"), Some("win.open"));
-        menu.append(Some("Present…"),Some("win.present"));menu.append(Some("Presenter notes…"),Some("win.notes"));
+        menu.append(Some("Present…"),Some("win.present"));menu.append(Some("Presenter notes"),Some("win.notes"));
         menu.append(Some("Copy Object"), Some("win.copy-object"));
         menu.append(Some("Paste Object"), Some("win.paste-object"));
         menu.append(Some("Rename Presentation…"), Some("win.rename"));
@@ -119,7 +119,13 @@ impl ProjectWindow {
             let weak = Rc::downgrade(&this);
             action.connect_activate(move |_, _| {
                 if let Some(this) = weak.upgrade() {
-                    let command = match name { "export-pptx"=>Command::ExportPptx,"export-zip"=>Command::ExportZip,"own-assets"=>Command::Own(true), "about"=>Command::About,"present"=>Command::Present(false),"present-current"=>Command::Present(true),"notes"=>Command::Notes,"help"=>Command::Help,"demo"=>Command::Demo, "new" => Command::New, "open" => Command::Open,
+                    if name == "notes" {
+                        this.commit_inspector(false);
+                        this.history.borrow_mut().finish_notes();
+                        this.workspace.borrow().notes.toggle();
+                        return;
+                    }
+                    let command = match name { "export-pptx"=>Command::ExportPptx,"export-zip"=>Command::ExportZip,"own-assets"=>Command::Own(true), "about"=>Command::About,"present"=>Command::Present(false),"present-current"=>Command::Present(true),"help"=>Command::Help,"demo"=>Command::Demo, "new" => Command::New, "open" => Command::Open,
                         "save" => Command::Save, "save-as" => Command::SaveAs, "export-html"=>Command::Export(false), "export-pdf"=>Command::Export(true), _ => Command::Rename };
                     this.start(command);
                 }
@@ -276,6 +282,26 @@ impl ProjectWindow {
         let citation_button=self.workspace.borrow().inspector.citations.clone();let weak=Rc::downgrade(self);
         citation_button.connect_clicked(move |_|{if let Some(this)=weak.upgrade(){this.start(Command::Citations);}});
         let workspace = self.workspace.borrow().clone();
+        let weak = Rc::downgrade(self);
+        workspace.notes.connect(self.deck.clone(), move |id, notes| {
+            let Some(this) = weak.upgrade() else { return };
+            let result = this.history.borrow_mut().edit_notes(&mut this.deck.borrow_mut(), id, notes);
+            let workspace = this.workspace.borrow();
+            if let Err(error) = result {
+                workspace.notes.sync(&this.deck.borrow(), workspace.stage.index());
+                workspace.notes.error.set_label(&error);
+                workspace.notes.error.set_visible(true);
+                return;
+            }
+            this.dirty.set(*this.deck.borrow() != *this.saved.borrow());
+            this.refresh_actions(&workspace, &this.deck.borrow(), false);
+        });
+        let weak = Rc::downgrade(self);
+        workspace.notes.editor.connect_has_focus_notify(move |editor| {
+            if !editor.has_focus() {
+                if let Some(this) = weak.upgrade() { this.history.borrow_mut().finish_notes(); }
+            }
+        });
         let weak = Rc::downgrade(self);
         workspace.set_slide_handler(move |action| { if let Some(this) = weak.upgrade() { this.slide_action(action); } });
         let weak = Rc::downgrade(self);
@@ -849,7 +875,25 @@ impl ProjectWindow {
         let before = self.deck.borrow().clone();
         let changed = if redo { self.history.borrow_mut().redo(&mut self.deck.borrow_mut()) }
             else { self.history.borrow_mut().undo(&mut self.deck.borrow_mut()) };
-        if changed { self.sync_edited_slides(&before, None); }
+        if !changed { return; }
+        // Undoing private metadata must not reload the slide or recapture thumbnails.
+        let notes_index = {
+            let after = self.deck.borrow();
+            before.slides.iter().zip(&after.slides).position(|(a,b)| a.id == b.id && a.notes != b.notes)
+                .filter(|&index| {
+                    let mut adjusted = before.clone();
+                    adjusted.slides[index].notes.clone_from(&after.slides[index].notes);
+                    adjusted == *after
+                })
+        };
+        if let Some(index) = notes_index {
+            let workspace = self.workspace.borrow();
+            if workspace.stage.index() != index { crate::navigation::select_index(&workspace.slides, index); }
+            self.dirty.set(*self.deck.borrow() != *self.saved.borrow());
+            self.refresh();
+        } else {
+            self.sync_edited_slides(&before, None);
+        }
     }
 
     fn sync_edited_slides(self: &Rc<Self>, before: &Deck, target: Option<usize>) {
@@ -958,6 +1002,12 @@ impl ProjectWindow {
         workspace.inspector.set_presentation_font(&data.default_font);
         let old=workspace.inspector.syncing.replace(true);workspace.inspector.default_code_font.set_font_desc(&gtk::pango::FontDescription::from_string(&data.default_code_font));workspace.inspector.syncing.set(old);
         workspace.inspector.resolve_color(&data);
+        workspace.notes.editor.set_sensitive(!editing && workspace.prepared.get());
+        if workspace.prepared.get() { workspace.notes.sync(&data, workspace.stage.index()); }
+        self.refresh_actions(&workspace, &data, editing);
+    }
+
+    fn refresh_actions(&self, workspace: &Workspace, data: &Deck, editing: bool) {
         let mark = if self.dirty.get() { " •" } else { "" };
         self.title.set_title(&format!("{}{mark}", data.title));
         self.window.set_title(Some(&format!("{}{mark} — Lectern", data.title)));
@@ -995,6 +1045,11 @@ impl ProjectWindow {
         self.rename_folder.set(false);
         for (pane,header) in self.workspace.borrow().panes.iter().zip(&self.headers) { pane.remove(header); }
         let workspace = Workspace::with_stage(self.deck.clone(), Some(stage));
+        let old = self.workspace.borrow();
+        workspace.notes.height.set(if old.notes.editor.is_mapped() {
+            old.notes.split.height() - old.notes.split.position() - 6
+        } else { old.notes.height.get() });
+        drop(old);
         workspace.inspector.set_reference(reference);
         for (pane,header) in workspace.panes.iter().zip(&self.headers) { pane.add_top_bar(header); }
         workspace.root.set_position(positions.0);
@@ -1020,7 +1075,9 @@ impl ProjectWindow {
             self.workspace.borrow().stage.status().set_label("Finish or cancel text editing before continuing.");
             return;
         }
-        if self.busy.replace(true) { return; }
+        if self.busy.get() { return; }
+        self.history.borrow_mut().finish_notes();
+        self.busy.set(true);
         self.refresh();
         let this = self.clone();let exporting=matches!(command,Command::Export(_)|Command::ExportZip|Command::ExportPptx);let presenting=matches!(command,Command::Present(_));
         glib::spawn_future_local(async move {
@@ -1291,9 +1348,6 @@ impl ProjectWindow {
         Ok(())
     }
 
-    async fn edit_notes(self:&Rc<Self>){
-        let before=self.deck_snapshot();let index=self.workspace.borrow().stage.index();if let Some(op)=crate::notes_ui::edit(&self.window,&before,index).await{let result=self.history.borrow_mut().apply(&mut self.deck.borrow_mut(),op);match result{Ok(true)=>self.sync_edited_slides(&before,Some(index)),Err(e)=>self.message("Notes were not applied",&e).await,_=>()}}
-    }
     async fn execute(self: &Rc<Self>, command: Command) -> Result<(), String> {
         match command {
             Command::Startup(root)=>{if let Some(deck)=io(move||lectern::startup::prepare(&root,false)).await?{self.replace(deck,None);}},
@@ -1304,7 +1358,6 @@ impl ProjectWindow {
             Command::Interact(id)=>self.interact_html(&id).await?,
             Command::About=>{crate::about_ui::show(&self.window);},
             Command::Present(current)=>self.present(current).await?,
-            Command::Notes=>self.edit_notes().await,
             Command::Help=>{if crate::help_ui::show(&self.window).await{self.open_demo().await?;}},
             Command::Demo=>self.open_demo().await?,
             Command::Export(pdf)=>{self.export_choose(pdf).await?;},

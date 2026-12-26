@@ -77,8 +77,8 @@ pub fn run_startup(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc
                 glib::timeout_future(Duration::from_millis(100)).await;
             }
             let deck=controller.deck_snapshot();
-            if deck.slides.len()!=1 || !deck.slides[0].elements.is_empty() || !deck.assets.is_empty() || deck.template.id!="blank" {
-                return Err("Startup is not one empty Blank slide".into());
+            if deck.slides.len()!=1 || !deck.slides[0].elements.is_empty() || !deck.assets.is_empty() || deck.template.id!="academic" {
+                return Err("Expected one empty slide with the default Lectern template".into());
             }
             if !controller.workspace.borrow().prepared.get() || !controller.workspace.borrow().stage.is_ready() {return Err("Blank startup rendering timed out".into());}
             fn collect(widget:&gtk::Widget,buttons:&mut Vec<gtk::Button>,menus:&mut Vec<gtk::MenuButton>) {
@@ -91,7 +91,7 @@ pub fn run_startup(controller: &Rc<crate::project_ui::ProjectWindow>, failed: Rc
             for (action,icon) in [("win.open","document-open-symbolic"),("win.undo","edit-undo-symbolic"),("win.redo","edit-redo-symbolic")] {
                 if !buttons.iter().any(|b|b.action_name().as_deref()==Some(action) && b.icon_name().as_deref()==Some(icon) && b.tooltip_text().is_some()){return Err(format!("Missing accessible icon: {action}"));}
             }
-            let notes=buttons.iter().find(|b|b.action_name().as_deref()==Some("win.notes")).ok_or("Notes button missing")?;
+            let notes=buttons.iter().find(|b|b.action_name().as_deref()==Some("win.notes") && b.label().as_deref()==Some("Presenter notes")).ok_or("Notes button missing")?;
             if notes.ancestor(adw::HeaderBar::static_type()).is_none(){return Err("Notes button is not in the header".into());}
             for label in ["Add Slide","Assign section"] {if !buttons.iter().any(|b|b.label().as_deref()==Some(label)){return Err(format!("Missing {label}"));}}
             let menu=menus.iter().find_map(|m|m.menu_model().filter(|model|(0..model.n_items()).any(|i|model.item_attribute_value(i,"action",None).and_then(|v|v.get::<String>()).as_deref()==Some("win.new")))).ok_or("New menu action missing")?;

@@ -376,3 +376,12 @@ All6 public artifacts/server digests, source/notices, independent bundle/import,
 uninstalled Platform and unchanged sandbox verified (SPEC70/NOTES). No install
 or update performed. Preserve all releases, data/assets and installed/development
 apps. Stop after the publication-record commit/push; no further feature authorized.
+
+## v1.8.1 authorization — 2026-12-26
+
+User accepted both PDF fixes and requested milestone 4 (embedded presenter
+notes) next, followed by a GitHub update for manual installation. SPEC 73
+supersedes the earlier stop for this scope. Check, document, commit/push,
+package and verify offline using existing inputs and publish 1.8.1 with matching
+source, notices and checksums. Preserve earlier releases and user data. No
+installation, new dependency, sandbox change or additional milestones.

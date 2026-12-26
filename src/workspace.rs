@@ -11,6 +11,7 @@ pub struct Workspace {
     pub inner: gtk::Paned,
     pub slides: gtk::ListBox,
     pub stage: Stage,
+    pub notes: crate::notes_ui::Panel,
     pub previews: Vec<gtk::Picture>,
     pub inspector: crate::inspector::Inspector,
     pub prepared: Rc<Cell<bool>>,
@@ -140,7 +141,8 @@ impl Workspace {
         frozen_picture.set_margin_start(38); frozen_picture.set_margin_end(10);
         frozen_picture.set_margin_top(32); frozen_picture.set_margin_bottom(32);
         frozen.append(&frozen_picture); frozen.set_visible(false); canvas.add_overlay(&frozen);
-        center.append(&canvas);
+        let notes = crate::notes_ui::Panel::new(&canvas);
+        center.append(&notes.split);
         center.append(&status_bar);
         // Separate toolbar views make each pane's surface continuous through
         // its header, while GtkPaned retains the accepted draggable dividers.
@@ -165,6 +167,7 @@ impl Workspace {
         root.set_shrink_start_child(false);
         root.set_shrink_end_child(false);
         root.set_position(244);
+        let selected_notes = notes.clone();
         let selected_stage = stage.clone();
         let inspected = inspector.clone();
         let selected_counter = counter.clone();
@@ -174,6 +177,7 @@ impl Workspace {
             let data = deck.borrow();
             if data.slides.get(index).is_none() { return; }
             if selected_stage.show(index) {
+                selected_notes.sync(&data, index);
                 selected_counter.set_label(&format!("Slide {} of {}", index + 1, data.slides.len()));
                 inspected.show(None);
                 up.set_sensitive(index > 0); down.set_sensitive(index + 1 < data.slides.len());
@@ -182,6 +186,6 @@ impl Workspace {
         slides.select_row(slides.row_at_index(0).as_ref());
         let prepared = Rc::new(Cell::new(false));
         crate::thumbnails::prepare(&stage, previews.clone(), &slides, &cover, prepared.clone());
-        Self { slide_controls, root, panes, inner, slides, stage, previews, prepared, inspector, cover, counter, move_up, move_down, frozen, frozen_picture }
+        Self { notes, slide_controls, root, panes, inner, slides, stage, previews, prepared, inspector, cover, counter, move_up, move_down, frozen, frozen_picture }
     }
 }

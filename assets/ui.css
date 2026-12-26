@@ -41,3 +41,7 @@ row:selected .slide-thumbnail { outline: 2px solid @accent_bg_color; outline-off
 .design-paned.horizontal > separator { min-width:1px; padding:0; border:none; background:@sidebar_border_color; }
 
 .design-editor headerbar, .design-editor toolbarview > .top-bar { background:transparent; box-shadow:none; border:none; }
+
+.notes-panel > box { padding: 3px 10px 0 18px; }
+.notes-panel > label.error { margin: 4px 18px 8px; }
+.notes-panel textview { font-size: 15px; }

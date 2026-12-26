@@ -10,7 +10,7 @@ without relying on a cloud service. Features full live-preview markdown-style te
 ## Quick Start
 Download the latest [release](https://github.com/sawyer-greaves/Lectern/releases), navigate to your `Downloads` directory, and install with
 ```
-flatpak install ./Lectern-1.8.0-x86_64.flatpak
+flatpak install ./Lectern-1.8.1-x86_64.flatpak
 ```
 
 ## Features
@@ -41,6 +41,8 @@ flatpak install ./Lectern-1.8.0-x86_64.flatpak
   and APA author–year formats include a preview and an optional cited-only
   References slide. These are common-entry formatters, not a complete CSL engine.
   See [citations](docs/CITATIONS.md).
+- **Write notes alongside slides:** toggle Presenter notes (Ctrl+Shift+N) and
+  drag the divider to resize the scrollable panel. Save keeps edits on disk.
 - **Present privately:** audience display plus private notes, next-slide preview
   and a pausable timer. F5 starts presenting; Escape ends the whole mode.
 - **Save and share offline:** ordinary editable project folders, portable ZIPs
@@ -54,7 +56,7 @@ Launching the app for the first time opens an editable demo covering these workf
 **Help → Demo presentation** opens a fresh copy of this demo at any time; New creates an empty deck
 with the default Lectern template. Each project embeds its selected custom definitions.
 
-See the [1.8.0 release notes](docs/RELEASE_1_8.md) for changes and testing limits.
+See the [1.8.1 release notes](docs/RELEASE_1_8_1.md) for changes and testing limits.
 
 ## App screenshots
 

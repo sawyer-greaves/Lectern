@@ -6,6 +6,7 @@ use crate::model::{Deck, Operation};
 pub struct History {
     undo: VecDeque<Deck>,
     redo: VecDeque<Deck>,
+    notes_group: Option<(String, std::time::Instant)>,
 }
 impl History {
     // A single large deck can exceed the budget; retain at most that one entry.
@@ -15,10 +16,31 @@ impl History {
             stack.pop_front();
         }
     }
+    pub fn finish_notes(&mut self) { self.notes_group = None; }
+
+    pub fn edit_notes(&mut self, deck: &mut Deck, slide_id: String, notes: String) -> Result<(), String> {
+        let continuation = self.notes_group.as_ref().is_some_and(|(id, time)|
+            id == &slide_id && time.elapsed() < std::time::Duration::from_secs(2));
+        let op = Operation::SetSlideNotes { slide_id: slide_id.clone(), notes };
+        if continuation {
+            deck.apply(op)?;
+            if self.undo.back() == Some(deck) {
+                self.undo.pop_back();
+                self.finish_notes();
+                return Ok(());
+            }
+        } else if !self.apply(deck, op)? {
+            return Ok(());
+        }
+        self.notes_group = Some((slide_id, std::time::Instant::now()));
+        Ok(())
+    }
+
     pub fn apply(&mut self, deck: &mut Deck, operation: Operation) -> Result<bool, String> {
         let mut candidate = deck.clone();
         candidate.apply(operation)?;
         if candidate == *deck { return Ok(false); }
+        self.finish_notes();
         self.undo.push_back(std::mem::replace(deck, candidate));
         Self::trim(&mut self.undo);
         self.redo.clear();
@@ -26,6 +48,7 @@ impl History {
     }
     pub fn record_session(&mut self, previous: Deck, current: &Deck) {
         if previous == *current { return; }
+        self.finish_notes();
         self.undo.push_back(previous);
         Self::trim(&mut self.undo);
         self.redo.clear();
@@ -43,12 +66,14 @@ impl History {
     pub fn can_undo(&self) -> bool { !self.undo.is_empty() }
     pub fn can_redo(&self) -> bool { !self.redo.is_empty() }
     pub fn undo(&mut self, deck: &mut Deck) -> bool {
+        self.finish_notes();
         let Some(previous) = self.undo.pop_back() else { return false; };
         self.redo.push_back(std::mem::replace(deck, previous));
         Self::trim(&mut self.redo);
         true
     }
     pub fn redo(&mut self, deck: &mut Deck) -> bool {
+        self.finish_notes();
         let Some(next) = self.redo.pop_back() else { return false; };
         self.undo.push_back(std::mem::replace(deck, next));
         Self::trim(&mut self.undo);

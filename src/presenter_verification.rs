@@ -71,10 +71,50 @@ pub fn run(controller:&Rc<ProjectWindow>,failed:Rc<Cell<bool>>){let c=controller
         }
         let before_about=c.deck_snapshot();c.window.lookup_action("about").ok_or("About action missing")?.activate(None);let about=dialog(&c).await?;let mut links=vec![];collect::<gtk::LinkButton>(&about.extra_child().ok_or("About content missing")?,&mut links);if about.heading().as_deref()!=Some("About Lectern") || !about.body().contains("100% AI-generated") || links.first().is_none_or(|b|b.uri()!=crate::about_ui::REPOSITORY){return Err("About content or repository link incorrect".into());}adw::glib::timeout_future(Duration::from_millis(400)).await;crate::verification::snapshot_after_frame(&c.window,"about-lectern").await?;about.close();wait(&c).await?;adw::glib::timeout_future(Duration::from_millis(400)).await;if c.deck_snapshot()!=before_about{return Err("About changed presentation".into());}
         crate::verification::snapshot_after_frame(&c.window,"presenter-editor-controls").await?;
-        button(&c,"Presenter notes")?.emit_clicked();let d=dialog(&c).await?;let mut fields=vec![];collect::<gtk::TextView>(&d.extra_child().unwrap(),&mut fields);fields[0].buffer().set_text(SECRET);d.emit_by_name::<()>("response",&[&"apply"]);d.close();wait(&c).await?;
-        if c.deck_snapshot().slides[0].notes!=SECRET{return Err("Notes did not reach the model".into());}let edited=c.deck_snapshot();
-        c.window.lookup_action("notes").unwrap().activate(None);let d=dialog(&c).await?;let mut fields=vec![];collect::<gtk::TextView>(&d.extra_child().unwrap(),&mut fields);let b=fields[0].buffer();if b.text(&b.start_iter(),&b.end_iter(),true)!=SECRET{return Err("Saved notes were not prefilled".into());}b.set_text("Canceled private draft");d.emit_by_name::<()>("response",&[&"cancel"]);d.close();wait(&c).await?;if c.deck_snapshot()!=edited{return Err("Cancel changed notes".into());}
-        c.window.lookup_action("notes").unwrap().activate(None);let d=dialog(&c).await?;let mut fields=vec![];collect::<gtk::TextView>(&d.extra_child().unwrap(),&mut fields);fields[0].buffer().set_text(&"n".repeat(32769));adw::glib::timeout_future(Duration::from_millis(100)).await;if d.is_response_enabled("apply"){return Err("Oversized notes still allowed Apply".into());}fields[0].buffer().set_text(SECRET);if !d.is_response_enabled("apply"){return Err("Valid notes did not recover Apply".into());}d.emit_by_name::<()>("response",&[&"cancel"]);d.close();wait(&c).await?;
+        let panel = c.workspace.borrow().notes.clone();
+        let canvas = c.workspace.borrow().stage.view.clone();
+        let original_height = canvas.height();
+        button(&c,"Presenter notes")?.emit_clicked();
+        adw::glib::timeout_future(Duration::from_millis(400)).await;
+        if !panel.editor.is_mapped() || !canvas.is_mapped() || canvas.height() >= original_height {
+            return Err("Notes did not share space with the canvas".into());
+        }
+        let b = panel.editor.buffer();
+        b.insert_at_cursor(&"n".repeat(32769));
+        if !panel.error.is_visible() || b.char_count()!=0 { return Err("Notes size guard failed".into()); }
+        b.begin_user_action();
+        b.insert_at_cursor(&SECRET[..12]);
+        b.end_user_action();
+        b.insert_at_cursor(&SECRET[12..]);
+        let edited = c.deck_snapshot();
+        if edited.slides[0].notes != SECRET || panel.error.is_visible() { return Err("Notes did not reach the model".into()); }
+        b.begin_user_action();
+        b.select_range(&b.start_iter(), &b.end_iter());
+        b.delete_selection(true, true);
+        b.insert_at_cursor(&"🦆".repeat(8193));
+        b.end_user_action();
+        if b.text(&b.start_iter(), &b.end_iter(), true).as_str()!=SECRET || c.deck_snapshot()!=edited {
+            return Err("Rejected paste removed selected notes".into());
+        }
+        panel.error.set_visible(false);
+        panel.split.set_position(panel.split.position()-50);
+        adw::glib::timeout_future(Duration::from_millis(300)).await;
+        let height = panel.editor.height();
+        crate::verification::snapshot_after_frame(&c.window,"notes-panel").await?;
+        for index in [1,0] {
+            crate::navigation::select_index(&c.workspace.borrow().slides,index);
+            wait(&c).await?;
+            if b.text(&b.start_iter(),&b.end_iter(),true).as_str()!=edited.slides[index].notes {
+                return Err("Notes did not follow the slide".into());
+            }
+        }
+        for _ in 0..2 {
+            c.window.lookup_action("notes").unwrap().activate(None);
+            adw::glib::timeout_future(Duration::from_millis(200)).await;
+        }
+        if (panel.editor.height()-height).abs()>8 || c.deck_snapshot()!=edited {
+            return Err("Notes panel did not retain size and content".into());
+        }
         c.window.lookup_action("undo").unwrap().activate(None);wait(&c).await?;if !c.deck_snapshot().slides[0].notes.is_empty(){return Err("Notes undo failed".into());}c.window.lookup_action("redo").unwrap().activate(None);wait(&c).await?;
         lectern::project::save(&root,&edited,None)?;if lectern::project::load(&root)?.deck!=edited{return Err("Notes save/reopen failed".into());}
         {let w=c.workspace.borrow();w.slides.select_row(w.slides.row_at_index(1).as_ref());}wait(&c).await?;

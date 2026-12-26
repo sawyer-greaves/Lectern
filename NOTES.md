@@ -7250,3 +7250,35 @@ Final checks passed: `bash dev/cargo.sh build --locked`,
 processing limits in place (ac367dfb…, 3.27 s). Both windowed captures and
 fullscreen were byte-identical to the visually checked fix. Manual acceptance
 in the actual deck remains pending. No install or publication.
+
+## 2026-12-26 — Embedded notes and 1.8.1 release request (SPEC 73)
+
+Replaced the modal dialog with a native vertical split above the center status
+bar. The slide refits, notes follow selection and the splitter remembers panel
+height. The current deck receives validated edits, grouped by slide, focus and
+two-second typing gaps. Commands end grouping. Save writes the project. Notes
+history avoids recapturing the canvas. The paste guard restores selected text
+if GTK deletes it before an oversized replacement. Schema stays 13.
+
+Executed `bash dev/cargo.sh build --locked` and
+`bash dev/cargo.sh test --locked` (171 Rust tests passed, .cache/v181-rust.log)
+and `node --test dev/tests/*.test.cjs` (seven files passed). Inspected
+.cache/screenshots/notes-panel.png with both slide and notes visible.
+`GDK_BACKEND=x11 G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_PRESENTER=1 ./target/debug/lectern`
+passed panel geometry, resizing and reopen, switching, oversized insertion and
+selected-text replacement, history, disk roundtrip, private audience and next
+DOM, muted video, controls, timer, Escape and HTML/PDF checks. No sound test.
+
+`GDK_BACKEND=x11 G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_STARTUP=1 ./target/debug/lectern`
+first failed on the obsolete pre-1.7 Blank template assertion. Updated the
+diagnostic alone for SPEC 64 (Lectern, internal ID academic) and distinguished
+the header button from the collapse action. Rebuild and rerun passed with one
+GTK unallocated toolbar snapshot warning. If reproducing, expect the named
+CHECK PASSED marker and exit zero. On failure retain logs, recheck the existing
+offline image and display session, and rebuild before release. External display,
+installed update and manual use on the user's real deck remain user checks.
+
+Repeated both checks on the final executable. Both exited zero. Startup repeated
+the allocation warning, but the inspected v1-startup.png shows the complete
+toolbar, slide and inspector. WebKit logged a closed connection while releasing
+its bus name after the presenter check passed and exited.

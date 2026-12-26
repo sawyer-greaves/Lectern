@@ -9,16 +9,19 @@ are changed by Lectern.
 
 ## Notes
 
-Click **Presenter notes** in the top bar beside Present for the current slide, or use
-**Presentation menu → Presenter notes…** (Ctrl+Shift+N).
-Enter plain text and Apply; Cancel discards the draft. Apply is one undo step,
-marks the project unsaved and retains slide/object selection. Save (Ctrl+S) keeps
-notes with the presentation. Duplicate slide copies its notes; reorder/delete
+Toggle **Presenter notes** beside Present or press **Ctrl+Shift+N**. Drag
+the divider above the notes to make more room for the slide or the text.
+The panel scrolls and follows the current slide. Click the down arrow to
+collapse it. Reopening restores its height during the session.
+
+Notes update as you type. Undo groups nearby edits on the same slide.
+A pause of two seconds, leaving the field or saving ends the group.
+Use **Save** (Ctrl+S) to write notes to disk. Duplicate slide copies its notes; reorder/delete
 and Undo/Redo retain the corresponding notes with the slide's identity.
 
 Notes are private to the native notes editor/presenter console. They are not
 slide objects and never enter thumbnails, copied objects, audience HTML, next
-preview, exported HTML or PDF. They are stored as plain structured project data,
+preview, exported HTML, PowerPoint or PDF. Editable ZIPs include notes. They are stored as plain structured project data,
 not encrypted. HTML/PDF export otherwise uses the same rendering/print pipeline.
 Notes support up to 32 KiB UTF-8 per slide and 1 MiB combined; invalid/oversized
 changes are refused without partial edits.
@@ -115,8 +118,8 @@ keep its log and use the existing development image; do not weaken isolation.
 Use a disposable copy of the demo (Help → Open demo presentation has notes).
 
 1. Click Presenter notes beside Present. Add different notes to several slides,
-   including Unicode/newlines. Cancel an
-   edit, Apply, Undo/Redo, duplicate/reorder/delete a slide, Save, close and reopen.
+   including Unicode/newlines. Resize the panel,
+   hide it, reopen it, try Undo/Redo, duplicate/reorder/delete a slide, Save, close and reopen.
    Notes should stay with the right slide; current objects/geometry stay intact.
    Try more than 32 KiB: useful error, preserved original notes and correction.
 2. Click the header Present button → Windowed rehearsal. Confirm notes show only in the private
@@ -169,7 +172,7 @@ Uses generated notes/projects, existing muted media, windowed audience output an
 app-only captures under .cache/presenter-*. It does not fullscreen another physical
 output, reconfigure/disconnect displays, print physically or test sound/camera/mic.
 Expected: PRESENTER CHECK PASSED and exit zero. It exercises native note editing,
-Cancel/history/save/load, private audience/preview DOM, current/next navigation,
+resizing, navigation, grouped undo, save/load, private audience/preview DOM, current/next navigation,
 timer rules, Escape from both views and media cleanup, then HTML/PDF output.
 It also opens the header notes button, verifies both header Present choices and
 checks the About dialog's disclosure/link without opening an external browser.

@@ -1601,3 +1601,19 @@ opacity at native image resolution before WebKit scales them. Preserve the
 original SVG for unsupported mask forms or excessive processing costs.
 Test wide and tall figures at different sizes, keeping research files local.
 The existing manual testing gate and installation/release boundaries remain.
+
+## 73. Milestone 4 and GitHub v1.8.1 (2026-12-26)
+
+User accepted the PDF fixes, requested the previously planned fourth milestone
+next, and explicitly requested a small GitHub update immediately afterward.
+Replace modal notes editing with a collapsible native text panel above the
+status bar. Keep the slide visible, refit the canvas, allow dragging the divider,
+remember the height for the session and follow slide selection. Use the existing
+header/menu shortcut. Update private notes as the user types with grouped
+document history, existing limits and normal project Save. Preserve schema 13,
+editable ZIP notes and exclusion from public views and exports.
+
+Include both PDF fixes and the notes panel in 1.8.1. Validate, commit and push,
+package from frozen source offline, check the uninstalled runtime and matching
+source, notices and bundle, then publish the GitHub release. The user handles
+installation. No other milestones, downloads, new permissions or dependencies.
