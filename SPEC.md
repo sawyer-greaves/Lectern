@@ -1654,3 +1654,9 @@ User requests GitHub publication after validation, superseding the preceding
 release boundary. Ship the startup chooser and these changes as 1.8.2 with
 matching source, notices, bundle and checksums. No installation, new
 dependencies or permission changes. Leave R25 and other milestones pending.
+
+## 77. v1.8.2 published (2026-12-26)
+
+GitHub Latest v1.8.2 at 0a1c19e6be894c4c26eaeb3ae26bb25ee8c97ea2.
+Flatpak 71e04636185af6222113fe3ed6b8e92c77691a2b6c683b025831507a99539aa9.
+Six assets verified. Permissions and schema unchanged. No installation.

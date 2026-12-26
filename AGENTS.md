@@ -405,3 +405,9 @@ User requested object cut, template component deletion and a GitHub release
 after verification. See SPEC 76. Include R26 in 1.8.2, use the existing
 offline build and scoped checks, commit/push normally and verify release
 assets. User will update manually. Preserve prior releases and user data.
+
+## 2026-12-26 — v1.8.2 published
+
+GitHub Latest v1.8.2 includes R26 and Milestone 3. Source 0a1c19e6be894c4c26eaeb3ae26bb25ee8c97ea2.
+Bundle, public digests and tag verified (SPEC 77). No installation. Stop for
+user testing. Further features and publication require a new request.

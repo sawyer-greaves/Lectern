@@ -7386,3 +7386,29 @@ PIL after convert produced no preview. On failure inspect the named log and
 retry with fresh fixtures before packaging. GitHub release list and remote
 tags showed latest 1.8.1 and no 1.8.2. Physical keyboard and installed portal
 behavior remain for user testing.
+
+## 2026-12-26 — v1.8.2 published
+
+Pushed 0a1c19e6be894c4c26eaeb3ae26bb25ee8c97ea2 to main. Ran python3 packaging/flatpak/prepare.py
+(77 cached crates), then the following commands successfully.
+
+```sh
+python3 packaging/flatpak/prepare.py --check .cache/flatpak/prepared-fa033ff12042 && flatpak-builder --sandbox --ccache --disable-rofiles-fuse --disable-download --jobs=2 --default-branch=stable --state-dir=.cache/flatpak/builder-state --repo=.cache/flatpak/repo-v182-fa033ff12042 .cache/flatpak/build-fa033ff12042 .cache/flatpak/prepared-fa033ff12042/io.github.sawyer_greaves.Lectern.json > .cache/flatpak/build-fa033ff12042.log 2>&1
+python3 .cache/v182-check-release.py && python3 .cache/v182-run-platform.py && python3 .cache/v182-make-release-assets.py
+ostree --repo=.cache/flatpak/verify-v182-fa033ff12042 init --mode=archive && flatpak build-import-bundle .cache/flatpak/verify-v182-fa033ff12042 dist/v1.8.2/Lectern-1.8.2-x86_64.flatpak && ostree --repo=.cache/flatpak/verify-v182-fa033ff12042 fsck && python3 .cache/v182-verify-artifacts.py
+```
+
+All 92 embedded resources matched. Permissions matched 1.8.1. GNOME
+Platform 51 ran the uninstalled app on the generated schema 13 project
+(15 slides, 42 elements). Independent import verified 342 OSTree objects,
+binary, metadata and commit. Verified 4580 source inputs. Flatpak SHA-256
+cfe7c7e03c0717310124549e8f226e14180b181971669ae7814b61cd89a2b578.
+
+gh release create v1.8.2 --draft targeted that revision with six explicit
+dist/v1.8.2 assets. Verified draft 498804521, then published via gh api PATCH.
+Ran python3 .cache/v182-verify-artifacts.py with .cache/v182-draft.json,
+.cache/v182-latest.json and .cache/v182-public.json. All six sizes and
+digests matched in each case. git ls-remote confirmed the tag and preserved
+earlier releases. For a future rebuild use fresh directories and investigate
+any mismatch before upload. No installation. Manual update and testing remain.
+https://github.com/sawyer-greaves/Lectern/releases/tag/v1.8.2
