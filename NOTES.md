@@ -7217,3 +7217,36 @@ Expected PDF PRESENTER CHECK PASSED. If missing, check the two file paths,
 single-page input, build and display session, then rerun the diagnostic.
 Manual acceptance pending on the real media-heavy deck and separate display
 when available. No new dependencies, installation, release or later milestone.
+
+## 2026-12-26 — Masked images in PDF figures (SPEC 72)
+
+pdfinfo, pdfimages -list and pdftocairo -svg identified three lossless images
+with separate soft masks (3296×2547 and two 512×512) in the supplied wide PDF.
+Captured the regression in .cache/presenter-check-89ca2bd1… . Removing paired
+SVG color filters alone still produced stair steps (b371cb5a…). Abandoned
+that approach. An early build failed on escaped string literals, corrected
+before diagnostics. Kept the solution that combines each matching pair at
+original resolution, retaining fractional alpha and unrelated vector artwork.
+The optimization recognizes Cairo's generated markup, with limits of 16 MP
+per pair, 32 MP total, 64 MiB encoded inputs and 200,000 SVG lines per page.
+Unsupported cases keep Cairo rendering. No new runtime dependencies.
+
+Reproduction: set F to the absolute single-page PDF path, then run
+`GDK_BACKEND=x11 G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_PRESENTER=1 LECTERN_VERIFY_PDFS="$F" ./target/debug/lectern`.
+Look for PDF PRESENTER CHECK PASSED and compare app-only captures. On failure,
+check the path and active display session, then rebuild offline and rerun.
+Reduced both width and height in the second diagnostic placement so wide
+figures actually shrink. Inspected windowed, reduced, fullscreen and exported
+PDF crops (pdftoppm) in .cache/presenter-check-2aa924b4… . Smooth check mark,
+sphere, extrusion and sloping blue outline. Startup including chooser was
+2.64 s before and 3.31 s with mask composition in the debug build. Reran with
+the two §71 files separated by a colon (ec746d88…, 4.15 s). All four windowed
+and one fullscreen captures matched §71 exactly in RGB. Only the generated
+green circle and vector rectangle fixture is included in Git.
+
+Final checks passed: `bash dev/cargo.sh build --locked`,
+`bash dev/cargo.sh test --locked` (170 Rust tests), `node --test dev/tests/*.test.cjs`
+(seven files) and `git diff --check`. Repeated the wide PDF diagnostic with
+processing limits in place (ac367dfb…, 3.27 s). Both windowed captures and
+fullscreen were byte-identical to the visually checked fix. Manual acceptance
+in the actual deck remains pending. No install or publication.

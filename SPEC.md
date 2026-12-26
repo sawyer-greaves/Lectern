@@ -1590,3 +1590,14 @@ freezing the current playback bytes. Preserve notes privacy and media behavior.
 
 Check both supplied examples locally. Commit only synthetic test material.
 Stop for manual testing before further milestones, packaging or installation.
+
+## 72. PDF transparency follow-up (2026-12-26)
+
+The user confirmed faster presentation startup/navigation and better label
+quality, then reported jagged edges on a PDF containing masked raster images.
+Preserve the vector path from §71. For matching single-use RGB images and
+aligned grayscale soft masks in Cairo's generated SVG, combine color and
+opacity at native image resolution before WebKit scales them. Preserve the
+original SVG for unsupported mask forms or excessive processing costs.
+Test wide and tall figures at different sizes, keeping research files local.
+The existing manual testing gate and installation/release boundaries remain.

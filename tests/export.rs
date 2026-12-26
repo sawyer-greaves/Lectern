@@ -81,3 +81,23 @@ fn presenter_rechecks_cached_video_revision() {
     image.revision.clear();
     assert_eq!(poster(image), original);
 }
+
+#[test]
+fn pdf_soft_mask_scales_with_the_image_and_keeps_vector_artwork() {
+    // Synthetic green circle with an 8-bit soft mask beside a vector rectangle.
+    let pdf = include_bytes!("fixtures/soft-mask.pdf");
+    let svg = lectern::export_vector::convert(pdf, true, 0., 0.).unwrap();
+    let svg = String::from_utf8(svg).unwrap();
+    assert!(!svg.contains("<g mask="));
+    assert!(svg.contains("<rect") || svg.contains("<path"));
+    let png = svg.split("data:image/png;base64,").skip(1)
+        .map(|data| glib::base64_decode(data.split('"').next().unwrap()))
+        .find(|png| png[25] == 6).expect("expected a combined RGBA image");
+    let p = gdk_pixbuf::Pixbuf::from_read(std::io::Cursor::new(png)).unwrap();
+    assert_eq!((p.width(), p.height(), p.n_channels()), (256, 256, 4));
+    let pixels = p.read_pixel_bytes();
+    assert_eq!(pixels[3], 0);
+    let center = 128*p.rowstride() as usize + 128*4;
+    assert_eq!(&pixels[center..center+4], &[0,150,0,255]);
+    assert!(pixels.chunks_exact(4).any(|px| (1..255).contains(&px[3])));
+}

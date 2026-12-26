@@ -24,11 +24,11 @@ pub fn fixture()->lectern::project::Loaded{
         let mut slides = Vec::new();
         for path in std::env::split_paths(&paths) {
             let asset = lectern::figures::asset_for_path(&path, None).unwrap();
-            for height in [720., 620.] {
+            for (width, height) in [(1280., 720.), (1102., 620.)] {
                 let mut slide = lectern::model::Deck::blank().slides.remove(0);
                 slide.elements.push(lectern::model::Element {
                     id: lectern::model::new_id(),
-                    rect: lectern::model::Rect { x: 0., y: (720.-height)/2., width: 1280., height },
+                    rect: lectern::model::Rect { x: (1280.-width)/2., y: (720.-height)/2., width, height },
                     content: lectern::model::Content::Figure { asset_id: asset.id.clone() },
                 });
                 slides.push(slide);

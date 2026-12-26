@@ -57,6 +57,7 @@ pub(crate) fn convert_sized(bytes:&[u8],pdf:bool,width:f64,height:f64)->Result<(
         if ok==0{return Err("Cannot freeze SVG figure.".into());}
     }
     context.status().map_err(|_|"Vector rendering failed.")?;drop(context);surface.finish();surface.status().map_err(|_|"Vector output exceeded its budget or failed.")?;drop(surface);
+    if pdf { simplify_image_masks(&mut result); }
     Ok((result, width, height))
 }
 /// Validate final PDF pagination independently of the print callback.
@@ -68,4 +69,101 @@ pub fn verify_pdf(bytes:&[u8],pages:usize,width:f64,height:f64)->Result<(),Strin
     for index in 0..pages {let page=unsafe{poppler_document_get_page(document.0,index as i32)};if page.is_null(){return Err("PDF page is missing.".into());}let page=Object(page);let(mut w,mut h)=(0.0,0.0);unsafe{poppler_page_get_size(page.0,&mut w,&mut h);}
         if (w-width).abs()>1.0 || (h-height).abs()>1.0{return Err(format!("PDF page dimensions are incorrect: {w} × {h}."));}
     }Ok(())
+}
+
+// WebKit scales SVG soft masks separately from the pixels they cover. Combine
+// single-use, identically transformed PNG pairs before scaling. Inspect only
+// Cairo's generated markup. Other masks and vector artwork pass through intact.
+fn simplify_image_masks(svg: &mut Vec<u8>) {
+    use std::collections::HashMap;
+    let Ok(text) = std::str::from_utf8(svg) else { return };
+    if !text.contains("<mask ") { return; }
+    let mut images = HashMap::new();
+    let mut references = HashMap::new();
+    let mut masks = HashMap::new();
+    // Bound the temporary index even for documents with many small paths.
+    let mut lines: Vec<_> = text.lines().take(200_001).collect();
+    if lines.len() > 200_000 { return; }
+    for (i, line) in lines.iter().enumerate() {
+        if let Some((id, _)) = line.strip_prefix("<image id=\"").and_then(|l| l.split_once('"')) {
+            images.insert(id, i);
+        }
+        if let Some((id, _)) = image_use(line) {
+            *references.entry(id).or_insert(0) += 1;
+        }
+        if let Some(id) = line.strip_prefix("<mask id=\"").and_then(|l| l.strip_suffix("\">"))
+            && let Some([_, "<g filter=\"url(#filter-remove-color)\">", source, "</g>", "</mask>"]) = lines.get(i..i+5)
+            && let Some((image, attrs)) = image_use(source)
+            && let Some(transform) = attrs.strip_prefix(" filter=\"url(#filter-color-to-alpha)\"")
+        {
+            masks.insert(id, (image, transform));
+        }
+    }
+
+    let mut replacements = HashMap::new();
+    let mut budget = 32_000_000usize;
+    let mut input_left = 64 * 1024 * 1024usize;
+    let mut bytes = svg.len();
+    for i in 0..lines.len().saturating_sub(2) {
+        let Some(id) = lines[i].strip_prefix("<g mask=\"url(#").and_then(|l| l.strip_suffix(")\">")) else { continue };
+        let Some(&(alpha, transform)) = masks.get(id) else { continue };
+        let Some((rgb, attrs)) = image_use(lines[i+1]) else { continue };
+        if attrs != transform || lines[i+2] != "</g>" || references.get(rgb) != Some(&1) { continue; }
+        let (Some(&color), Some(&mask)) = (images.get(rgb), images.get(alpha)) else { continue };
+        let Some((prefix, data)) = lines[color].split_once("data:image/png;base64,") else { continue };
+        let Some((_, opacity)) = lines[mask].split_once("data:image/png;base64,") else { continue };
+        // A mask may be referenced by multiple color images.
+        let Some(left) = input_left.checked_sub(data.len() + opacity.len()) else { break };
+        input_left = left;
+        let Some(png) = masked_png(data, opacity, &mut budget) else { continue };
+        let replacement = format!("{prefix}data:image/png;base64,{}\"/>", glib::base64_encode(&png));
+        bytes = bytes - lines[color].len() + replacement.len();
+        if bytes > 64*1024*1024 { return; }
+        replacements.insert(color, replacement);
+        lines[i] = "<g>";
+    }
+    if !replacements.is_empty() {
+        for (i, line) in &replacements { lines[*i] = line; }
+        *svg = lines.join("\n").into_bytes();
+    }
+}
+
+fn image_use(line: &str) -> Option<(&str, &str)> {
+    line.strip_prefix("<use xlink:href=\"#")?.split_once('"')
+}
+
+fn masked_png(rgb: &str, alpha: &str, budget: &mut usize) -> Option<Vec<u8>> {
+    use adw::{gtk::gdk_pixbuf::{Colorspace, Pixbuf, PixbufLoader}, prelude::*};
+    let decode = |s: &str| Some(glib::base64_decode(s.strip_suffix("\"/>")?));
+    let color = decode(rgb)?;
+    let mask = decode(alpha)?;
+    // Check Cairo's PNG IHDRs before allocating decoded pixels. Require
+    // opaque RGB and an 8-bit grayscale mask of exactly the same size.
+    if color.get(16..24)? != mask.get(16..24)? || color.get(24..26)? != [8,2]
+        || mask.get(24..26)? != [8,0] { return None; }
+    let w = u32::from_be_bytes(color[16..20].try_into().ok()?) as usize;
+    let h = u32::from_be_bytes(color[20..24].try_into().ok()?) as usize;
+    let pixels = w.checked_mul(h)?;
+    if pixels > 16_000_000 { return None; }
+    *budget = budget.checked_sub(pixels)?;
+    let load = |bytes: &[u8]| {
+        let loader = PixbufLoader::with_type("png").ok()?;
+        let written = loader.write(bytes);
+        written.and(loader.close()).ok()?;
+        let p = loader.pixbuf()?;
+        (p.n_channels() == 3).then_some(p)
+    };
+    let color = load(&color)?;
+    let mask = load(&mask)?;
+    let mut rgba = Vec::with_capacity(pixels*4);
+    let colors = color.read_pixel_bytes();
+    let masks = mask.read_pixel_bytes();
+    for (row, opacity) in colors.chunks(color.rowstride() as usize).zip(masks.chunks(mask.rowstride() as usize)) {
+        for (p, a) in row.chunks_exact(3).zip(opacity.chunks_exact(3)).take(w) {
+            rgba.extend_from_slice(&[p[0],p[1],p[2],a[0]]);
+        }
+    }
+    if rgba.len() != pixels*4 { return None; }
+    Pixbuf::from_bytes(&glib::Bytes::from_owned(rgba), Colorspace::Rgb, true, 8,
+        w as i32, h as i32, (4*w) as i32).save_to_bufferv("png", &[("compression","2")]).ok()
 }
