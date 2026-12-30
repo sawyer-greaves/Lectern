@@ -36,18 +36,25 @@ it uses the largest area. The console stays on its current output when different
 or moves to another output when the editor started on the audience screen.
 Both output choices remain available before starting.
 
-Fullscreen audience and console cannot use the same desktop area; use windowed
-rehearsal for one independent screen. Lectern requests fullscreen on the selected
+Fullscreen audience and console cannot use the same desktop area; choose **Windowed**
+for one independent screen. Lectern requests fullscreen on the selected
 outputs through GTK, without changing OS display settings. The compositor
 controls final placement and window restoration; verify the physical outputs
 before beginning. Returning restores the editor content and previous fullscreen/
 maximized state.
 
 With one independent display (or if the private screen cannot be identified),
-the default is **Windowed rehearsal** so both
-windows can be used on one screen. **Toggle audience fullscreen** covers that
-screen with slides; Alt+Tab can return to the console. Mirrored screens cannot
-keep notes private: use extended displays if the audience must not see notes.
+the default is **Windowed (screen sharing or rehearsal)**. The borderless
+audience window stays above the console so that it keeps drawing as you use
+the presenter controls. Drag near the top center to move it beside your notes.
+Drag an edge to resize. **Toggle audience fullscreen** fills the screen with
+slides. Alt+Tab can return to the console while fullscreen.
+
+For remote presenting, share only **Lectern · Audience presentation** in your
+meeting app. Check the sharing preview before starting. Sharing the whole
+desktop, the whole application or the console can expose private notes.
+Leave the audience window visible and unminimized. On a physically mirrored
+display anyone looking at the screen can see the console.
 If the presentation starts on the wrong output, end with Escape and choose the
 screen again. Lectern does not change your operating system's display layout.
 
@@ -122,9 +129,12 @@ Use a disposable copy of the demo (Help → Open demo presentation has notes).
    hide it, reopen it, try Undo/Redo, duplicate/reorder/delete a slide, Save, close and reopen.
    Notes should stay with the right slide; current objects/geometry stay intact.
    Try more than 32 KiB: useful error, preserved original notes and correction.
-2. Click the header Present button → Windowed rehearsal. Confirm notes show only in the private
+2. Click the header Present button → Windowed. Confirm notes show only in the private
    console, the audience has slides only and Next shows the correct upcoming
-   slide. Navigate forward/back and to the ends; the last preview says End.
+   slide. Move the audience window by dragging near the top center, then resize
+   from an edge. Focus the console. Use Next, Previous and arrows several times
+   and check the audience changes without a click. Try a reveal, toggle fullscreen
+   twice and repeat. Navigate to the end and check that the last preview says End.
    End with Escape, select a later slide and use the Present dropdown's From
    current slide. Confirm setup and presenting start there. From first slide and
    the primary Present button should start from slide one.

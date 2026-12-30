@@ -7412,3 +7412,61 @@ digests matched in each case. git ls-remote confirmed the tag and preserved
 earlier releases. For a future rebuild use fresh directories and investigate
 any mismatch before upload. No installation. Manual update and testing remain.
 https://github.com/sawyer-greaves/Lectern/releases/tag/v1.8.2
+
+## 2026-12-29 — Windowed audience rendering (SPEC 78)
+
+Reproduced on Wayland with the previous presenter implementation. The first
+GTK WebView frame was magenta in the diagnostic, but no green frame appeared
+after console Next within 1.5s. An explicit queue_draw and queue_render still
+stalled on the third change. Removed that experiment. A nonmodal audience
+above the console avoids full occlusion without requesting focus per slide.
+Detach on fullscreen, restore on leaving. Windowed only, with edge resize
+and drag near the top center. No change to renderer, desktop or Zoom.
+
+Initial Podman build attempts failed at newuidmap. Used an isolated copy
+under .cache/windowed-check with cached release vendor inputs and SDK.
+Added missing docs/examples and LIBRARY_PATH=/app/lib after include and
+link errors. Baseline build command from repo root for that copy:
+
+```sh
+d=$PWD/.cache/windowed-check
+flatpak build --readonly --unshare=network --unshare=ipc --nofilesystem=host --nofilesystem=home --nosocket=x11 --nosocket=wayland --nosocket=fallback-x11 --nosocket=pulseaudio --nosocket=session-bus --nosocket=system-bus --nodevice=all --filesystem="$d" --build-dir="$d" --bind-mount=/run/rust="$(flatpak info --show-location org.freedesktop.Sdk.Extension.rust-stable//26.08)/files" --env=LIBRARY_PATH=/app/lib --env=PATH=/run/rust/bin:/usr/bin --env=CARGO_HOME="$d/cargo" --env=CARGO_PROFILE_DEV_DEBUG=0 .cache/flatpak/build-fa033ff12042 cargo --offline build --locked -j2
+```
+
+Early diagnostic attempts raced initial window setup or lacked focus.
+Added a settling interval and checked actual console focus and cached GTK
+pixels. User initialized Podman in a normal terminal. Confirmed rootless=true
+and used the normal development container for final checks:
+
+```sh
+bash dev/cargo.sh build --locked
+bash dev/cargo.sh test --locked
+node --test dev/tests/*.test.cjs
+timeout 120s env GDK_BACKEND=wayland G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_PRESENTER=1 LECTERN_VERIFY_WINDOWED=1 ./target/debug/lectern
+timeout 260s env GDK_BACKEND=x11 G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_PRESENTER=1 ./target/debug/lectern
+timeout 260s env GDK_BACKEND=x11 G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_1_4=1 ./target/debug/lectern
+git diff --check
+```
+
+Passed build, 175 Rust tests, seven JS files and whitespace checks.
+Wayland WINDOWED AUDIENCE CHECK PASSED twice with console focus throughout
+ten alternating button and arrow changes, all painted at the first sample,
+and a borderless fullscreen round trip. X11 PRESENTER CHECK PASSED and
+1.4 APPEARANCES CHECK PASSED, including notes privacy, Escape, reveals,
+muted media and editor restoration. Keep the test windows active for the
+focus check. On failure inspect the first mismatched pixel or focus error,
+then rerun with no other application taking focus. Manual checks remain for
+drag/resize and a remote meeting with only the audience window shared.
+No installation or release.
+
+Additional X11 frame check initially lacked console focus. A repeat painted
+all ten frames but failed the fullscreen transition. Changed the toggle to
+detach before requesting fullscreen and made the check wait for actual WM
+state up to three seconds. Final rebuild and focused checks passed on BOTH
+backends (all 20 frames correct on first sample and fullscreen round trips):
+
+```sh
+bash dev/cargo.sh build --locked && timeout 120s env GDK_BACKEND=x11 G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_PRESENTER=1 LECTERN_VERIFY_WINDOWED=1 ./target/debug/lectern && timeout 120s env GDK_BACKEND=wayland G_DEBUG=fatal-criticals LECTERN_VERIFY_RENDER=1 LECTERN_VERIFY_PRESENTER=1 LECTERN_VERIFY_WINDOWED=1 ./target/debug/lectern
+```
+
+The broader suites above preceded this last fullscreen adjustment.

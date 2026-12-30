@@ -1660,3 +1660,13 @@ dependencies or permission changes. Leave R25 and other milestones pending.
 GitHub Latest v1.8.2 at 0a1c19e6be894c4c26eaeb3ae26bb25ee8c97ea2.
 Flatpak 71e04636185af6222113fe3ed6b8e92c77691a2b6c683b025831507a99539aa9.
 Six assets verified. Permissions and schema unchanged. No installation.
+
+## 78. Windowed audience updates and screen sharing (2026-12-29)
+
+User reported a stale audience view when navigating from the private console
+while sharing the audience window over Zoom. Keep the windowed audience
+painting as slides and reveals change without taking focus. Use a borderless,
+nonmodal window above the console, with a stable sharing title, top drag area,
+edge resizing and no presenter notes. Release the stacking relationship in
+fullscreen. Retain Escape, playback, editor restoration and separate-output
+behavior. No meeting integration, new permission, installation or publication.

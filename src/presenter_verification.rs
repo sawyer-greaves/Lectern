@@ -39,9 +39,100 @@ pub fn fixture()->lectern::project::Loaded{
     }
     let root=crate::verification::directory().unwrap().join(format!(".cache/presenter-source-{}",lectern::model::new_id()));std::fs::create_dir(&root).unwrap();lectern::project::save(&root,&d,None).unwrap();lectern::project::load(&root).unwrap()
 }
+// Inspect GTK's last painted frame, without asking WebKit to render a snapshot
+// (which could wake an otherwise stalled background page).
+fn audience_pixel(s: &Session) -> Option<[u8; 4]> {
+    let view = s.audience_view();
+    let snapshot = gtk::Snapshot::new();
+    gtk::WidgetPaintable::new(Some(view)).snapshot(
+        &snapshot, view.width() as f64, view.height() as f64,
+    );
+    let texture = s.audience.renderer()?.render_texture(&snapshot.to_node()?, None);
+    let stride = texture.width() as usize * 4;
+    let mut pixels = vec![0; stride * texture.height() as usize];
+    texture.download(&mut pixels, stride);
+    let mid = texture.height() as usize / 2 * stride + texture.width() as usize / 2 * 4;
+    pixels[mid..mid + 4].try_into().ok()
+}
+
+async fn check_windowed(c: &Rc<ProjectWindow>) -> Result<(), String> {
+    adw::glib::timeout_future(Duration::from_millis(1000)).await;
+    wait(c).await?;
+    let s = start(c, false).await?;
+    adw::glib::timeout_future(Duration::from_millis(600)).await;
+    if s.audience.is_decorated() { return Err("Windowed audience has a title bar".into()); }
+    js(s.audience_view(), r#"
+        document.querySelectorAll('.slide').forEach((slide,i) => {
+            const marker = document.createElement('div');
+            marker.style.cssText = 'position:absolute;inset:40%;z-index:9999;background:' + (i ? 'lime' : 'magenta');
+            slide.append(marker);
+        });
+        return true;
+    "#).await?;
+    adw::glib::timeout_future(Duration::from_millis(500)).await;
+    c.window.present();
+    adw::glib::timeout_future(Duration::from_millis(500)).await;
+    if audience_pixel(&s) != Some([255, 0, 255, 255]) {
+        return Err("First audience slide was not painted".into());
+    }
+    let keys = c.window.observe_controllers();
+    let keyboard = (0..keys.n_items())
+        .filter_map(|i| keys.item(i)?.downcast::<gtk::EventControllerKey>().ok())
+        .find(|k| k.name().as_deref() == Some("lectern-presenter-keys"))
+        .ok_or("Presenter key controller missing")?;
+    for i in 0..10 {
+        let (action, key, expected) = if i % 2 == 0 {
+            ("Next", gtk::gdk::Key::Right, [0, 255, 0, 255])
+        } else {
+            ("Previous", gtk::gdk::Key::Left, [255, 0, 255, 255])
+        };
+        if i < 4 {
+            button(c, action)?.emit_clicked();
+        } else if !keyboard.emit_by_name::<bool>("key-pressed", &[&key, &0u32, &gtk::gdk::ModifierType::empty()]) {
+            return Err("Console did not handle navigation key".into());
+        }
+        for attempt in 1..=20 {
+            adw::glib::timeout_future(Duration::from_millis(75)).await;
+            if !c.window.is_active() || s.audience.is_active() {
+                return Err("Presenter console must retain focus during frame check".into());
+            }
+            let pixel = audience_pixel(&s);
+            if pixel == Some(expected) {
+                eprintln!("Unfocused audience {action} painted in {attempt} checks");
+                break;
+            }
+            if attempt == 20 {
+                return Err(format!("Stale audience frame after {action}: {pixel:?}, expected {expected:?}"));
+            }
+        }
+    }
+    for fullscreen in [true, false] {
+        button(c, "Toggle audience fullscreen")?.emit_clicked();
+        for attempt in 1..=30 {
+            adw::glib::timeout_future(Duration::from_millis(100)).await;
+            if s.audience.is_fullscreen() == fullscreen
+                && s.audience.transient_for().is_none() == fullscreen && !s.audience.is_decorated()
+            {
+                break;
+            }
+            if attempt == 30 {
+                return Err(format!("Requested fullscreen={fullscreen}, got fullscreen={}, parent={}, decorated={}",
+                    s.audience.is_fullscreen(), s.audience.transient_for().is_some(), s.audience.is_decorated()));
+            }
+        }
+    }
+    s.end();
+    wait(c).await?;
+    eprintln!("WINDOWED AUDIENCE CHECK PASSED");
+    Ok(())
+}
+
 pub fn run(controller:&Rc<ProjectWindow>,failed:Rc<Cell<bool>>){let c=controller.clone();adw::glib::spawn_future_local(async move{
     let result:Result<(),String>=async{
         wait(&c).await?;let root=crate::verification::directory().unwrap().join(format!(".cache/presenter-check-{}",lectern::model::new_id()));std::fs::create_dir(&root).map_err(|e|e.to_string())?;
+        if std::env::var_os("LECTERN_VERIFY_WINDOWED").is_some() {
+            return check_windowed(&c).await;
+        }
         if let Some(paths) = std::env::var_os("LECTERN_VERIFY_PDFS") {
             let editor = c.workspace.borrow().stage.view.clone();
             editor.snapshot_future(webkit6::SnapshotRegion::Visible,webkit6::SnapshotOptions::NONE)

@@ -138,8 +138,11 @@ offers From first slide and From current slide; Shift+F5 also uses the current
 slide. Choose separate audience and private console displays. Lectern prefers an
 external audience output when identifiable and requests fullscreen on the two
 chosen outputs, even when the editor started on the audience screen.
-With one independent display, use windowed rehearsal. Mirrored screens cannot
-keep notes private; Lectern does not reconfigure system displays.
+On one screen choose **Windowed (screen sharing or rehearsal)**. Share only
+**Lectern · Audience presentation** and check the preview for privacy.
+The borderless slides stay above the console while you navigate from your
+notes. Drag near the top center to move the window or drag an edge to resize.
+Leave it visible. Mirroring your screen can expose the notes.
 
 The existing window becomes the console with notes and next-slide preview. Use
 Previous/Next, arrows, PgUp/PgDn, Space and Home/End. The play icon starts timing;
